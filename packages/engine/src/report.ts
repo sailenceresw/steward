@@ -1,0 +1,235 @@
+import { randomUUID } from "node:crypto";
+import {
+  buildHoldingReport,
+  derive,
+  makeSource,
+  reportTotals,
+  sourced,
+  type ExitReport,
+  type HoldingInputs,
+  type Holder,
+  type HoldingReport,
+  type ReportParams,
+  type Sourced,
+  type StewardEvent,
+} from "@steward/core";
+import { getAdapters, mapLimit, pickMainPool, NATIVE_SOL, STABLE_MINTS, WSOL_MINT, type Adapters, type PoolInfo } from "@steward/adapters";
+
+export const DEFAULT_PARAMS: ReportParams = { maxImpactBps: 200, maxParticipationPct: 10, holderThresholdPp: 2 };
+
+export type Progress = (msg: string) => void;
+
+type Candidate = {
+  mint: string;
+  symbol: string;
+  name: string;
+  decimals: number;
+  coingeckoCoinId: string | null;
+  balance: Sourced<number>;
+  priceUsd: Sourced<number> | null;
+  valueUsd: Sourced<number> | null;
+};
+
+const DAY = 86_400_000;
+
+/** Probe and three sizes: a small reference sale, then a quarter, half and all of the position. */
+export function quoteSizes(positionTokens: number, priceUsd: number): number[] {
+  const probe = Math.min(positionTokens * 0.25, priceUsd > 0 ? 20 / priceUsd : positionTokens * 0.01);
+  const sizes = [probe, positionTokens * 0.25, positionTokens * 0.5, positionTokens];
+  return [...new Set(sizes.filter((s) => s > 0).map((s) => Number(s.toPrecision(12))))].sort((a, b) => a - b);
+}
+
+/** Sum of a field across pools, as one derived value. */
+function sumPools(pools: PoolInfo[], pick: (p: PoolInfo) => Sourced<number>, label: string, at: string, key: string): Sourced<number> {
+  return derive("sumPools", pools.reduce((a, p) => a + pick(p).value, 0), pools.map(pick), at, { unit: "usd", label, key });
+}
+
+/** Net change of each top holder over seven days, from their DEX trades. */
+export async function holderFlows(a: Adapters, mint: string, holders: Sourced<Holder[]>, exclude: Set<string>, at: string) {
+  const list = holders.value.filter((h) => !exclude.has(h.address) && !/\b(lp|pool|amm)\b/i.test(h.label ?? "")).slice(0, 10);
+  const now = Date.now();
+  const flows = await mapLimit(list, 4, async (h) => {
+    try {
+      const r = await a.coingecko.walletNetFlow(h.address, mint, now - 7 * DAY, now);
+      const label = `Net 7 day token ${r.method === "transfers" ? "transfers" : "DEX trades"} of ${h.address.slice(0, 4)}…${h.address.slice(-4)}`;
+      return { address: h.address, net: r.net, value: sourced(r.net, r.source, `net:${h.address}`, { unit: "tokens", label }) };
+    } catch {
+      return { address: h.address, net: 0, value: null };
+    }
+  });
+  const record: Record<string, number> = {};
+  for (const f of flows) record[f.address] = f.net;
+  const perHolder = flows.map((f) => f.value).filter((v): v is Sourced<number> => !!v);
+  return { net: derive("walletNetChange", record, [holders, ...perHolder], at, { label: "Top holders' 7 day net flows", key: mint }), perHolder };
+}
+
+async function buildOne(a: Adapters, c: Candidate, pnl: Map<string, any>, params: ReportParams, at: string): Promise<HoldingReport | { skip: string }> {
+  const errors: string[] = [];
+  let info: Awaited<ReturnType<Adapters["coingecko"]["tokenInfo"]>> | null = null;
+  try {
+    info = await a.coingecko.tokenInfo(c.mint);
+  } catch (e) {
+    errors.push(`token info unavailable: ${(e as Error).message.slice(0, 120)}`);
+  }
+  const pools = await a.coingecko.tokenPools(c.mint).catch(() => [] as PoolInfo[]);
+  const main = pickMainPool(pools);
+  if (!main) return { skip: "no DEX pool on Coingecko" };
+
+  const price = c.priceUsd ?? main.tokenPriceUsd;
+  const marked =
+    c.valueUsd ?? derive("markedValue", c.balance.value * price.value, [c.balance, price], at, { unit: "usd", label: "Marked value", key: c.mint });
+
+  const [ohlcv, holders] = await Promise.all([
+    a.coingecko.poolOhlcvHourly(main.address, c.mint, 168).catch((e) => {
+      errors.push(`pool candles unavailable: ${(e as Error).message.slice(0, 120)}`);
+      return null;
+    }),
+    a.coingecko.topHolders(c.mint, 20).catch((e) => {
+      errors.push(`top holders unavailable: ${(e as Error).message.slice(0, 120)}`);
+      return null;
+    }),
+  ]);
+  const exclude = new Set(pools.map((p) => p.address));
+  const flows = holders ? await holderFlows(a, c.mint, holders, exclude, at) : null;
+
+  const quotes = [];
+  for (const size of quoteSizes(c.balance.value, price.value)) {
+    const label = size === c.balance.value ? "Jupiter quote, full position" : `Jupiter quote, ${((100 * size) / c.balance.value).toPrecision(2)}% of position`;
+    try {
+      const q = await a.jupiter.quoteSell(c.mint, size, c.decimals, label);
+      if (q) quotes.push(q);
+    } catch (e) {
+      errors.push(`Jupiter quote failed: ${(e as Error).message.slice(0, 120)}`);
+    }
+  }
+  if (quotes.length === 0) errors.push("Jupiter returned no route");
+
+  const decimals = Number.isFinite(c.decimals) ? c.decimals : info?.decimals ?? 0;
+  const inputs: HoldingInputs = {
+    mint: c.mint,
+    symbol: c.symbol || info?.symbol || "?",
+    name: c.name || info?.name || c.mint,
+    decimals,
+    coingeckoCoinId: c.coingeckoCoinId ?? info?.coingeckoCoinId ?? null,
+    poolAddress: main.address,
+    balanceTokens: c.balance,
+    priceUsd: price,
+    markedUsd: marked,
+    quotes,
+    ohlcvHourly: ohlcv,
+    mainPoolH24VolumeUsd: main.volumeH24Usd,
+    allPoolsH24VolumeUsd: sumPools(pools, (p) => p.volumeH24Usd, "Volume 24h, all pools", at, `${c.mint}:24`),
+    allPoolsH1VolumeUsd: sumPools(pools, (p) => p.volumeH1Usd, "Volume last hour, all pools", at, `${c.mint}:1`),
+    reserveUsd: sumPools(pools, (p) => p.reserveUsd, "Liquidity, all pools", at, `${c.mint}:r`),
+    holders,
+    holderNetChange: flows?.net ?? null,
+    excludeAddresses: [...exclude],
+    security: info
+      ? { mintAuthority: info.mintAuthority, freezeAuthority: info.freezeAuthority, honeypot: info.honeypot, verified: info.verified, gtScore: info.gtScore }
+      : { mintAuthority: null, freezeAuthority: null, honeypot: null, verified: null, gtScore: null },
+    pnl: pnl.get(c.mint) ?? null,
+    errors,
+  };
+  const report = buildHoldingReport(inputs, params, at);
+  if (flows) report.evidence.push(...flows.perHolder);
+  return report;
+}
+
+async function candidates(a: Adapters, wallet: string, progress: Progress): Promise<{ list: Candidate[]; source: ExitReport["balanceSource"]; error?: string }> {
+  try {
+    const balances = await a.coingecko.walletBalances(wallet);
+    const list = balances
+      .filter((b) => b.tokenType !== "native" && b.mint !== NATIVE_SOL && b.mint !== WSOL_MINT && !STABLE_MINTS.has(b.mint))
+      .map((b) => ({ ...b }));
+    if (list.length > 0) return { list, source: "coingecko" };
+    progress("Coingecko returned no token balances; reading balances from Solana RPC");
+  } catch (e) {
+    progress(`Coingecko wallet balances failed (${(e as Error).message.slice(0, 80)}); reading balances from Solana RPC`);
+  }
+  const rpc = await a.solana.tokenHoldings(wallet);
+  const list: Candidate[] = [];
+  for (const h of rpc.filter((h) => !STABLE_MINTS.has(h.mint) && h.mint !== WSOL_MINT)) {
+    list.push({ mint: h.mint, symbol: "", name: "", decimals: h.decimals, coingeckoCoinId: null, balance: h.balance, priceUsd: null, valueUsd: null });
+  }
+  // Price each from its main pool so they can be ranked by value.
+  await mapLimit(list, 4, async (c) => {
+    const pools = await a.coingecko.tokenPools(c.mint).catch(() => []);
+    const main = pickMainPool(pools);
+    if (main) c.priceUsd = main.tokenPriceUsd;
+    try {
+      const info = await a.coingecko.tokenInfo(c.mint);
+      c.symbol = info.symbol;
+      c.name = info.name;
+      c.coingeckoCoinId = info.coingeckoCoinId;
+    } catch {
+      c.symbol = c.mint.slice(0, 4);
+    }
+    if (c.priceUsd)
+      c.valueUsd = derive("markedValue", c.balance.value * c.priceUsd.value, [c.balance, c.priceUsd], new Date().toISOString(), { unit: "usd", label: "Marked value", key: c.mint });
+  });
+  return { list: list.filter((c) => c.valueUsd).sort((x, y) => y.valueUsd!.value - x.valueUsd!.value), source: "solana_rpc" };
+}
+
+export type BuildReportOptions = { params?: Partial<ReportParams>; maxHoldings?: number; minValueUsd?: number; mints?: string[]; progress?: Progress };
+
+/** Builds the exit report for a wallet and records it in the event log. */
+export async function buildExitReport(wallet: string, opts: BuildReportOptions = {}): Promise<ExitReport> {
+  const a = getAdapters();
+  const progress = opts.progress ?? (() => {});
+  const params = { ...DEFAULT_PARAMS, ...opts.params };
+  const at = new Date().toISOString();
+  const scanId = randomUUID();
+  progress("Reading wallet balances from Coingecko");
+  const { list, source } = await candidates(a, wallet, progress);
+  const minValue = opts.minValueUsd ?? 10;
+  const skipped: ExitReport["skipped"] = [];
+  let chosen = list.filter((c) => {
+    if (opts.mints?.length) return opts.mints.includes(c.mint);
+    if (!c.valueUsd || c.valueUsd.value < minValue) {
+      skipped.push({ mint: c.mint, symbol: c.symbol, reason: c.valueUsd ? "below the minimum value" : "no price" });
+      return false;
+    }
+    return true;
+  });
+  const max = opts.maxHoldings ?? 6;
+  for (const c of chosen.slice(max)) skipped.push({ mint: c.mint, symbol: c.symbol, reason: `outside the top ${max} by value` });
+  chosen = chosen.slice(0, max);
+  await a.store.append({ run_id: scanId, type: "wallet_scanned", payload: { wallet, at, holdings: list.length, chosen: chosen.map((c) => c.mint), balanceSource: source } });
+
+  progress("Reading PnL");
+  const pnl = await a.coingecko.walletPnl(wallet).catch(() => new Map());
+  let done = 0;
+  const results = await mapLimit(chosen, 3, async (c) => {
+    progress(`Checking ${c.symbol || c.mint.slice(0, 6)}: pools, volume, holders, Jupiter quotes`);
+    try {
+      return { c, r: await buildOne(a, c, pnl, params, at) };
+    } catch (e) {
+      return { c, r: { skip: `failed: ${(e as Error).message.slice(0, 160)}` } };
+    } finally {
+      done++;
+      progress(`Finished ${done} of ${chosen.length}`);
+    }
+  });
+  const holdings: HoldingReport[] = [];
+  for (const { c, r } of results) {
+    if ("skip" in r) skipped.push({ mint: c.mint, symbol: c.symbol, reason: r.skip });
+    else holdings.push(r);
+  }
+  const report: ExitReport = { scanId, wallet, builtAt: at, params, holdings, skipped, totals: reportTotals(holdings, at), balanceSource: source };
+  await a.store.append({ run_id: scanId, type: "report_built", payload: report });
+  progress("Done");
+  return report;
+}
+
+export async function getReport(scanId: string): Promise<ExitReport | null> {
+  const events: StewardEvent[] = await getAdapters().store.listRun(scanId);
+  const ev = events.filter((e) => e.type === "report_built").pop();
+  return (ev?.payload as ExitReport) ?? null;
+}
+
+export async function recentReports(limit = 20): Promise<Array<{ scanId: string; wallet: string; builtAt: string; holdings: number }>> {
+  const events = await getAdapters().store.listByType("report_built", limit);
+  return events.map((e) => ({ scanId: e.run_id, wallet: e.payload.wallet, builtAt: e.payload.builtAt, holdings: e.payload.holdings?.length ?? 0 }));
+}
+
+export { makeSource };
