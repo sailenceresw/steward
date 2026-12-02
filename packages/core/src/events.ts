@@ -1,0 +1,246 @@
+import type { GuardTrail } from "./guards";
+import type { FillBenchmark } from "./fill";
+import type { CurvePoint } from "./impact";
+import type { ExitPlan } from "./planner";
+import type { Proposal, AppliedProposal } from "./supervision";
+import type { GuardResult, Mandate, Sourced, Tranche } from "./types";
+
+export const EVENT_TYPES = [
+  "wallet_scanned",
+  "report_built",
+  "mandate_confirmed",
+  "plan_created",
+  "tick",
+  "proposal",
+  "guard_blocked",
+  "tranche_sent",
+  "fill_recorded",
+  "run_control",
+  "run_finished",
+] as const;
+export type EventType = (typeof EVENT_TYPES)[number];
+
+export type StewardEvent<P = any> = {
+  id: string;
+  run_id: string;
+  type: EventType;
+  payload: P;
+  created_at: string;
+};
+
+export type PlanContext = {
+  wallet: string;
+  symbol: string;
+  decimals: number;
+  positionTokens: number;
+  priceUsd: number;
+  poolAddress: string;
+  curve: { refPriceUsd: number; points: CurvePoint[] };
+  holderAlarm: boolean;
+  /** Typical USD volume per UTC hour, from the report. */
+  profileHourlyUsd: number[];
+  scanId: string;
+  evidence: Sourced<unknown>[];
+};
+
+export type FillRecord = {
+  at: string;
+  trancheIndex: number;
+  mode: "paper" | "live";
+  tokensSold: number;
+  usdReceived: number;
+  fillPriceUsd: number;
+  expectedImpactBps: number;
+  realizedImpactBps: number | null;
+  benchmark: (FillBenchmark & { windowSeconds: number }) | null;
+  signature?: string;
+  values: Sourced<unknown>[];
+};
+
+export type TrancheState = Tranche & {
+  status: "pending" | "blocked" | "awaiting_signature" | "filled" | "skipped";
+  retries: number;
+  plannedTokens: number;
+  fill?: FillRecord;
+  early?: boolean;
+};
+
+export type GuardLogEntry = {
+  at: string;
+  trancheIndex: number;
+  result: GuardResult;
+  trail: GuardTrail;
+  skipped?: boolean;
+};
+
+export type ProposalLogEntry = {
+  at: string;
+  trancheIndex: number | null;
+  proposal: Proposal;
+  applied: AppliedProposal;
+  by: "claude" | "rules";
+};
+
+export type RunState = {
+  runId: string;
+  wallet: string;
+  ruleText: string;
+  mandate: Mandate | null;
+  plan: ExitPlan | null;
+  context: PlanContext | null;
+  tranches: TrancheState[];
+  proposals: ProposalLogEntry[];
+  guardLog: GuardLogEntry[];
+  fills: FillRecord[];
+  killSwitch: boolean;
+  alarmAcknowledged: boolean;
+  paused: boolean;
+  pendingSignature: { trancheIndex: number; requestId: string; transaction: string; sizeTokens: number; expectedImpactBps: number; probePriceUsd: number | null } | null;
+  finished: { at: string; reason: string } | null;
+  soldTokens: number;
+  proceedsUsd: number;
+  lastTickAt: string | null;
+  createdAt: string | null;
+};
+
+export const MAX_RETRIES = 3;
+
+/** Rebuilds a run from its events. Nothing is stored except the events. */
+export function reduceRun(runId: string, events: StewardEvent[]): RunState {
+  const s: RunState = {
+    runId,
+    wallet: "",
+    ruleText: "",
+    mandate: null,
+    plan: null,
+    context: null,
+    tranches: [],
+    proposals: [],
+    guardLog: [],
+    fills: [],
+    killSwitch: false,
+    alarmAcknowledged: false,
+    paused: false,
+    pendingSignature: null,
+    finished: null,
+    soldTokens: 0,
+    proceedsUsd: 0,
+    lastTickAt: null,
+    createdAt: null,
+  };
+  const sorted = [...events].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  for (const e of sorted) {
+    const p = e.payload;
+    s.createdAt ??= e.created_at;
+    switch (e.type) {
+      case "mandate_confirmed":
+        s.mandate = p.mandate;
+        s.wallet = p.wallet;
+        s.ruleText = p.ruleText ?? "";
+        break;
+      case "plan_created":
+        s.plan = p.plan;
+        s.context = p.context;
+        s.tranches = (p.plan as ExitPlan).tranches.map((t) => ({
+          ...t,
+          status: "pending",
+          retries: 0,
+          plannedTokens: t.sizeTokens,
+        }));
+        break;
+      case "tick":
+        s.lastTickAt = p.at;
+        break;
+      case "proposal":
+        s.proposals.push(p);
+        if (p.applied?.action === "pause") s.paused = true;
+        if (p.applied?.action === "continue" || p.applied?.action === "slow" || p.applied?.action === "speed_up") s.paused = false;
+        break;
+      case "guard_blocked": {
+        s.guardLog.push(p);
+        const t = s.tranches[p.trancheIndex];
+        if (t) {
+          t.retries += 1;
+          t.status = p.skipped ? "skipped" : "blocked";
+          if (p.skipped) {
+            const next = s.tranches.find((x) => x.index > t.index && (x.status === "pending" || x.status === "blocked"));
+            if (next) next.sizeTokens += t.sizeTokens;
+          }
+        }
+        if (p.result?.action === "pause") s.paused = true;
+        break;
+      }
+      case "tranche_sent": {
+        const t = s.tranches[p.trancheIndex];
+        if (t) {
+          t.early = !!p.early;
+          t.sizeTokens = p.sizeTokens ?? t.sizeTokens;
+          if (p.status === "awaiting_signature") {
+            t.status = "awaiting_signature";
+            s.pendingSignature = {
+              trancheIndex: p.trancheIndex,
+              requestId: p.requestId,
+              transaction: p.transaction,
+              sizeTokens: p.sizeTokens,
+              expectedImpactBps: p.expectedImpactBps,
+              probePriceUsd: p.probePriceUsd ?? null,
+            };
+          }
+        }
+        if (p.guardTrail) s.guardLog.push({ at: p.at, trancheIndex: p.trancheIndex, result: { pass: true }, trail: p.guardTrail });
+        break;
+      }
+      case "fill_recorded": {
+        const f = p as FillRecord;
+        s.fills.push(f);
+        const t = s.tranches[f.trancheIndex];
+        if (t) {
+          t.status = "filled";
+          t.fill = f;
+        }
+        s.soldTokens += f.tokensSold;
+        s.proceedsUsd += f.usdReceived;
+        if (s.pendingSignature?.trancheIndex === f.trancheIndex) s.pendingSignature = null;
+        break;
+      }
+      case "run_control":
+        if (p.action === "kill") s.killSwitch = true;
+        if (p.action === "resume") {
+          s.killSwitch = false;
+          s.paused = false;
+        }
+        if (p.action === "ack_alarm") {
+          s.alarmAcknowledged = true;
+          s.paused = false;
+        }
+        if (p.action === "cancel_signature" && s.pendingSignature) {
+          const t = s.tranches[s.pendingSignature.trancheIndex];
+          if (t) t.status = "pending";
+          s.pendingSignature = null;
+        }
+        break;
+      case "run_finished":
+        s.finished = { at: p.at, reason: p.reason };
+        break;
+    }
+  }
+  return s;
+}
+
+export function remainingTokens(s: RunState): number {
+  if (!s.plan) return 0;
+  return Math.max(0, s.plan.targetTokens - s.soldTokens);
+}
+
+/** The next tranche to act on: the first pending or blocked one that is due, or the first at all when forced. */
+export function nextDueTranche(s: RunState, now: string, force = false): TrancheState | null {
+  const open = s.tranches.filter((t) => t.status === "pending" || t.status === "blocked");
+  if (open.length === 0) return null;
+  if (force) return open[0];
+  const due = open.filter((t) => Date.parse(t.at) <= Date.parse(now));
+  return due[0] ?? null;
+}
+
+export function isRunComplete(s: RunState): boolean {
+  return s.tranches.length > 0 && s.tranches.every((t) => t.status === "filled" || t.status === "skipped");
+}
