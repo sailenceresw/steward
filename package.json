@@ -1,0 +1,35 @@
+{
+  "name": "steward",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Exit desk for long-tail Solana tokens",
+  "license": "MIT",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @steward/web dev",
+    "build": "pnpm --filter @steward/web build",
+    "start": "pnpm --filter @steward/web start",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit && pnpm --filter @steward/web typecheck",
+    "kill-test": "tsx scripts/kill-test.ts",
+    "backtest": "tsx scripts/backtest.ts",
+    "ticker": "tsx scripts/ticker.ts",
+    "evals": "tsx packages/evals/src/run.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.20.0",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  },
+  "dependencies": {
+    "@steward/core": "workspace:*",
+    "@steward/adapters": "workspace:*",
+    "@steward/agents": "workspace:*",
+    "@steward/engine": "workspace:*"
+  }
+}
