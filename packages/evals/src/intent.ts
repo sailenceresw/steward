@@ -1,0 +1,50 @@
+import data from "../data/intent.json";
+import type { IntentContext, IntentResult } from "@steward/agents";
+
+type Expect = Partial<{
+  token: string;
+  sellFraction: number;
+  deadlineHours: number;
+  maxImpactBps: number;
+  maxParticipationPct: number;
+  minPriceUsd: number;
+  mode: "paper" | "live";
+  question: boolean;
+}>;
+
+export type IntentCase = { text: string; selectedSymbol?: string; expect: Expect };
+export const intentCases = data.cases as IntentCase[];
+export const intentHoldings = data.holdings;
+
+export function contextFor(c: IntentCase): IntentContext {
+  const sel = c.selectedSymbol ? data.holdings.find((h) => h.symbol === c.selectedSymbol)?.mint : null;
+  return { holdings: data.holdings, selectedMint: sel ?? null };
+}
+
+/** Compares a parse to the expected fields. Defaults apply to fields the case does not name. */
+export function scoreIntent(c: IntentCase, r: IntentResult): string[] {
+  const e = c.expect;
+  if (e.question) return r.kind === "question" ? [] : ["expected a clarifying question"];
+  if (r.kind !== "mandate") return [`expected a mandate, got question: ${r.question}`];
+  const m = r.mandate;
+  const errs: string[] = [];
+  const mint = data.holdings.find((h) => h.symbol === e.token)?.mint;
+  if (e.token && m.tokenMint !== mint) errs.push(`token ${m.tokenMint} != ${e.token}`);
+  const near = (a: number | undefined, b: number, tol = 0.001) => a !== undefined && Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+  if (!near(m.sellFraction, e.sellFraction ?? 1, 0.002)) errs.push(`sellFraction ${m.sellFraction} != ${e.sellFraction ?? 1}`);
+  if (e.deadlineHours !== undefined && !near(m.deadlineHours, e.deadlineHours)) errs.push(`deadlineHours ${m.deadlineHours} != ${e.deadlineHours}`);
+  if (!near(m.maxImpactBps, e.maxImpactBps ?? 200)) errs.push(`maxImpactBps ${m.maxImpactBps} != ${e.maxImpactBps ?? 200}`);
+  if (!near(m.maxParticipationPct, e.maxParticipationPct ?? 10)) errs.push(`maxParticipationPct ${m.maxParticipationPct} != ${e.maxParticipationPct ?? 10}`);
+  if (e.minPriceUsd !== undefined ? !near(m.minPriceUsd, e.minPriceUsd) : m.minPriceUsd !== undefined) errs.push(`minPriceUsd ${m.minPriceUsd} != ${e.minPriceUsd}`);
+  if ((e.mode ?? "paper") !== m.mode) errs.push(`mode ${m.mode} != ${e.mode ?? "paper"}`);
+  return errs;
+}
+
+export async function runIntentEval(parse: (text: string, ctx: IntentContext) => Promise<IntentResult> | IntentResult) {
+  const results = [];
+  for (const c of intentCases) {
+    const r = await parse(c.text, contextFor(c));
+    results.push({ text: c.text, errors: scoreIntent(c, r), by: r.by });
+  }
+  return { passed: results.filter((r) => r.errors.length === 0).length, total: results.length, results };
+}

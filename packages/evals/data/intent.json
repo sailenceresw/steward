@@ -1,0 +1,41 @@
+{
+  "holdings": [
+    { "symbol": "WIF", "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm" },
+    { "symbol": "BONK", "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" },
+    { "symbol": "PIPPIN", "mint": "Dfh5DzRgSvvCFDoYc2ciTkMrbDfRKybA4SoFbPmApump" },
+    { "symbol": "POPCAT", "mint": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr" },
+    { "symbol": "AI16Z", "mint": "HeLp6NuQkmYB4pYWo2zYs22mESHXPQYzXbB8n4V98jwC" }
+  ],
+  "cases": [
+    { "text": "get out of WIF within 3 days, never lose more than 2% to impact", "expect": { "token": "WIF", "sellFraction": 1, "deadlineHours": 72, "maxImpactBps": 200 } },
+    { "text": "sell half my BONK over the next 48 hours, max 1% slippage", "expect": { "token": "BONK", "sellFraction": 0.5, "deadlineHours": 48, "maxImpactBps": 100 } },
+    { "text": "exit PIPPIN by end of week but not below $0.01", "expect": { "token": "PIPPIN", "sellFraction": 1, "deadlineHours": 168, "minPriceUsd": 0.01 } },
+    { "text": "dump all my POPCAT within 24 hours, impact under 50 bps", "expect": { "token": "POPCAT", "sellFraction": 1, "deadlineHours": 24, "maxImpactBps": 50 } },
+    { "text": "sell 25% of my AI16Z in 12 hours", "expect": { "token": "AI16Z", "sellFraction": 0.25, "deadlineHours": 12 } },
+    { "text": "unwind WIF over a week, no more than 5% of volume", "expect": { "token": "WIF", "sellFraction": 1, "deadlineHours": 168, "maxParticipationPct": 5 } },
+    { "text": "get me out of BONK by tomorrow, 3% impact max", "expect": { "token": "BONK", "deadlineHours": 24, "maxImpactBps": 300 } },
+    { "text": "sell a third of PIPPIN within two days", "expect": { "token": "PIPPIN", "sellFraction": 0.3333, "deadlineHours": 48 } },
+    { "text": "close my POPCAT position in 6 hours with at most 150 bps impact and 20% of hourly volume", "expect": { "token": "POPCAT", "sellFraction": 1, "deadlineHours": 6, "maxImpactBps": 150, "maxParticipationPct": 20 } },
+    { "text": "sell everything in AI16Z over 5 days, keep slippage below 1.5%", "expect": { "token": "AI16Z", "sellFraction": 1, "deadlineHours": 120, "maxImpactBps": 150 } },
+    { "text": "exit WIF", "expect": { "question": true } },
+    { "text": "sell half within 3 days", "expect": { "question": true } },
+    { "text": "get out of BONK within 72 hours live", "expect": { "token": "BONK", "deadlineHours": 72, "mode": "live" } },
+    { "text": "paper trade an exit of PIPPIN over 4 days, 1% impact", "expect": { "token": "PIPPIN", "deadlineHours": 96, "maxImpactBps": 100, "mode": "paper" } },
+    { "text": "sell 40% of POPCAT within 36h", "expect": { "token": "POPCAT", "sellFraction": 0.4, "deadlineHours": 36 } },
+    { "text": "exit $WIF within 2 days and don't sell below $1.20", "expect": { "token": "WIF", "deadlineHours": 48, "minPriceUsd": 1.2 } },
+    { "text": "liquidate my AI16Z position within a week, never more than 10% of volume, 2.5% impact", "expect": { "token": "AI16Z", "sellFraction": 1, "deadlineHours": 168, "maxImpactBps": 250, "maxParticipationPct": 10 } },
+    { "text": "sell three quarters of BONK over the next 3 days", "expect": { "token": "BONK", "sellFraction": 0.75, "deadlineHours": 72 } },
+    { "text": "Get out of PIPPIN in 1 day, max 75bps price impact", "expect": { "token": "PIPPIN", "deadlineHours": 24, "maxImpactBps": 75 } },
+    { "text": "trim 10% of my WIF today", "expect": { "token": "WIF", "sellFraction": 0.1, "deadlineHours": 12 } },
+    { "text": "sell two thirds of POPCAT within 4 days, max participation 8%", "expect": { "token": "POPCAT", "sellFraction": 0.6667, "deadlineHours": 96, "maxParticipationPct": 8 } },
+    { "text": "exit over the weekend", "selectedSymbol": "AI16Z", "expect": { "token": "AI16Z", "deadlineHours": 48 } },
+    { "text": "get out of BONK within 10 days but only above $0.00002", "expect": { "token": "BONK", "deadlineHours": 240, "minPriceUsd": 0.00002 } },
+    { "text": "sell a quarter of WIF in 8 hours, 1% impact", "expect": { "token": "WIF", "sellFraction": 0.25, "deadlineHours": 8, "maxImpactBps": 100 } },
+    { "text": "exit PIPPIN within 3 days with no more than 200 bps of impact", "expect": { "token": "PIPPIN", "deadlineHours": 72, "maxImpactBps": 200 } },
+    { "text": "sell all POPCAT within 5 days, never lose more than 1% to slippage, max 15% of volume", "expect": { "token": "POPCAT", "sellFraction": 1, "deadlineHours": 120, "maxImpactBps": 100, "maxParticipationPct": 15 } },
+    { "text": "sell 60 percent of my AI16Z within 30 hours", "expect": { "token": "AI16Z", "sellFraction": 0.6, "deadlineHours": 30 } },
+    { "text": "get out of BONK within 18 hours, impact cap 120 bps", "expect": { "token": "BONK", "deadlineHours": 18, "maxImpactBps": 120 } },
+    { "text": "sell my WIF slowly", "expect": { "question": true } },
+    { "text": "exit Dfh5DzRgSvvCFDoYc2ciTkMrbDfRKybA4SoFbPmApump within 3 days", "expect": { "token": "PIPPIN", "sellFraction": 1, "deadlineHours": 72 } }
+  ]
+}
