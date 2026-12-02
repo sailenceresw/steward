@@ -1,0 +1,135 @@
+# Steward
+
+Steward is an exit desk for long-tail Solana tokens. For each token in a wallet it shows what the position would really sell for, how many days a clean exit takes, and whether the biggest holders are already selling. Then it plans the exit in tranches, runs each tranche through a chain of guards, and scores every fill against the market price in the same minute.
+
+Built for the Long Tail hackathon (Coingecko x Superteam), Trading & Financial Markets track.
+
+## What it does
+
+1. **Exit report.** For every holding: marked value next to realisable value from live Jupiter quotes, days to exit at your impact limit, a holder race signal (did the top ten holders cut their share in the last seven days), security flags, and realised and unrealised PnL. Hover any underlined figure to see the endpoint and fetch time behind it.
+2. **Exit plan.** Write a rule such as "get out of WIF within 3 days, never lose more than 2% to impact". The intent agent turns it into a structured mandate, you confirm it, and the planner sizes each tranche as the smaller of the impact cap and a share of that hour's usual volume, placed in the pool's busiest hours before the deadline.
+3. **Guarded execution and fill report.** Each tranche passes the guard chain (kill switch, deadline, Jupiter vs Coingecko price gap, price floor, fresh-quote impact, share of last hour's volume, holder alarm). Paper mode fills at the live Jupiter quote. Live mode asks Phantom to sign every tranche. Each fill is scored in basis points against the volume-weighted pool price in the same minute.
+4. **Backtest.** Replays a plan on past pool data and compares selling all at once, the Steward plan and holding. Every output is labelled as an estimate and the method is shown next to the result.
+
+## Quick start
+
+Requirements: Node 20 or later and pnpm 9.
+
+```bash
+pnpm install
+cp .env.example .env      # then put your Coingecko key in COINGECKO_API_KEY
+pnpm dev                  # http://localhost:3000
+```
+
+Paper mode runs with `COINGECKO_API_KEY` alone. Add `ANTHROPIC_API_KEY` to turn on the four Claude agents; without it the app uses a deterministic rule parser, rule supervisor and templates, so every screen still works.
+
+Paste any public Solana address on the home page (or connect Phantom) and build the exit report. With keyless Jupiter access (about one quote every three seconds) a report on six holdings takes a minute or two. A free Jupiter key in `JUPITER_API_KEY` makes it faster.
+
+### Environment
+
+| Variable | Needed for | Notes |
+| --- | --- | --- |
+| `COINGECKO_API_KEY` | everything | Analyst plan or higher (Pro API) |
+| `ANTHROPIC_API_KEY` | Claude agents | optional; falls back to rules and templates |
+| `STEWARD_MODEL` | Claude agents | defaults to `claude-opus-5-5`, one model for all four agents |
+| `JUPITER_API_KEY` | faster quotes | optional; keyless works at 0.5 requests per second |
+| `SOLANA_RPC_URL` | balances fallback, reading live fills | defaults to the public mainnet RPC |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | shared event log | optional; otherwise events go to `.data/events.jsonl` |
+| `CRON_SECRET` | hourly tick endpoint | any long random string |
+| `STEWARD_ENABLE_LIVE` | live mode | off unless set to `true` |
+
+Never commit `.env`. Only `.env.example` with placeholders belongs in the repo.
+
+### Commands
+
+```bash
+pnpm dev          # web app
+pnpm test         # unit tests for the core, plus the agent evals with deterministic agents
+pnpm evals        # agent evals; uses Claude when ANTHROPIC_API_KEY is set
+pnpm kill-test    # day 2 go or pivot test on 20 tokens picked with megafilter
+pnpm backtest --mint <mint> [--usd 5000 --days 7 --hours 72]
+pnpm backtest --sample          # bands plus at least 10 collapsed tokens
+pnpm ticker [--every 300]       # local stand-in for the hourly cron
+pnpm typecheck
+pnpm build
+```
+
+## How the Coingecko API is used
+
+All Coingecko calls go through one gateway (`packages/adapters/src/coingecko.ts`) that caches each response for a time set per endpoint (prices 60 seconds, holders 10 minutes, candles 15 minutes), stays under the plan's rate limit, retries with backoff on 429, and wraps every value it returns with its endpoint, parameters and fetch time.
+
+| Endpoint | Used for |
+| --- | --- |
+| `/onchain/wallets/{address}/balances?networks=solana` | holdings list and marked value |
+| `/onchain/wallets/{address}/pnl?networks=solana` | realised and unrealised PnL per token |
+| `/onchain/networks/solana/wallets/{address}/transfers` | each top holder's net balance change over seven days, including moves to exchanges (holder race) |
+| `/onchain/networks/solana/wallets/{address}/trades` | fallback for the holder race when transfers are unavailable |
+| `/onchain/networks/solana/tokens/{address}/top_holders` | top holders for the holder race |
+| `/onchain/networks/solana/tokens/{address}/holders_chart` | holder count history (analyst tool) |
+| `/onchain/networks/solana/tokens/{address}/info` | mint and freeze authority, honeypot flag, verified status |
+| `/onchain/networks/solana/tokens/{address}/pools` | where the token trades, pool price, 24 hour and 1 hour volume, liquidity |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/hour` | hourly volume profile for days to exit and scheduling; backtest prices |
+| `/onchain/networks/solana/pools/{pool}/trades/range` | same-minute fill benchmark; backtest prices per hour |
+| `/onchain/networks/solana/pools/{pool}/liquidity_events` | pool depth history for the backtest; analyst tool |
+| `/coins/megafilter?asset_platform_id=solana` | picking kill-test and backtest tokens by market cap band |
+| `/coins/list?include_platform=true` | mapping Coingecko ids to Solana mints |
+| `/insights` | plain-language context for the analyst agent |
+
+Coingecko owns timing: days to exit, the busiest hours to sell, the holder race and the fill benchmark. Jupiter is used only as the ground truth for price impact, because Coingecko pool reserves misread concentrated liquidity pools.
+
+## How Solana is used
+
+- Phantom through the Solana wallet adapter, to read the address and to sign each live tranche.
+- Jupiter Swap API V2: `/order` quotes at several sizes give the real impact curve; in live mode `/order` with the wallet as taker returns the transaction that Phantom signs, and `/execute` lands it.
+- Solana RPC: `getTransaction` reads the confirmed fill back from chain (token and USDC balance changes for the wallet), and `getParsedTokenAccountsByOwner` is the fallback for balances.
+- No custom program. The server never holds a private key.
+
+## Architecture
+
+Ports and adapters. A pure core in the middle does every calculation; outside services sit behind adapters.
+
+```
+apps/web            Next.js app and API routes
+packages/agents     intent, analyst, supervisor and narrator agents (Claude, structured output)
+packages/engine     application services: report, plan, tranche runner, backtest, kill test
+packages/core       pure functions, no I/O, no clock reads: impact curve, days to exit, holder race,
+                    planner, guard chain, fill benchmark, backtest, event reducer, grounding check
+packages/adapters   Coingecko gateway, Jupiter, Solana RPC, event store (file or Supabase)
+packages/evals      30 rule sentences, 20 replayed exits, grounding checks
+```
+
+Patterns: gateway with cache-aside for Coingecko, a provenance envelope on every outside value, the specification pattern for mandate rules, a chain of responsibility for the guards, a saga for the tranche runner (each step can retry, pause or abort), and event sourcing (an append-only events table; run state is rebuilt from events).
+
+### The agents
+
+| Agent | Job | Check that follows |
+| --- | --- | --- |
+| Intent | plain-English rule to a mandate, or one clarifying question | Zod schema, then you confirm the rule on screen |
+| Analyst | reads one holding's figures, may pull top-holder trades, liquidity events or Coin Insights | every cited value id must exist in that holding's evidence set |
+| Supervisor | each tick proposes continue, slow, speed up, pause or abort | tighten-only rule, then the guard chain |
+| Narrator | writes the exit report and fill report text | grounding check: no digit outside a `{{v:id}}` placeholder |
+
+No agent types a number a user sees. Text carries placeholders, a check rejects any digit outside one, and the figures are filled from the stored values. If a model's output fails its check, it is logged and the deterministic fallback is used.
+
+## Event log and scheduling
+
+Without Supabase, events are appended to `.data/events.jsonl`. To use Supabase, run `supabase/migrations/0001_events.sql` (row-level security allows insert and select only), set `SUPABASE_URL` and `SUPABASE_ANON_KEY`, and optionally run `0002_hourly_tick.sql` after filling in your app URL and `CRON_SECRET` so Supabase cron calls `/api/cron/tick` every hour. Locally, `pnpm ticker` does the same job.
+
+On Vercel without Supabase the file log lives in `/tmp` and does not persist between invocations, so use Supabase for any deployed demo.
+
+## Kill test
+
+`pnpm kill-test` picks 20 Solana tokens with megafilter (five each at $1M to $5M, $5M to $20M and $20M to $50M market cap, and five that lost most of their value), quotes $500, $2,000 and $10,000 sells on Jupiter, pulls volume, holders, holder trades, liquidity events and recent trades from Coingecko, and ranks the tokens twice: by Jupiter impact alone and by Steward's exit score (impact plus days to exit plus holder race). It passes when Coingecko returns holder and trade data for at least 15 of 20 tokens, the two rankings differ for at least 5 tokens, and days to exit can be computed for every token with a live pool.
+
+Result on 2 December 2026: **GO**. Coingecko returned holder and trade data for 16 of 20 tokens, the two rankings differed for 17 tokens, and days to exit was computed for all 14 tokens with a live pool. One example: PORTAL ranked as the easiest exit on Jupiter impact alone (its quotes showed almost no impact) but 13th on the Steward score, because its pools had no volume in the last 24 hours, so there is no clean way out at any size. The first run of the script failed two checks because of two bugs in the script itself (it read candles from the deepest pool instead of the most traded one, and it only looked for trades in the last hour); both were fixed before this result.
+
+## Limits
+
+- Solana only, Jupiter only, sell side only, hourly ticks.
+- The holder race follows the current top ten holders. A holder who already left the top ten before the window is not counted.
+- Paper fills assume the live quote would have filled in full. Live fills show the real difference.
+- Backtest figures are estimates. Depth history comes from liquidity events, which Coingecko does not track for every DEX; when they are missing the backtest says so and assumes constant depth.
+
+## Licence
+
+MIT

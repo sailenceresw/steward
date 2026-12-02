@@ -1,0 +1,92 @@
+import { makeSource, sourced, type Sourced } from "@steward/core";
+import { USDC_MINT } from "./env";
+import { fetchJson, RateLimiter } from "./http";
+
+const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+const TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+
+export type RpcHolding = { mint: string; decimals: number; balance: Sourced<number> };
+
+export type ChainFill = {
+  signature: string;
+  slot: number;
+  blockTime: number | null;
+  ok: boolean;
+  tokensSold: number;
+  usdcReceived: number;
+  values: Sourced<number>[];
+};
+
+/** Minimal JSON-RPC client. Reads balances and confirmed fills; it never signs anything. */
+export class SolanaRpc {
+  private readonly limiter = new RateLimiter(8, 1_000);
+  private id = 0;
+
+  constructor(readonly url: string) {}
+
+  async call<T>(method: string, params: unknown[]): Promise<T> {
+    const res = await fetchJson<{ result?: T; error?: { message: string } }>(this.url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: ++this.id, method, params }),
+      limiter: this.limiter,
+    });
+    if (res.error) throw new Error(`RPC ${method}: ${res.error.message}`);
+    return res.result as T;
+  }
+
+  /** Fallback when Coingecko wallet balances are thin: SPL balances straight from chain. */
+  async tokenHoldings(owner: string): Promise<RpcHolding[]> {
+    const fetchedAt = new Date().toISOString();
+    const out = new Map<string, RpcHolding>();
+    for (const programId of [TOKEN_PROGRAM, TOKEN_2022]) {
+      const r = await this.call<any>("getParsedTokenAccountsByOwner", [owner, { programId }, { encoding: "jsonParsed" }]);
+      const source = makeSource("solana", "getParsedTokenAccountsByOwner", { owner, programId }, fetchedAt);
+      for (const acc of r?.value ?? []) {
+        const info = acc.account?.data?.parsed?.info;
+        const amt = Number(info?.tokenAmount?.uiAmountString ?? 0);
+        if (!info || !(amt > 0)) continue;
+        const prev = out.get(info.mint);
+        const total = (prev?.balance.value ?? 0) + amt;
+        out.set(info.mint, {
+          mint: info.mint,
+          decimals: info.tokenAmount.decimals,
+          balance: sourced(total, source, `${info.mint}.uiAmount`, { unit: "tokens", label: "Balance from chain" }),
+        });
+      }
+    }
+    return [...out.values()];
+  }
+
+  /** Reads a confirmed swap and returns what the owner actually sold and received. */
+  async readFill(signature: string, owner: string, mint: string): Promise<ChainFill | null> {
+    const tx = await this.call<any>("getTransaction", [
+      signature,
+      { encoding: "jsonParsed", maxSupportedTransactionVersion: 1, commitment: "confirmed" },
+    ]);
+    if (!tx) return null;
+    const meta = tx.meta;
+    const delta = (m: string) => {
+      const sum = (list: any[]) =>
+        (list ?? [])
+          .filter((b) => b.owner === owner && b.mint === m)
+          .reduce((a, b) => a + Number(b.uiTokenAmount?.uiAmountString ?? 0), 0);
+      return sum(meta?.postTokenBalances) - sum(meta?.preTokenBalances);
+    };
+    const tokensSold = -delta(mint);
+    const usdcReceived = delta(USDC_MINT);
+    const source = makeSource("solana", "getTransaction", { signature }, new Date().toISOString());
+    return {
+      signature,
+      slot: tx.slot,
+      blockTime: tx.blockTime ?? null,
+      ok: !meta?.err,
+      tokensSold,
+      usdcReceived,
+      values: [
+        sourced(tokensSold, source, "tokensSold", { unit: "tokens", label: "Tokens sold (from chain)" }),
+        sourced(usdcReceived, source, "usdcReceived", { unit: "usd", label: "USDC received (from chain)" }),
+      ],
+    };
+  }
+}
