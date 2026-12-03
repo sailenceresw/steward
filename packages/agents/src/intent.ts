@@ -12,6 +12,9 @@ const IntentSchema = z.object({
   maxParticipationPct: z.number().nullable(),
   minPriceUsd: z.number().nullable(),
   mode: z.enum(["paper", "live"]).nullable(),
+  triggerPriceUsd: z.number().nullable(),
+  triggerOnHolders: z.boolean().nullable(),
+  watchHours: z.number().nullable(),
 });
 
 const SYSTEM = `You translate a trader's plain-English exit rule for one Solana token into structured fields. You do not compute anything and you do not invent values.
@@ -24,8 +27,13 @@ Fields:
 - maxParticipationPct: the largest share of hourly trading volume the trader allows, in percent. Null if not stated.
 - minPriceUsd: a price floor in USD below which nothing should be sold. Null if not stated.
 - mode: "live" only if the trader explicitly asks for live or real execution, "paper" if they ask for paper or simulation, otherwise null.
+- triggerPriceUsd: a stop-loss level. Set it only when the trader wants to wait and start selling once the price falls under a level ("if it drops below $0.002", "stop loss at 1.5"). This is different from minPriceUsd, which forbids selling under a price. Null if not stated.
+- triggerOnHolders: true only when the trader wants to start selling once the top holders, whales, insiders or the team start selling. Null otherwise.
+- watchHours: how long to keep waiting for that trigger, in hours. Null if not stated.
 
-Use kind "question" with one short question only when the token or the deadline is missing and cannot be inferred. Otherwise use kind "mandate" and set question to null.`;
+When a trigger is set, deadlineHours is the time allowed to sell after it fires; leave it null if not stated.
+
+Use kind "question" with one short question only when the token, or the deadline of an exit without a trigger, is missing and cannot be inferred. Otherwise use kind "mandate" and set question to null.`;
 
 export async function parseIntent(text: string, ctx: IntentContext): Promise<IntentResult & { error?: string }> {
   if (!getClaude()) return parseRule(text, ctx);
@@ -47,6 +55,9 @@ export async function parseIntent(text: string, ctx: IntentContext): Promise<Int
         maxParticipationPct: out.maxParticipationPct,
         minPriceUsd: out.minPriceUsd,
         mode: out.mode,
+        triggerPriceUsd: out.triggerPriceUsd,
+        triggerOnHolders: out.triggerOnHolders,
+        watchHours: out.watchHours,
       },
       "claude",
     );

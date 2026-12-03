@@ -36,6 +36,11 @@
     { "text": "sell 60 percent of my AI16Z within 30 hours", "expect": { "token": "AI16Z", "sellFraction": 0.6, "deadlineHours": 30 } },
     { "text": "get out of BONK within 18 hours, impact cap 120 bps", "expect": { "token": "BONK", "deadlineHours": 18, "maxImpactBps": 120 } },
     { "text": "sell my WIF slowly", "expect": { "question": true } },
-    { "text": "exit Dfh5DzRgSvvCFDoYc2ciTkMrbDfRKybA4SoFbPmApump within 3 days", "expect": { "token": "PIPPIN", "sellFraction": 1, "deadlineHours": 72 } }
+    { "text": "exit Dfh5DzRgSvvCFDoYc2ciTkMrbDfRKybA4SoFbPmApump within 3 days", "expect": { "token": "PIPPIN", "sellFraction": 1, "deadlineHours": 72 } },
+    { "text": "sell all my BONK within 6 hours if it drops below $0.00002", "expect": { "token": "BONK", "deadlineHours": 6, "triggerPriceUsd": 0.00002, "watchHours": 336 } },
+    { "text": "stop loss at 1.2 on WIF, get out within a day", "expect": { "token": "WIF", "deadlineHours": 24, "triggerPriceUsd": 1.2, "watchHours": 336 } },
+    { "text": "exit POPCAT if the whales start selling, watch it for 7 days", "expect": { "token": "POPCAT", "deadlineHours": 24, "triggerOnHolders": true, "watchHours": 168 } },
+    { "text": "if PIPPIN falls under 0.05 sell half over 2 days, but never below $0.03", "expect": { "token": "PIPPIN", "sellFraction": 0.5, "deadlineHours": 48, "triggerPriceUsd": 0.05, "minPriceUsd": 0.03, "watchHours": 336 } },
+    { "text": "dump AI16Z once the top holders start dumping", "expect": { "token": "AI16Z", "deadlineHours": 24, "triggerOnHolders": true, "watchHours": 336 } }
   ]
 }

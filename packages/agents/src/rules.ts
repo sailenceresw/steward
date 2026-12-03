@@ -11,13 +11,19 @@ export type IntentFields = {
   maxParticipationPct: number | null;
   minPriceUsd: number | null;
   mode: "paper" | "live" | null;
+  /** Start selling only once the price falls under this. */
+  triggerPriceUsd?: number | null;
+  /** Start selling only once the top holders start selling. */
+  triggerOnHolders?: boolean | null;
+  /** How long to wait for a trigger, in hours. */
+  watchHours?: number | null;
 };
 
 export type IntentResult =
   | { kind: "mandate"; mandate: Mandate; defaultsUsed: string[]; by: "claude" | "rules" }
   | { kind: "question"; question: string; partial: IntentFields; by: "claude" | "rules" };
 
-export const DEFAULTS = { maxImpactBps: 200, maxParticipationPct: 10, sellFraction: 1 } as const;
+export const DEFAULTS = { maxImpactBps: 200, maxParticipationPct: 10, sellFraction: 1, watchHours: 14 * 24, triggeredDeadlineHours: 24 } as const;
 
 const WORDS: Record<string, number> = {
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -63,6 +69,9 @@ export function parseRuleFields(raw: string, ctx: IntentContext): IntentFields {
     maxParticipationPct: null,
     minPriceUsd: null,
     mode: null,
+    triggerPriceUsd: null,
+    triggerOnHolders: null,
+    watchHours: null,
   };
   const cut = (m: RegExpMatchArray) => {
     t = t.replace(m[0], " ");
@@ -91,6 +100,21 @@ export function parseRuleFields(raw: string, ctx: IntentContext): IntentFields {
   if (part) {
     f.maxParticipationPct = Number(part[1]);
     cut(part);
+  }
+
+  // Stop-loss trigger: wait, and start selling only when the price falls under a level.
+  const trig =
+    t.match(/stop[- ]?loss\s*(?:at|of|@|is)?\s*\$?\s*(\d+(?:\.\d+)?)/) ??
+    t.match(/(?:if|when|once|as soon as)\s+(?:the\s+)?(?:price\s+|it\s+|[a-z0-9$]+\s+)?(?:ever\s+)?(?:drops?|falls?|dips?|goes|trades|breaks|gets|crashes|slides)\s*(?:down\s*)?(?:below|under|beneath|to)\s*\$?\s*(\d+(?:\.\d+)?)/);
+  if (trig) {
+    f.triggerPriceUsd = Number(trig[1]);
+    cut(trig);
+  }
+  if (/(?:if|when|once|as soon as)\s+(?:the\s+)?(?:whales?|top holders?|insiders?|devs?|big holders?|team)\s+(?:start\s+(?:to\s+)?)?(?:sell|dump|exit|leave|unload)/.test(t)) f.triggerOnHolders = true;
+  const watch = t.match(new RegExp(String.raw`(?:watch|wait|keep watching|arm(?:ed)?)\s*(?:it\s*)?(?:for|up to)\s*${NUM}\s*(hours?|hrs?|h|days?|d|weeks?|wks?|w)\b`));
+  if (watch) {
+    f.watchHours = toNum(watch[1]) * unitHours(watch[2]);
+    cut(watch);
   }
 
   // Price floor.
@@ -134,12 +158,16 @@ export function parseRuleFields(raw: string, ctx: IntentContext): IntentFields {
 /** Fills defaults, asks one question when a required field is missing. */
 export function finishIntent(f: IntentFields, by: "claude" | "rules"): IntentResult {
   if (!f.tokenMint) return { kind: "question", question: "Which token do you want to exit?", partial: f, by };
+  const armed = !!f.triggerPriceUsd || !!f.triggerOnHolders;
+  // An armed exit with no stated deadline gets one day to sell once the trigger fires.
+  if (armed && !(f.deadlineHours && f.deadlineHours > 0)) f = { ...f, deadlineHours: DEFAULTS.triggeredDeadlineHours };
   if (!f.deadlineHours || !(f.deadlineHours > 0))
     return { kind: "question", question: "By when do you want to be out? For example: within three days.", partial: f, by };
   const defaultsUsed: string[] = [];
   if (f.maxImpactBps === null) defaultsUsed.push("impact limit");
   if (f.maxParticipationPct === null) defaultsUsed.push("share of volume");
   if (f.sellFraction === null) defaultsUsed.push("sell the whole position");
+  if (armed && !f.watchHours) defaultsUsed.push("watch the trigger for 14 days");
   const mandate: Mandate = {
     tokenMint: f.tokenMint,
     sellFraction: Math.min(1, Math.max(0, f.sellFraction ?? DEFAULTS.sellFraction)),
@@ -148,6 +176,15 @@ export function finishIntent(f: IntentFields, by: "claude" | "rules"): IntentRes
     maxParticipationPct: f.maxParticipationPct ?? DEFAULTS.maxParticipationPct,
     mode: f.mode ?? "paper",
     ...(f.minPriceUsd ? { minPriceUsd: f.minPriceUsd } : {}),
+    ...(armed
+      ? {
+          trigger: {
+            ...(f.triggerPriceUsd ? { priceBelowUsd: f.triggerPriceUsd } : {}),
+            ...(f.triggerOnHolders ? { onHolderAlarm: true } : {}),
+            watchHours: Math.min(24 * 30, f.watchHours ?? DEFAULTS.watchHours),
+          },
+        }
+      : {}),
   };
   return { kind: "mandate", mandate, defaultsUsed, by };
 }

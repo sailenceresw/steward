@@ -162,7 +162,7 @@ packages/engine     application services: report, plan, tranche runner, backtest
 packages/core       pure functions, no I/O, no clock reads: impact curve, days to exit, holder race,
                     planner, guard chain, fill benchmark, backtest, event reducer, grounding check
 packages/adapters   Coingecko gateway, Jupiter, Solana RPC, event store (file or Supabase)
-packages/evals      30 rule sentences, 20 replayed exits, grounding checks
+packages/evals      35 rule sentences, 20 replayed exits, grounding checks
 ```
 
 Patterns: gateway with cache-aside for Coingecko, a provenance envelope on every outside value, the specification pattern for mandate rules, a chain of responsibility for the guards, a saga for the tranche runner (each step can retry, pause or abort), and event sourcing (an append-only events table; run state is rebuilt from events).
