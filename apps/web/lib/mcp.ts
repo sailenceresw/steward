@@ -133,7 +133,7 @@ export const TOOLS: Tool[] = [
     name: "preview_exit_plan",
     title: "Preview an exit plan",
     description:
-      "Turns a plain-English exit rule for one token in a stored report (for example 'get out within 3 days, never lose more than 2% to impact') into a mandate, then plans the tranches: each sale sized to the impact cap and a share of that hour's usual volume, in the pool's busiest hours. A rule can also wait for a stop-loss trigger ('sell within 6 hours if it drops below $0.002', 'exit if the whales start selling'); then the plan shown is the one that would run if it fired now. Nothing is started.",
+      "Turns a plain-English exit rule for one token in a stored report (for example 'get out within 3 days, never lose more than 2% to impact') into a mandate, then plans the tranches: each sale sized to the impact cap and a share of that hour's usual volume, in the pool's busiest hours. A rule can also wait for a trigger: a stop-loss ('sell within 6 hours if it drops below $0.002'), a take-profit ('sell half when it doubles', 'take profit at $2'), a trailing stop ('trailing stop 20%') or the top holders selling ('exit if the whales start selling'); then the plan shown is the one that would run if it fired now. Nothing is started.",
     inputSchema: {
       type: "object",
       properties: {
@@ -149,7 +149,7 @@ export const TOOLS: Tool[] = [
       const rule = str(a.rule, "rule").slice(0, 500);
       const r = await getReport(scanId);
       if (!r) throw new Error("No report with that scanId");
-      const intent = await parseIntent(rule, { holdings: r.holdings.map((h) => ({ symbol: h.symbol, mint: h.mint })), selectedMint: mint });
+      const intent = await parseIntent(rule, { holdings: r.holdings.map((h) => ({ symbol: h.symbol, mint: h.mint, priceUsd: h.values.price.value as number })), selectedMint: mint });
       if (intent.kind === "question") return { needsAnswer: intent.question, parsedBy: intent.by };
       const mandate = { ...intent.mandate, tokenMint: mint, mode: "paper" as const };
       const p = await previewPlan(scanId, mandate);

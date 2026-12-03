@@ -63,7 +63,7 @@ export async function createLadder(req: LadderRequest): Promise<{ groupId: strin
       trigger: { priceAboveUsd: rung.priceAboveUsd, ...(req.stopBelowUsd ? { priceBelowUsd: req.stopBelowUsd } : {}), watchHours: req.watchHours },
     };
     const gain = (rung.priceAboveUsd / price - 1) * 100;
-    const reason = `Sell ${formatValue(rung.sellPct, "pct")} above ${formatValue(rung.priceAboveUsd, "price")} (+${gain.toFixed(0)}%)`;
+    const reason = `Sell ${+rung.sellPct.toFixed(1)}% above ${formatValue(rung.priceAboveUsd, "price")} (+${gain.toFixed(0)}%)`;
     const { runId } = await createRun({
       scanId: req.scanId,
       mandate,
