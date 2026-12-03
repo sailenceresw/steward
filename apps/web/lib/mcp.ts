@@ -1,6 +1,6 @@
 import { formatValue, type ExitReport, type HoldingReport, type RunState, type Sourced } from "@steward/core";
 import { parseIntent } from "@steward/agents";
-import { buildExitReport, getReport, listRuns, loadRun, previewPlan, recentReports } from "@steward/engine";
+import { buildExitReport, getReport, listRuns, loadRun, previewPlan, previewWalletExit, recentReports } from "@steward/engine";
 import results from "@/data/results.json";
 import { SOLANA_ADDRESS } from "./api";
 
@@ -164,6 +164,33 @@ export const TOOLS: Tool[] = [
         startIt: `/plan/${scanId}/${mint}`,
       };
     },
+  },
+  {
+    name: "preview_wallet_exit",
+    title: "Preview a whole-wallet exit",
+    description:
+      "Plans an exit across every token in a stored report (or the mints given) with one deadline and one set of limits. Tokens whose top holders are selling, or with an active mint or freeze authority, go first with half the deadline; the rest follow, slowest exits first. Returns the order, the reason for each position, sales, coverage by the deadline and expected proceeds. Nothing is started.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        scanId: { type: "string" },
+        mints: { type: "array", items: { type: "string" }, description: "Optional subset of token mints" },
+        deadlineHours: { type: "number", description: "Default 72" },
+        maxImpactPct: { type: "number", description: "Default 2" },
+        maxVolumeSharePct: { type: "number", description: "Default 10" },
+        sellFraction: { type: "number", description: "Share of each position to sell, 0 to 1. Default 1" },
+      },
+      required: ["scanId"],
+    },
+    call: async (a) =>
+      previewWalletExit({
+        scanId: str(a.scanId, "scanId"),
+        mints: Array.isArray(a.mints) ? (a.mints as unknown[]).filter((m): m is string => typeof m === "string").slice(0, 12) : undefined,
+        deadlineHours: Math.min(720, Math.max(1, Math.round(Number(a.deadlineHours) || 72))),
+        maxImpactBps: Math.min(1000, Math.max(10, Math.round((Number(a.maxImpactPct) || 2) * 100))),
+        maxParticipationPct: Math.min(50, Math.max(1, Number(a.maxVolumeSharePct) || 10)),
+        sellFraction: Math.min(1, Math.max(0.01, Number(a.sellFraction) || 1)),
+      }),
   },
   {
     name: "run_status",
