@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { ArrowRight, ArrowUpRight, BarChart3, FileSearch, FlaskConical, ListChecks, Plug, Scale, Zap } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, FileSearch, FlaskConical, LineChart, ListChecks, Plug, Scale, Zap } from "lucide-react";
 import results from "@/data/results.json";
-import { listRuns, recentActivity, recentReports } from "@steward/engine";
+import { getReport, listRuns, recentActivity, recentReports } from "@steward/engine";
 import { loadConfig } from "@steward/adapters";
 import { ActivityFeed } from "@/components/activity-feed";
 import { ConnectForm } from "@/components/connect-form";
+import { PoolPayChart } from "@/components/charts";
 import { AgentPipeline, LedDot, Panel } from "@/components/desk";
+import { Val } from "@/components/val";
 import { ago } from "@/components/labels";
 import { Banner, plural, shortAddr } from "@/components/ui";
 
@@ -33,6 +35,13 @@ export default async function Home() {
   // A stored report with a few tokens opens instantly, so a first visit does not wait on quotes.
   const sample = allReports.find((r) => (r.holdings ?? 0) >= 3);
   const crushed = results.rows.filter((r) => r.sellAll.totalUsd < results.params.positionUsd / 2).length;
+  // The sample wallet's token with the widest gap between chart price and what the pool pays.
+  const chartFrom = sample ?? allReports[0] ?? null;
+  const sampleReport = chartFrom ? await getReport(chartFrom.scanId).catch(() => null) : null;
+  const thinnest =
+    sampleReport?.holdings
+      .filter((x) => x.curve && x.curve.points.length >= 2 && typeof x.values.haircut.value === "number")
+      .sort((a, b) => (b.values.haircut.value as number) - (a.values.haircut.value as number))[0] ?? null;
   return (
     <div className="space-y-6">
       <section className="grid items-start gap-6 lg:grid-cols-[1.15fr_1fr] lg:gap-10">
@@ -91,6 +100,38 @@ export default async function Home() {
           ) : null}
         </div>
       </section>
+
+      {thinnest && chartFrom ? (
+        <Panel
+          title={`The gap, drawn: ${thinnest.symbol} in a real wallet`}
+          icon={<LineChart size={13} />}
+          right={
+            <Link href={`/report/${chartFrom.scanId}#h-${thinnest.mint}`} className="inline-flex items-center gap-1 font-mono text-[0.65rem] uppercase tracking-wider text-accent-text hover:underline">
+              Open the report <ArrowUpRight size={11} />
+            </Link>
+          }
+          bodyClass="grid gap-4 p-4 sm:p-5 lg:grid-cols-[1fr_2fr] lg:items-center"
+        >
+          <div className="space-y-2 text-sm leading-relaxed text-muted">
+            <p>
+              The dashed line is the Coingecko chart price, <Val v={thinnest.values.price} />. The blue line is what Jupiter would actually pay per token as one sale grows
+              to the whole position.
+            </p>
+            <p>
+              Selling all of it at once comes back <Val v={thinnest.values.haircut} /> short of the chart. Steward keeps each sale small enough to stay at the left of the
+              chart, where the gap is thin, and sells in the hours the pool trades most.
+            </p>
+          </div>
+          <PoolPayChart
+            points={thinnest.curve!.points}
+            chartPriceUsd={thinnest.values.price.value}
+            positionTokens={thinnest.values.balance.value}
+            capSharePct={
+              thinnest.values.impactCapUsd.value !== null && thinnest.values.marked.value > 0 ? (100 * thinnest.values.impactCapUsd.value) / thinnest.values.marked.value : null
+            }
+          />
+        </Panel>
+      ) : null}
 
       <section className="grid gap-6 lg:grid-cols-[1fr_1.15fr]">
         <Panel
