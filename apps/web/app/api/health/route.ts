@@ -9,7 +9,8 @@ export const GET = handle(async () => {
   const a = c.coingeckoApiKey ? getAdapters() : null;
   return ok({
     coingecko: !!c.coingeckoApiKey,
-    anthropic: !!c.anthropicApiKey,
+    anthropic: !!c.ai,
+    ai: c.ai ? { route: c.ai.route, model: c.ai.model } : null,
     model: c.model,
     jupiterKey: !!c.jupiterApiKey,
     store: a?.store.kind ?? null,

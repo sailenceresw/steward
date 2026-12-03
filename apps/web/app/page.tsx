@@ -181,7 +181,7 @@ export default async function Home() {
         <ActivityFeed items={activity} />
       </section>
 
-      <AgentPipeline claude={!!cfg.anthropicApiKey} model={cfg.model} />
+      <AgentPipeline claude={!!cfg.ai} model={cfg.ai?.model ?? cfg.model} />
 
       <Panel title="Use the desk from your own agent" icon={<Plug size={13} />} right={<span className="font-mono text-[0.65rem] uppercase tracking-wider text-faint">MCP · read only</span>} bodyClass="grid gap-4 p-4 sm:p-5 lg:grid-cols-[1fr_1.2fr] lg:items-center">
         <p className="text-sm leading-relaxed text-muted">

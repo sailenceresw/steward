@@ -49,9 +49,13 @@ export function StatusBar({ cfg }: { cfg: StewardConfig }) {
         />
         <Seg
           label="Agents"
-          value={cfg.anthropicApiKey ? cfg.model : "Rule fallback"}
-          tone={cfg.anthropicApiKey ? "good" : "warn"}
-          title={cfg.anthropicApiKey ? "The four agents run on Claude. A fixed check follows each one." : "No Anthropic key on this server, so each agent uses its rule-based fallback."}
+          value={cfg.ai ? `${cfg.ai.model}${cfg.ai.route === "anthropic" ? "" : " via AI Gateway"}` : "Rule fallback"}
+          tone={cfg.ai ? "good" : "warn"}
+          title={
+            cfg.ai
+              ? `The four agents run on Claude${cfg.ai.route === "anthropic" ? "" : " through Vercel AI Gateway"}. A fixed check follows each one.`
+              : "No model is configured on this server, so each agent uses its rule-based fallback."
+          }
         />
         <Seg label="Quotes" value={cfg.jupiterApiKey ? "Jupiter v2" : "Jupiter v2 keyless"} tone={cfg.jupiterApiKey ? "good" : "accent"} title="Swap quotes and routing come from the Jupiter Swap API." />
         <Seg label="Data" value="CoinGecko Pro" tone={cfg.coingeckoApiKey ? "good" : "bad"} title="Market, pool, holder and wallet data from the CoinGecko API." />
