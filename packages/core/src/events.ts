@@ -47,6 +47,8 @@ export type PlanContext = {
   profileHourlyUsd: number[];
   scanId: string;
   evidence: Sourced<unknown>[];
+  /** Transfer tax on the token, if any, and whether quotes already price it in. Absent on older runs. */
+  tax?: { bps: number; maxFeeTokens: number | null; inQuote: boolean } | null;
 };
 
 export type FillRecord = {
