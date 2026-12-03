@@ -1,4 +1,4 @@
-import { makeSource, sourced, type Candle, type Holder, type LiquidityEvent, type PoolTrade, type Source, type Sourced } from "@steward/core";
+import { makeSource, sourced, type Candle, type Holder, type LiquidityEvent, type PoolTrade, type Source, type Sourced, type WalletTrade } from "@steward/core";
 import { TtlCache } from "./cache";
 import { fetchJson, HttpError, RateLimiter } from "./http";
 
@@ -152,6 +152,43 @@ export class CoingeckoGateway {
       });
     });
     return out;
+  }
+
+  /**
+   * A wallet's DEX trades on Solana in a window of at most 30 days, newest first, without the ones
+   * Coingecko flags as anomalous. Reads up to `maxPages` pages of 300.
+   */
+  async walletTrades(wallet: string, fromMs: number, toMs: number, maxPages = 2): Promise<Sourced<WalletTrade[]> & { more: boolean }> {
+    const endpoint = `/onchain/networks/${NET}/wallets/${wallet}/trades`;
+    const out: WalletTrade[] = [];
+    let cursor: string | undefined;
+    let source: Source | null = null;
+    for (let page = 0; page < maxPages; page++) {
+      const r = await this.get<any>(endpoint, { from: isoMinute(fromMs), to: isoMinute(toMs), per_page: 300, cursor }, TTL.walletTrades);
+      source ??= r.source;
+      for (const t of r.json?.data ?? []) {
+        const a = t.attributes;
+        if (a.is_anomalous) continue;
+        out.push({
+          ts: Math.floor(Date.parse(a.block_timestamp) / 1000),
+          txHash: a.tx_hash,
+          pool: a.pool_address,
+          dex: a.pool_dex ?? "",
+          fromMint: a.from_token_address,
+          toMint: a.to_token_address,
+          fromAmount: num(a.from_token_amount),
+          toAmount: num(a.to_token_amount),
+          priceFromUsd: num(a.price_from_in_usd),
+          priceToUsd: num(a.price_to_in_usd),
+          volumeUsd: num(a.volume_in_usd),
+        });
+      }
+      cursor = r.json?.meta?.next_cursor ?? undefined;
+      if (!cursor) break;
+    }
+    out.sort((a, b) => b.ts - a.ts);
+    // `more` is true when pages were left unread, so the trades do not reach back to `fromMs`.
+    return { ...sourced(out, source!, "data", { label: "Wallet DEX trades" }), more: !!cursor };
   }
 
   /** Net token change for a wallet from its DEX trades in a window: buys minus sells. */
