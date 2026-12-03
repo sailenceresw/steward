@@ -5,12 +5,14 @@ export * from "./coingecko";
 export * from "./jupiter";
 export * from "./solana";
 export * from "./store";
+export * from "./telegram";
 
 import { CoingeckoGateway } from "./coingecko";
 import { loadConfig, type StewardConfig } from "./env";
 import { JupiterClient } from "./jupiter";
 import { SolanaRpc } from "./solana";
 import { createStore, type EventStore } from "./store";
+import { TelegramClient } from "./telegram";
 
 export type Adapters = {
   config: StewardConfig;
@@ -18,6 +20,8 @@ export type Adapters = {
   jupiter: JupiterClient;
   solana: SolanaRpc;
   store: EventStore;
+  /** Null unless the Telegram bot is configured. */
+  telegram: TelegramClient | null;
 };
 
 const g = globalThis as unknown as { __stewardAdapters?: Adapters };
@@ -33,6 +37,7 @@ export function getAdapters(): Adapters {
     jupiter: new JupiterClient(config.jupiterApiKey),
     solana: new SolanaRpc(config.solanaRpcUrl),
     store: createStore(config),
+    telegram: config.telegramBotToken ? new TelegramClient(config.telegramBotToken) : null,
   };
   return g.__stewardAdapters;
 }

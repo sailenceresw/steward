@@ -39,13 +39,18 @@ export function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, Math.max(0, ms)));
 }
 
+/** Hides keys that ride in a URL: query keys and the Telegram bot token in the path. */
+export function redactUrl(url: string) {
+  return url.replace(/([?&](x_cg_pro_api_key|api-key)=)[^&]+/, "$1***").replace(/\/bot[^/]+\//, "/bot***/");
+}
+
 export class HttpError extends Error {
   constructor(
     readonly status: number,
     readonly body: string,
     readonly url: string,
   ) {
-    super(`HTTP ${status} from ${url.replace(/([?&](x_cg_pro_api_key|api-key)=)[^&]+/, "$1***")}: ${body.slice(0, 300)}`);
+    super(`HTTP ${status} from ${redactUrl(url)}: ${body.slice(0, 300)}`);
   }
 }
 
