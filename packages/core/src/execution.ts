@@ -62,6 +62,12 @@ export type ExecutionRow = SwapLeg & {
   tradeCount: number;
   costBps: number;
   costUsd: number;
+  /**
+   * Transfer tax the token charges on this swap, in bps and USD. Kept apart from the cost:
+   * Coingecko prices every swap at the pool, so the tax is not in the market comparison.
+   */
+  taxBps?: number;
+  taxUsd?: number;
   values: Sourced<unknown>[];
 };
 
@@ -70,11 +76,13 @@ export type ExecutionTotals = {
   priced: number;
   volumeUsd: number;
   costUsd: number;
+  /** Transfer tax paid across the priced swaps. Zero when no token charges one. */
+  taxUsd: number;
   medianCostBps: number | null;
   worst: { txHash: string; symbol: string; costUsd: number; costBps: number } | null;
 };
 
-export type TokenLeak = { mint: string; symbol: string; swaps: number; volumeUsd: number; costUsd: number; costBps: number };
+export type TokenLeak = { mint: string; symbol: string; swaps: number; volumeUsd: number; costUsd: number; costBps: number; taxUsd: number; taxBps: number };
 
 /** Totals over the priced swaps, and the tokens that cost the most, worst first. */
 export function summarizeExecution(rows: ExecutionRow[], unpriced: number): { totals: ExecutionTotals; byToken: TokenLeak[] } {
@@ -86,19 +94,21 @@ export function summarizeExecution(rows: ExecutionRow[], unpriced: number): { to
   const worstRow = rows.reduce<ExecutionRow | null>((w, r) => (!w || r.costUsd > w.costUsd ? r : w), null);
   const by = new Map<string, TokenLeak>();
   for (const r of rows) {
-    const t = by.get(r.mint) ?? { mint: r.mint, symbol: r.symbol, swaps: 0, volumeUsd: 0, costUsd: 0, costBps: 0 };
+    const t = by.get(r.mint) ?? { mint: r.mint, symbol: r.symbol, swaps: 0, volumeUsd: 0, costUsd: 0, costBps: 0, taxUsd: 0, taxBps: 0 };
     t.swaps++;
     t.volumeUsd += r.volumeUsd;
     t.costUsd += r.costUsd;
+    t.taxUsd += r.taxUsd ?? 0;
     by.set(r.mint, t);
   }
-  const byToken = [...by.values()].map((t) => ({ ...t, costBps: t.volumeUsd > 0 ? (t.costUsd / t.volumeUsd) * 10_000 : 0 })).sort((a, b) => b.costUsd - a.costUsd);
+  const byToken = [...by.values()].map((t) => ({ ...t, costBps: t.volumeUsd > 0 ? (t.costUsd / t.volumeUsd) * 10_000 : 0, taxBps: t.volumeUsd > 0 ? (t.taxUsd / t.volumeUsd) * 10_000 : 0 })).sort((a, b) => b.costUsd - a.costUsd);
   return {
     totals: {
       swaps: rows.length + unpriced,
       priced: rows.length,
       volumeUsd,
       costUsd,
+      taxUsd: rows.reduce((a, r) => a + (r.taxUsd ?? 0), 0),
       medianCostBps,
       worst: worstRow && worstRow.costUsd > 0 ? { txHash: worstRow.txHash, symbol: worstRow.symbol, costUsd: worstRow.costUsd, costBps: worstRow.costBps } : null,
     },
