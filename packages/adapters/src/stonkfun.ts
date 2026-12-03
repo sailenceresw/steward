@@ -22,6 +22,7 @@ export type StonkLaunch = {
   feeModel: string | null;
   /** Token-2022 transfer tax in bps, as StonkFun reports it. */
   transferFeeBps: number | null;
+  priceUsd: number | null;
   marketCapUsd: number | null;
   peakMarketCapUsd: number | null;
   volume24hUsd: number | null;
@@ -47,6 +48,7 @@ export function parseStonkToken(t: any): StonkLaunch | null {
     quote: t.quote && s(t.quote.mint) ? { mint: t.quote.mint, symbol: s(t.quote.symbol) ?? "?", category: s(t.quote.category) } : null,
     feeModel: s(t.feeModel),
     transferFeeBps: n(t.transferFee?.bps),
+    priceUsd: n(t.market?.priceUsd),
     marketCapUsd: n(t.market?.marketCapUsd),
     peakMarketCapUsd: n(t.market?.peakMarketCapUsd),
     volume24hUsd: n(t.market?.volume24hUsd),
