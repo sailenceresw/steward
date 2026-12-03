@@ -1,4 +1,5 @@
-import { control } from "@steward/engine";
+import { control, withRunAlerts } from "@steward/engine";
+import { originOf } from "@/lib/actions";
 import { handle, ok, requireRunOwner } from "@/lib/api";
 
 export const runtime = "nodejs";
@@ -11,5 +12,5 @@ export const POST = handle(async (req: Request, ctx: { params: Promise<{ runId: 
   await requireRunOwner(req, runId);
   const { action } = await req.json();
   if (!ACTIONS.includes(action)) throw new Error("Unknown action");
-  return ok(await control(runId, action));
+  return ok(await withRunAlerts(runId, originOf(req), () => control(runId, action)));
 });

@@ -1,4 +1,5 @@
-import { confirmLive } from "@steward/engine";
+import { confirmLive, withRunAlerts } from "@steward/engine";
+import { originOf } from "@/lib/actions";
 import { getAdapters } from "@steward/adapters";
 import { handle, ok, requireRunOwner } from "@/lib/api";
 
@@ -13,6 +14,6 @@ export const POST = handle(async (req: Request, ctx: { params: Promise<{ runId: 
   await requireRunOwner(req, runId);
   const { signedTransaction } = await req.json();
   if (typeof signedTransaction !== "string" || signedTransaction.length < 100) throw new Error("Missing signed transaction");
-  const r = await confirmLive(runId, signedTransaction);
+  const r = await withRunAlerts(runId, originOf(req), () => confirmLive(runId, signedTransaction));
   return ok({ note: r.note, state: r.state });
 });

@@ -1,10 +1,10 @@
 "use client";
 
-import { Check, Copy, ExternalLink, Zap } from "lucide-react";
+import { BellRing, Check, Copy, ExternalLink, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 
 /** Share a run as a Solana Action: a card that shows progress and, on live runs, lets the wallet sign the next sale anywhere Blinks render. */
-export function BlinkShare({ runId, live }: { runId: string; live: boolean }) {
+export function BlinkShare({ runId, live, alertsLink = null }: { runId: string; live: boolean; alertsLink?: string | null }) {
   const [origin, setOrigin] = useState("");
   const [copied, setCopied] = useState(false);
   useEffect(() => setOrigin(window.location.origin), []);
@@ -41,7 +41,12 @@ export function BlinkShare({ runId, live }: { runId: string; live: boolean }) {
         </p>
         <code className="mt-2 block truncate rounded-md border border-line bg-panel-2 px-2.5 py-1.5 font-mono text-[0.72rem] text-muted">{action || "…"}</code>
       </div>
-      <div className="flex shrink-0 gap-2">
+      <div className="flex shrink-0 flex-wrap gap-2">
+        {alertsLink ? (
+          <a className="btn btn-sm btn-primary" href={alertsLink} target="_blank" rel="noreferrer" title="Fills, held-back sales, signature requests and the finish, in Telegram">
+            <BellRing size={13} /> Telegram alerts
+          </a>
+        ) : null}
         <button className="btn btn-sm" onClick={copy} disabled={!origin}>
           {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy link"}
         </button>

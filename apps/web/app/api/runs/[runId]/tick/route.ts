@@ -1,4 +1,5 @@
-import { tick } from "@steward/engine";
+import { tick, withRunAlerts } from "@steward/engine";
+import { originOf } from "@/lib/actions";
 import { handle, ok, requireRunOwner } from "@/lib/api";
 
 export const runtime = "nodejs";
@@ -10,6 +11,6 @@ export const POST = handle(async (req: Request, ctx: { params: Promise<{ runId: 
   const { runId } = await ctx.params;
   await requireRunOwner(req, runId);
   const body = await req.json().catch(() => ({}));
-  const r = await tick(runId, { force: !!body.force });
+  const r = await withRunAlerts(runId, originOf(req), () => tick(runId, { force: !!body.force }));
   return ok({ note: r.note, state: r.state });
 });

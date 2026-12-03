@@ -11,6 +11,10 @@ export type StewardConfig = {
   cronSecret: string | null;
   enableLive: boolean;
   dataDir: string | null;
+  /** Telegram alerts. All three are needed; without them alerts stay off. */
+  telegramBotToken: string | null;
+  telegramBotUsername: string | null;
+  telegramWebhookSecret: string | null;
 };
 
 function opt(name: string): string | null {
@@ -31,6 +35,9 @@ export function loadConfig(): StewardConfig {
     cronSecret: opt("CRON_SECRET"),
     enableLive: opt("STEWARD_ENABLE_LIVE") === "true",
     dataDir: opt("STEWARD_DATA_DIR"),
+    telegramBotToken: opt("TELEGRAM_BOT_TOKEN"),
+    telegramBotUsername: opt("TELEGRAM_BOT_USERNAME")?.replace(/^@/, "") ?? null,
+    telegramWebhookSecret: opt("TELEGRAM_WEBHOOK_SECRET"),
   };
 }
 

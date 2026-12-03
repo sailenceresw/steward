@@ -17,6 +17,9 @@ export const EVENT_TYPES = [
   "fill_recorded",
   "run_control",
   "run_finished",
+  "alert_subscribed",
+  "alert_unsubscribed",
+  "watch_alert",
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

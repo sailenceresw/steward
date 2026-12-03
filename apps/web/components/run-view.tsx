@@ -36,7 +36,7 @@ function byLabel(values: Sourced<unknown>[] | undefined, label: string) {
   return values?.find((v) => v.label === label) ?? null;
 }
 
-export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabled: boolean }) {
+export function RunView({ initial, liveEnabled, alertsLink = null }: { initial: RunState; liveEnabled: boolean; alertsLink?: string | null }) {
   const [s, setS] = useState<RunState>(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -294,7 +294,7 @@ export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabl
       {note ? <Banner tone="info">{note}</Banner> : null}
       {error ? <Banner tone="bad">{error}</Banner> : null}
 
-      {!s.finished ? <BlinkShare runId={id} live={m.mode === "live"} /> : null}
+      {!s.finished ? <BlinkShare runId={id} live={m.mode === "live"} alertsLink={alertsLink} /> : null}
 
       <section className="card p-4 sm:p-5">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
