@@ -24,6 +24,19 @@ describe("file event store", () => {
   });
 });
 
+describe("event summaries", () => {
+  it("returns only the named payload fields, newest first", async () => {
+    const store = new FileEventStore(await mkdtemp(path.join(os.tmpdir(), "steward-")));
+    await store.append({ run_id: "a", type: "plan_created", payload: { context: { symbol: "AAA", evidence: [1, 2, 3] }, plan: { tranches: [1, 2] } } });
+    await store.append({ run_id: "b", type: "plan_created", payload: { context: { symbol: "BBB" } } });
+    const rows = await store.listSummaries("plan_created", 10, { symbol: ["context", "symbol"], tranches: ["plan", "tranches"] });
+    expect(rows.map((r) => r.run_id)).toEqual(["b", "a"]);
+    expect(rows[1]).toMatchObject({ symbol: "AAA", tranches: [1, 2] });
+    expect(rows[0].tranches).toBeNull();
+    expect(Object.keys(rows[1])).not.toContain("payload");
+  });
+});
+
 describe("signatures", () => {
   it("encodes base58 with leading zeros", () => {
     expect(base58(Uint8Array.from([0, 0, 1]))).toBe("112");
