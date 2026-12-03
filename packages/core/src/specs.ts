@@ -31,13 +31,31 @@ export const mandateSpecs: Spec<Mandate>[] = [
   spec("minPrice", (m) => m.minPriceUsd === undefined || m.minPriceUsd > 0, () => "price floor must be positive"),
   spec(
     "trigger",
-    (m) => !m.trigger || ((m.trigger.priceBelowUsd === undefined || m.trigger.priceBelowUsd > 0) && (!!m.trigger.priceBelowUsd || !!m.trigger.onHolderAlarm)),
-    () => "a trigger needs a positive price level or the holder alarm",
+    (m) => {
+      const t = m.trigger;
+      if (!t) return true;
+      const positive = (v: number | undefined) => v === undefined || (Number.isFinite(v) && v > 0);
+      const anyCondition = !!t.priceBelowUsd || !!t.priceAboveUsd || !!t.trailingPct || !!t.onHolderAlarm;
+      return positive(t.priceBelowUsd) && positive(t.priceAboveUsd) && anyCondition;
+    },
+    () => "a trigger needs a positive price level, a trailing stop or the holder alarm",
+  ),
+  spec(
+    "trailing",
+    (m) => m.trigger?.trailingPct === undefined || (m.trigger.trailingPct >= 1 && m.trigger.trailingPct <= 90),
+    () => "a trailing stop must be between 1% and 90% under the high",
+  ),
+  spec(
+    "takeProfitOverStop",
+    (m) => !m.trigger?.priceAboveUsd || !m.trigger.priceBelowUsd || m.trigger.priceAboveUsd > m.trigger.priceBelowUsd,
+    () => "the take-profit level must sit above the stop-loss level",
   ),
   spec("watch", (m) => !m.trigger || (m.trigger.watchHours >= 1 && m.trigger.watchHours <= 24 * 30), () => "a trigger can be watched for 1 hour to 30 days"),
   spec(
     "floorUnderTrigger",
-    (m) => !m.trigger?.priceBelowUsd || m.minPriceUsd === undefined || m.minPriceUsd < m.trigger.priceBelowUsd,
+    (m) =>
+      m.minPriceUsd === undefined ||
+      ((!m.trigger?.priceBelowUsd || m.minPriceUsd < m.trigger.priceBelowUsd) && (!m.trigger?.priceAboveUsd || m.minPriceUsd < m.trigger.priceAboveUsd)),
     () => "the price floor must sit under the trigger price, or no sale could pass once it fires",
   ),
   spec("mint", (m) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(m.tokenMint), () => "token mint is not a valid Solana address"),

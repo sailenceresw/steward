@@ -132,6 +132,8 @@ export type WatchCheck = {
   marketPriceUsd: number | null;
   probePriceUsd: number | null;
   holderDeltaPp: number | null;
+  /** Highest price since arming, when the trigger has a trailing stop. */
+  peakUsd: number | null;
   note: string;
 };
 
@@ -204,7 +206,7 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
         break;
       case "tick":
         s.lastTickAt = p.at;
-        if (p.watch) s.lastWatch = { at: p.at, marketPriceUsd: p.watch.marketPriceUsd ?? null, probePriceUsd: p.watch.probePriceUsd ?? null, holderDeltaPp: p.watch.holderDeltaPp ?? null, note: p.watch.note ?? "" };
+        if (p.watch) s.lastWatch = { at: p.at, marketPriceUsd: p.watch.marketPriceUsd ?? null, probePriceUsd: p.watch.probePriceUsd ?? null, holderDeltaPp: p.watch.holderDeltaPp ?? null, peakUsd: p.watch.peakUsd ?? null, note: p.watch.note ?? "" };
         if (p.submitting && (p.signature || p.blink)) s.lastSubmission = { trancheIndex: p.trancheIndex, signature: p.signature ?? null, at: p.at, via: p.blink ? "blink" : "app" };
         break;
       case "proposal":
