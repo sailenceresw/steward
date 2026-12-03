@@ -121,6 +121,12 @@ In live mode, pressing "Sign and send" first reruns the guards and asks Jupiter 
 
 On Vercel without Supabase the file log lives in `/tmp` and does not persist between invocations, so use Supabase for any deployed demo.
 
+## Access on a public deploy
+
+Anyone can open a report or watch a run by its link. Only the browser that created a run can act on it: creating a run returns a random token that the browser keeps in local storage, the server stores only its SHA-256 hash with the run, and the tick, control, prepare and live routes refuse requests without it. The hourly cron uses `CRON_SECRET` instead.
+
+Routes that spend the Coingecko, Jupiter or Anthropic quota (report, backtest, intent, narrate, analyze, run creation) are rate limited per IP address. The limit is kept in memory, so each server instance counts on its own. For one limit across instances, add a Vercel firewall rate limit rule on `/api/report` and `/api/backtest`.
+
 ## Kill test
 
 `pnpm kill-test` picks 20 Solana tokens with megafilter (five each at $1M to $5M, $5M to $20M and $20M to $50M market cap, and five that lost most of their value), quotes $500, $2,000 and $10,000 sells on Jupiter, pulls volume, holders, holder trades, liquidity events and recent trades from Coingecko, and ranks the tokens twice: by Jupiter impact alone and by Steward's exit score (impact plus days to exit plus holder race). It passes when Coingecko returns holder and trade data for at least 15 of 20 tokens, the two rankings differ for at least 5 tokens, and days to exit can be computed for every token with a live pool.

@@ -1,5 +1,5 @@
 import { buildExitReport, recentReports } from "@steward/engine";
-import { handle, ok, SOLANA_ADDRESS } from "@/lib/api";
+import { handle, ok, rateLimit, SOLANA_ADDRESS } from "@/lib/api";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -7,6 +7,7 @@ export const maxDuration = 300;
 
 /** Builds an exit report. Streams progress lines as NDJSON, then the scan id. */
 export const POST = handle(async (req: Request) => {
+  rateLimit(req, "report", 6, 10 * 60_000);
   const body = await req.json();
   const wallet = String(body.wallet ?? "").trim();
   if (!SOLANA_ADDRESS.test(wallet)) throw new Error("That is not a Solana address");
