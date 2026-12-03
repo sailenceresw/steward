@@ -141,6 +141,17 @@ A wallet with five bad positions should not need five trips through the plan pag
 - **Budget.** Each token sells only into its own pool, so its volume budget is that pool's hourly volume at your share limit. The preview shows sales, coverage by the deadline and expected proceeds per token and in total, and names any token that cannot be planned and why.
 - **Running it.** Starting creates one paper run per token, sharing a group id and one owner token. The wallet exit page shows combined progress in exit order and runs due sales, or the next sale, on every token at once. Each sale still passes all seven checks for its own token.
 
+## Wallet cleanup: reclaim rent
+
+Every token account holds a SOL deposit for rent. After an exit sells a token to zero, the account stays open and the deposit stays locked. **Reclaim rent** on the report opens `/cleanup/<wallet>`:
+
+- **What it reads.** Every token account the wallet owns, for both token programs, with the lamports each one actually holds (`getTokenAccountsByOwner`). The amount is not assumed: deposits differ between classic and Token-2022 accounts. The dollar figure uses the Coingecko onchain SOL price.
+- **What it closes.** Accounts with no tokens, owned by the wallet, with no other close authority, which is what the token programs' `CloseAccount` checks. Token-2022 accounts that still hold withheld transfer fees or confidential balances are listed with the reason and left open. Accounts that hold tokens are never touched; Steward does not burn anything.
+- **How.** The server builds the close transactions, twenty accounts each, rent back to the wallet, and simulates each on the current chain before handing it out. Phantom signs. The relay route accepts only transactions whose every instruction is a token-program `CloseAccount` paying the signing wallet.
+- **As a Blink.** The cleanup page link is a Solana Action: a Blink client shows the amount and builds the first close transaction for that wallet to sign.
+
+Checked on mainnet against one wallet: 14 closable empty accounts holding 0.02166 SOL; the built transaction was 746 bytes and passed simulation using 12,687 compute units.
+
 ## Execution-quality report
 
 Before trusting a new exit, a trader should know what their last ones cost. **What past swaps cost** (from any exit report, the home page, or `/execution/<wallet>`) scores a wallet's swaps over the last 30 days against the market:
@@ -203,8 +214,9 @@ In Claude Desktop or claude.ai, add a custom connector with the same URL. In Cur
 
 - Phantom through the Solana wallet adapter, to read the address and to sign each live tranche.
 - Jupiter Swap API V2: `/order` quotes at several sizes give the real impact curve; in live mode `/order` with the wallet as taker returns the transaction that Phantom signs, and `/execute` lands it.
-- Solana RPC: `getAccountInfo` reads each mint's Token-2022 transfer fee (with `getEpochInfo` for scheduled fee changes), `getTransaction` reads the confirmed fill back from chain (token and USDC balance changes for the wallet), `getSignaturesForAddress` finds a Blink sale whose callback never arrived, and `getParsedTokenAccountsByOwner` is the fallback for balances.
-- Solana Actions and Blinks: each run is an action. A live tranche is a transaction the wallet signs and sends itself, followed by an action-chaining callback that records the fill.
+- Solana RPC: `getAccountInfo` reads each mint's Token-2022 transfer fee (with `getEpochInfo` for scheduled fee changes), `getTransaction` reads the confirmed fill back from chain (token and USDC balance changes for the wallet), `getSignaturesForAddress` finds a Blink sale whose callback never arrived, and `getTokenAccountsByOwner` (jsonParsed) reads every token account, both for the balance fallback and for wallet cleanup. Cleanup also uses `getLatestBlockhash`, `simulateTransaction`, `sendTransaction` and `getSignatureStatuses`.
+- Token program `CloseAccount` (instruction 9, classic Token and Token-2022): wallet cleanup closes empty token accounts and returns their rent to the wallet. Steward builds the instructions itself, simulates each transaction, and Phantom signs it.
+- Solana Actions and Blinks: each run is an action. A live tranche is a transaction the wallet signs and sends itself, followed by an action-chaining callback that records the fill. Each wallet's cleanup page is an action too.
 - No custom program. The server never holds a private key.
 
 ## Architecture
