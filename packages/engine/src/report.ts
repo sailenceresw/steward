@@ -92,20 +92,26 @@ async function buildOne(a: Adapters, c: Candidate, pnl: Map<string, any>, params
     a.stonkfun ? a.stonkfun.token(c.mint).catch(() => null) : Promise.resolve(null),
   ]);
   const main = pickMainPool(pools);
-  if (!main) {
-    if (launch && isOnBondingCurve(launch.value)) {
-      const pct = launch.value.graduationProgress;
-      return { skip: `still on StonkFun's bonding curve${pct !== null ? ` (${Math.round(pct)}% of the way to a pool)` : ""}, so there is no DEX pool to sell into yet` };
-    }
-    return { skip: "no DEX pool on Coingecko" };
-  }
-
-  const price = c.priceUsd ?? main.tokenPriceUsd;
+  // A StonkFun token still on its bonding curve has no DEX pool yet. It can still be sold against
+  // the curve, so price it from Jupiter's route there when one exists, with StonkFun's price as
+  // the mark if the wallet balance carried none.
+  const onCurve = !main && !!launch && isOnBondingCurve(launch.value);
+  const curvePct = launch?.value.graduationProgress ?? null;
+  const curveWhere = `still on StonkFun's bonding curve${curvePct !== null ? ` (${Math.round(curvePct)}% of the way to a pool)` : ""}`;
+  if (!main && !onCurve) return { skip: "no DEX pool on Coingecko" };
+  const stonkPrice =
+    onCurve && launch!.value.priceUsd !== null && launch!.value.priceUsd > 0
+      ? derive("stonkfunPrice", launch!.value.priceUsd, [launch!], at, { unit: "price", label: "Price on StonkFun's bonding curve", key: c.mint })
+      : null;
+  const price = c.priceUsd ?? main?.tokenPriceUsd ?? stonkPrice;
+  if (!price) return { skip: `${curveWhere}, and neither Coingecko nor StonkFun gave a price` };
   const marked =
     c.valueUsd ?? derive("markedValue", c.balance.value * price.value, [c.balance, price], at, { unit: "usd", label: "Marked value", key: c.mint });
 
   const [ohlcv, holders, transferFee] = await Promise.all([
-    a.coingecko.poolOhlcvHourly(main.address, c.mint, 168).catch((e) => {
+    !main
+      ? Promise.resolve(null)
+      : a.coingecko.poolOhlcvHourly(main.address, c.mint, 168).catch((e) => {
       errors.push(`pool candles unavailable: ${(e as Error).message.slice(0, 120)}`);
       return null;
     }),
@@ -132,7 +138,10 @@ async function buildOne(a: Adapters, c: Candidate, pnl: Map<string, any>, params
       errors.push(`Jupiter quote failed: ${(e as Error).message.slice(0, 120)}`);
     }
   }
-  if (quotes.length === 0) errors.push("Jupiter returned no route");
+  if (quotes.length === 0) {
+    if (onCurve) return { skip: `${curveWhere}, and Jupiter has no route to the curve yet, so it can only be sold on the token's StonkFun page` };
+    errors.push("Jupiter returned no route");
+  }
 
   const decimals = Number.isFinite(c.decimals) ? c.decimals : info?.decimals ?? 0;
   const inputs: HoldingInputs = {
@@ -141,16 +150,17 @@ async function buildOne(a: Adapters, c: Candidate, pnl: Map<string, any>, params
     name: c.name || info?.name || c.mint,
     decimals,
     coingeckoCoinId: c.coingeckoCoinId ?? info?.coingeckoCoinId ?? null,
-    poolAddress: main.address,
+    poolAddress: main?.address ?? null,
     balanceTokens: c.balance,
     priceUsd: price,
     markedUsd: marked,
     quotes,
     ohlcvHourly: ohlcv,
-    mainPoolH24VolumeUsd: main.volumeH24Usd,
-    allPoolsH24VolumeUsd: sumPools(pools, (p) => p.volumeH24Usd, "Volume 24h, all pools", at, `${c.mint}:24`),
-    allPoolsH1VolumeUsd: sumPools(pools, (p) => p.volumeH1Usd, "Volume last hour, all pools", at, `${c.mint}:1`),
-    reserveUsd: sumPools(pools, (p) => p.reserveUsd, "Liquidity, all pools", at, `${c.mint}:r`),
+    // On the curve there is no pool history: volume, liquidity and so days to exit stay unknown.
+    mainPoolH24VolumeUsd: main?.volumeH24Usd ?? null,
+    allPoolsH24VolumeUsd: main ? sumPools(pools, (p) => p.volumeH24Usd, "Volume 24h, all pools", at, `${c.mint}:24`) : null,
+    allPoolsH1VolumeUsd: main ? sumPools(pools, (p) => p.volumeH1Usd, "Volume last hour, all pools", at, `${c.mint}:1`) : null,
+    reserveUsd: main ? sumPools(pools, (p) => p.reserveUsd, "Liquidity, all pools", at, `${c.mint}:r`) : null,
     holders,
     holderNetChange: flows?.net ?? null,
     excludeAddresses: [...exclude],
@@ -178,6 +188,12 @@ async function buildOne(a: Adapters, c: Candidate, pnl: Map<string, any>, params
       sourceId: launch.id,
     };
     report.evidence.push(launch);
+    if (onCurve)
+      report.flags.unshift({
+        code: "bonding_curve",
+        text: `${curveWhere[0].toUpperCase()}${curveWhere.slice(1)}: sales go against the curve, so there is no pool volume and no days-to-exit estimate. Realisable value is Jupiter's route to the curve`,
+        valueId: launch.id,
+      });
     // StonkFun knows the launch tax. If the mint read failed, say so rather than stay silent.
     if (!report.tax && l.transferFeeBps && l.transferFeeBps > 0)
       report.flags.push({
@@ -226,6 +242,26 @@ async function candidates(a: Adapters, wallet: string, progress: Progress): Prom
 
 export type BuildReportOptions = { params?: Partial<ReportParams>; maxHoldings?: number; minValueUsd?: number; mints?: string[]; progress?: Progress };
 
+/**
+ * Coingecko has no price for a token still on a launchpad curve, so without this it would be
+ * dropped as "no price" before anyone looked. For up to 20 unpriced holdings, asks StonkFun
+ * whether it launched the token and takes its curve price as the mark.
+ */
+async function priceFromStonkfun(a: Adapters, list: Candidate[], at: string, progress: Progress) {
+  if (!a.stonkfun) return;
+  const unpriced = list.filter((c) => !c.valueUsd).slice(0, 20);
+  if (!unpriced.length) return;
+  progress("Asking StonkFun about unpriced tokens");
+  await mapLimit(unpriced, 4, async (c) => {
+    const launch = await a.stonkfun!.token(c.mint).catch(() => null);
+    const p = launch?.value.priceUsd;
+    if (!launch || !p || !(p > 0)) return;
+    c.priceUsd = derive("stonkfunPrice", p, [launch], at, { unit: "price", label: "Price on StonkFun", key: c.mint });
+    c.valueUsd = derive("markedValue", c.balance.value * p, [c.balance, c.priceUsd], at, { unit: "usd", label: "Marked value at StonkFun's price", key: c.mint });
+    if (!c.symbol) c.symbol = launch.value.symbol;
+  });
+}
+
 /** Builds the exit report for a wallet and records it in the event log. */
 export async function buildExitReport(wallet: string, opts: BuildReportOptions = {}): Promise<ExitReport> {
   const a = getAdapters();
@@ -235,6 +271,7 @@ export async function buildExitReport(wallet: string, opts: BuildReportOptions =
   const scanId = randomUUID();
   progress("Reading wallet balances from Coingecko");
   const { list, source } = await candidates(a, wallet, progress);
+  await priceFromStonkfun(a, list, at, progress);
   const minValue = opts.minValueUsd ?? 10;
   const skipped: ExitReport["skipped"] = [];
   let chosen = list.filter((c) => {

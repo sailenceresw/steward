@@ -24,7 +24,8 @@ export async function previewPlan(scanId: string, mandate: Mandate, now = new Da
   const holding = report.holdings.find((h) => h.mint === mandate.tokenMint);
   if (!holding) throw new Error("That token is not in this exit report.");
   if (!holding.curve) throw new Error("No Jupiter quotes for this token, so no plan can be made.");
-  if (!holding.poolAddress) throw new Error("No pool for this token.");
+  if (!holding.poolAddress)
+    throw new Error(holding.launch?.onBondingCurve ? "This token is still on its StonkFun bonding curve, so there is no pool to plan sales into. Sell it on its StonkFun page or wait until it graduates." : "No pool for this token.");
   const curve = curveFromReport(holding.curve);
   // A trigger plans at the price when it fires, not the price when the report was built.
   const priceUsd = opts.priceUsd && opts.priceUsd > 0 ? opts.priceUsd : holding.values.price.value;
