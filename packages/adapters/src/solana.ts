@@ -2,6 +2,36 @@ import { makeSource, sourced, type Sourced } from "@steward/core";
 import { USDC_MINT } from "./env";
 import { fetchJson, RateLimiter } from "./http";
 
+const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+export function base58(bytes: Uint8Array): string {
+  let n = 0n;
+  for (const b of bytes) n = n * 256n + BigInt(b);
+  let out = "";
+  while (n > 0n) {
+    out = B58[Number(n % 58n)] + out;
+    n /= 58n;
+  }
+  for (const b of bytes) {
+    if (b !== 0) break;
+    out = "1" + out;
+  }
+  return out;
+}
+
+/**
+ * The transaction id of a signed transaction: its first signature. Known before sending, so a
+ * swap whose submission timed out can still be looked up on chain.
+ */
+export function signatureOfSignedTransaction(base64: string): string {
+  const bytes = Uint8Array.from(Buffer.from(base64, "base64"));
+  // bytes[0] is the signature count (a compact-u16; one byte for fewer than 128 signers).
+  if (bytes.length < 65 || bytes[0] === 0 || bytes[0] > 127) throw new Error("Not a signed Solana transaction");
+  const sig = bytes.subarray(1, 65);
+  if (sig.every((b) => b === 0)) throw new Error("The transaction has not been signed");
+  return base58(sig);
+}
+
 const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 
