@@ -6,7 +6,8 @@ export type StewardConfig = {
   jupiterApiKey: string | null;
   solanaRpcUrl: string;
   supabaseUrl: string | null;
-  supabaseAnonKey: string | null;
+  /** Service role key, server side only. The anon key is accepted for older setups. */
+  supabaseKey: string | null;
   cronSecret: string | null;
   enableLive: boolean;
   dataDir: string | null;
@@ -26,7 +27,7 @@ export function loadConfig(): StewardConfig {
     jupiterApiKey: opt("JUPITER_API_KEY"),
     solanaRpcUrl: opt("SOLANA_RPC_URL") ?? "https://api.mainnet-beta.solana.com",
     supabaseUrl: opt("SUPABASE_URL"),
-    supabaseAnonKey: opt("SUPABASE_ANON_KEY"),
+    supabaseKey: opt("SUPABASE_SERVICE_ROLE_KEY") ?? opt("SUPABASE_ANON_KEY"),
     cronSecret: opt("CRON_SECRET"),
     enableLive: opt("STEWARD_ENABLE_LIVE") === "true",
     dataDir: opt("STEWARD_DATA_DIR"),
