@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { describeTrigger, formatValue, type RunState } from "@steward/core";
+import { briefMessage, describeTrigger, formatValue, weeklyBrief, type ExitReport, type RunState, type WeeklyBrief } from "@steward/core";
 import { getAdapters } from "@steward/adapters";
 import { loadRun } from "./runner";
-import { getReport, holderAlarmNow } from "./report";
+import { buildExitReport, getReport, holderAlarmNow } from "./report";
 
 /** What a Telegram chat follows: one run, or every run and holder alarm for one wallet. */
 export type AlertTarget = { kind: "run"; runId: string } | { kind: "wallet"; wallet: string };
@@ -170,6 +170,101 @@ export async function checkWatches(origin: string, thresholdPp = 2): Promise<Arr
     }
   }
   return fired;
+}
+
+const DAY_MS = 86_400_000;
+/** A brief is due once a week. Half a day of slack keeps an hourly cron from drifting a day late. */
+export const BRIEF_EVERY_MS = 6.5 * DAY_MS;
+
+/**
+ * Which chats are due a weekly brief, grouped by wallet. A chat's clock starts when it began
+ * watching the wallet and restarts at each brief it was sent. Pure, so it can be tested.
+ */
+export function dueBriefs(
+  subs: Array<{ wallet: string; chatId: number; at: string }>,
+  sent: Array<{ created_at: string } & Record<string, unknown>>,
+  nowMs: number,
+): Map<string, number[]> {
+  const last = new Map<string, string>();
+  for (const s of sent) {
+    const k = `${Number(s.chatId)}:${s.wallet}`;
+    if (!last.has(k) || s.created_at > last.get(k)!) last.set(k, s.created_at);
+  }
+  const due = new Map<string, number[]>();
+  for (const s of subs) {
+    const since = [s.at, last.get(`${s.chatId}:${s.wallet}`) ?? ""].sort().at(-1)!;
+    if (nowMs - Date.parse(since) < BRIEF_EVERY_MS) continue;
+    const chats = due.get(s.wallet) ?? [];
+    if (!chats.includes(s.chatId)) chats.push(s.chatId);
+    due.set(s.wallet, chats);
+  }
+  return due;
+}
+
+/** The wallet's stored exit reports, newest first. */
+async function walletReports(wallet: string, limit: number): Promise<ExitReport[]> {
+  const rows = await getAdapters().store.listSummaries("report_built", 500, { wallet: ["wallet"] });
+  const ids = rows.filter((r) => r.wallet === wallet).slice(0, limit).map((r) => r.run_id);
+  const out = await Promise.all(ids.map((id) => getReport(id)));
+  return out.filter((r): r is ExitReport => !!r);
+}
+
+/**
+ * The brief for one wallet. With `fresh`, builds a new exit report with the same limits and
+ * size as the last one and compares the two; otherwise compares the two latest stored reports,
+ * which is instant and spends no API quota.
+ */
+export async function briefForWallet(wallet: string, origin: string, fresh: boolean): Promise<{ brief: WeeklyBrief; text: string } | null> {
+  const stored = await walletReports(wallet, 2);
+  let now: ExitReport | undefined;
+  let before: ExitReport | null;
+  if (fresh) {
+    before = stored[0] ?? null;
+    now = await buildExitReport(wallet, { params: before?.params, maxHoldings: Math.max(before?.holdings.length ?? 6, 1) });
+  } else {
+    [now, before = null] = stored;
+  }
+  if (!now) return null;
+  const brief = weeklyBrief(before, now);
+  return { brief, text: briefMessage(brief, `${origin}/report/${now.scanId}`) };
+}
+
+/**
+ * Weekly exit brief for watched wallets, called from the hourly tick. Builds at most
+ * `maxWallets` fresh reports per call, because each takes a minute or two of API calls.
+ */
+export async function sendWeeklyBriefs(origin: string, maxWallets = 1, nowMs = Date.now()): Promise<Array<{ wallet: string; chats: number; toScanId: string }>> {
+  const a = getAdapters();
+  if (!a.telegram) return [];
+  const subs = (await activeSubscriptions()).filter((s): s is Subscription & { kind: "wallet"; wallet: string } => s.kind === "wallet");
+  if (subs.length === 0) return [];
+  const sent = await a.store.listSummaries("weekly_brief", 5000, { wallet: ["wallet"], chatId: ["chatId"] });
+  const due = [...dueBriefs(subs, sent, nowMs)].slice(0, maxWallets);
+  const out: Array<{ wallet: string; chats: number; toScanId: string }> = [];
+  for (const [wallet, chats] of due) {
+    const r = await briefForWallet(wallet, origin, true);
+    if (!r) continue;
+    let delivered = 0;
+    for (const chatId of chats) {
+      if (!(await a.telegram.send(chatId, r.text).then(() => true).catch(() => false))) continue;
+      delivered++;
+      await a.store.append({
+        run_id: randomUUID(),
+        type: "weekly_brief",
+        payload: { wallet, chatId, fromScanId: r.brief.fromScanId, toScanId: r.brief.toScanId, keepPctNow: r.brief.keepPctNow, flagged: r.brief.lines.filter((l) => l.reasons.length).length, at: new Date(nowMs).toISOString() },
+      });
+    }
+    out.push({ wallet, chats: delivered, toScanId: r.brief.toScanId });
+  }
+  return out;
+}
+
+/** Text for /brief: the brief for every wallet this chat watches, from stored reports. */
+export async function briefsForChat(chatId: number, origin: string): Promise<string[]> {
+  const wallets = [...new Set((await activeSubscriptions()).filter((s) => s.chatId === chatId && s.kind === "wallet").map((s) => (s as { wallet: string }).wallet))];
+  if (wallets.length === 0) return ["This chat watches no wallet yet. Open an exit report in Steward and press Watch on Telegram."];
+  const texts = await Promise.all(wallets.map(async (w) => (await briefForWallet(w, origin, false))?.text ?? `No stored report yet for ${w.slice(0, 4)}…${w.slice(-4)}.`));
+  return texts;
 }
 
 /** Text for /status: what this chat follows. */
