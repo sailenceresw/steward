@@ -102,6 +102,18 @@ All Coingecko calls go through one gateway (`packages/adapters/src/coingecko.ts`
 
 Coingecko owns timing: days to exit, the busiest hours to sell, the holder race and the fill benchmark. Jupiter is used only as the ground truth for price impact, because Coingecko pool reserves misread concentrated liquidity pools.
 
+## Telegram alerts and wallet watch
+
+A desk that only works while the page is open is not much of a desk, and live mode needs a signature for every tranche. With a Telegram bot configured:
+
+- **Run alerts.** The Telegram alerts button on a run subscribes a chat to it: every fill with its market score, every sale held back by a check, a live sale waiting for a signature (with the app link and the Blink), and the finish.
+- **Wallet watch.** Watch on Telegram on an exit report subscribes a chat to the wallet. Every hour the scheduled job rechecks the top holders of each token in the wallet's latest report and sends one alert per token per day when they cut their share past the alarm line. Runs from that wallet report to the chat too.
+- `/status` lists what a chat follows; `/stop` unsubscribes from everything.
+
+Subscriptions, unsubscriptions and sent watch alerts are events in the same append-only log (migration `0004_alert_events.sql` adds the types). Alert failures never stop a run. The bot token never reaches a log: URLs in HTTP errors are redacted.
+
+Setup: create a bot with @BotFather, set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` (any long random string) and `TELEGRAM_BOT_USERNAME`, apply migration 0004, then run `pnpm telegram:setup https://your-deployment` to register the webhook.
+
 ## Use Steward from your own agent (MCP)
 
 The desk is also a remote MCP server at `/api/mcp` (Streamable HTTP, stateless, JSON responses). Claude, Cursor or any MCP client can build and read exit reports, preview a plan from a plain-English rule, follow a run and read the backtest results. Every figure comes back with its source endpoint and fetch time so the calling agent can cite it. All tools are read-only or preview-only: the public endpoint cannot start a run or move funds.
