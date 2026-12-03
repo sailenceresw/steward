@@ -361,6 +361,15 @@ describe("run state from events", () => {
     expect(cancelled.lastSubmission).toBeNull();
     expect(cancelled.tranches[0].status).toBe("pending");
   });
+  it("tracks a Blink handout as a submission with no signature yet", () => {
+    const s = reduceRun("r", [
+      ev("mandate_confirmed", { mandate, wallet: "W" }, 1),
+      ev("plan_created", { plan, context: {} }, 2),
+      ev("tranche_sent", { trancheIndex: 0, status: "awaiting_signature", requestId: "R", transaction: "T", sizeTokens: 100, expectedImpactBps: 50 }, 3),
+      ev("tick", { at: "2026-12-01T01:00:05.000Z", trancheIndex: 0, submitting: true, blink: true, requestId: "R" }, 4),
+    ]);
+    expect(s.lastSubmission).toEqual({ trancheIndex: 0, signature: null, at: "2026-12-01T01:00:05.000Z", via: "blink" });
+  });
   it("finds the next due tranche", () => {
     const s = reduceRun("r", [ev("plan_created", { plan, context: {} }, 1)]);
     expect(nextDueTranche(s, "2026-12-01T00:30:00.000Z")).toBeNull();

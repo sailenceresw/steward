@@ -17,7 +17,7 @@ import {
   type RunState,
   type Sourced,
 } from "@steward/core";
-import { ConflictError, getAdapters, pickMainPool, signatureOfSignedTransaction, USDC_MINT, type Adapters, type EventStore, type PoolInfo } from "@steward/adapters";
+import { ConflictError, getAdapters, pickMainPool, requiredSigners, signatureOfSignedTransaction, USDC_MINT, type Adapters, type EventStore, type PoolInfo } from "@steward/adapters";
 import { supervise } from "@steward/agents";
 import { finishedRunIds } from "./plan";
 
@@ -371,6 +371,25 @@ async function readFillFromChain(a: Adapters, signature: string, owner: string, 
  * transactions expire within a minute or two, and the guards should judge the market as it is
  * now, not when the cron prepared the tranche.
  */
+/**
+ * Looks on chain for the swap behind the last submission. With a known signature that is one
+ * lookup. A Blink hands the transaction to the wallet, so its signature is unknown until the wallet
+ * reports it; then the wallet's own transactions since the handout are checked for a sale of the mint.
+ */
+async function findSubmittedFill(a: Adapters, s: RunState, sub: NonNullable<RunState["lastSubmission"]>, attempts: number) {
+  const mint = s.mandate!.tokenMint;
+  if (sub.signature) {
+    const chain = await readFillFromChain(a, sub.signature, s.wallet, mint, attempts);
+    return chain ? { signature: sub.signature, chain } : null;
+  }
+  const sigs = await a.solana.recentSignatures(s.wallet, Date.parse(sub.at) - 5_000).catch(() => []);
+  for (const sig of sigs) {
+    const chain = await a.solana.readFill(sig, s.wallet, mint).catch(() => null);
+    if (chain?.ok && chain.tokensSold > 0) return { signature: sig, chain };
+  }
+  return null;
+}
+
 export async function prepareLive(runId: string): Promise<TickOutcome> {
   const a = getAdapters();
   if (!a.config.enableLive) throw new Error("Live mode is turned off on this server");
@@ -381,10 +400,11 @@ export async function prepareLive(runId: string): Promise<TickOutcome> {
   const sub = s.lastSubmission;
   if (s.pendingSignature && sub && sub.trancheIndex === s.pendingSignature.trancheIndex) {
     // The last signed transaction for this tranche was never confirmed. Check the chain first.
-    const chain = await readFillFromChain(a, sub.signature, s.wallet, s.mandate.tokenMint, 1);
-    if (chain?.ok && chain.tokensSold > 0) {
-      const state = await recordLiveFill(runId, sub.trancheIndex, sub.signature, { tokensSold: chain.tokensSold, usdReceived: chain.usdcReceived, source: "solana getTransaction", values: chain.values });
-      return { state, note: `the earlier swap did land (${sub.signature}); it is now recorded` };
+    const found = await findSubmittedFill(a, s, sub, 1);
+    if (found?.chain.ok && found.chain.tokensSold > 0) {
+      const { chain, signature } = found;
+      const state = await recordLiveFill(runId, sub.trancheIndex, signature, { tokensSold: chain.tokensSold, usdReceived: chain.usdcReceived, source: "solana getTransaction", values: chain.values });
+      return { state, note: `the earlier swap did land (${signature}); it is now recorded` };
     }
     const wait = SUBMISSION_SETTLE_MS - (Date.now() - Date.parse(sub.at));
     if (wait > 0) throw new Error(`The last swap was sent ${Math.round((Date.now() - Date.parse(sub.at)) / 1000)} seconds ago and could still land. Try again in ${Math.ceil(wait / 1000)} seconds.`);
@@ -438,6 +458,47 @@ export async function confirmLive(runId: string, signedTransaction: string): Pro
   // Unknown: the request failed and the chain does not show the swap yet. Keep the tranche
   // waiting; the next attempt checks the chain again before building a new transaction.
   return { state: await loadRun(runId), note: `could not confirm the swap yet (${sendError ?? "no answer from Jupiter"}). Steward will check the chain again before preparing another transaction.` };
+}
+
+/**
+ * Builds the next live tranche for a Blink. Only the run's own wallet may ask, and only when that
+ * wallet alone can sign the order (no Jupiter co-signature), because the wallet sends it itself.
+ * The handout is recorded first, so the app will not build the same tranche again while it can land.
+ */
+export async function issueBlink(runId: string, account: string): Promise<{ transaction: string; trancheIndex: number; sizeTokens: number; symbol: string } | { note: string }> {
+  const a = getAdapters();
+  const s0 = await loadRun(runId);
+  if (!s0.mandate) throw new Error("Run not found");
+  if (account !== s0.wallet) throw new Error("Only the wallet this run sells from can sign its tranches.");
+  const prepared = await prepareLive(runId);
+  const p = prepared.state.pendingSignature;
+  if (!p) return { note: prepared.note ?? "No tranche is ready to sign." };
+  if (requiredSigners(p.transaction) !== 1) throw new Error("This order needs a second signature from Jupiter, so it can only be signed in the Steward app.");
+  const s = await loadRun(runId);
+  try {
+    await a.store.append({ run_id: runId, type: "tick", payload: { at: new Date().toISOString(), trancheIndex: p.trancheIndex, submitting: true, blink: true, requestId: p.requestId }, position: s.version });
+  } catch (err) {
+    if (err instanceof ConflictError) throw new Error("This tranche changed while it was being prepared. Try again.");
+    throw err;
+  }
+  return { transaction: p.transaction, trancheIndex: p.trancheIndex, sizeTokens: p.sizeTokens, symbol: s.context?.symbol ?? "" };
+}
+
+/** Called by the Blink client after the wallet sent the transaction. Records the fill once the chain shows it. */
+export async function confirmBlink(runId: string, account: string, signature: string): Promise<TickOutcome> {
+  const a = getAdapters();
+  const s = await loadRun(runId);
+  if (!s.mandate) throw new Error("Run not found");
+  if (account !== s.wallet) throw new Error("Only the wallet this run sells from can confirm its tranches.");
+  const index = s.lastSubmission?.trancheIndex ?? s.pendingSignature?.trancheIndex;
+  if (index === undefined) return { state: s, note: "Nothing was waiting for this signature." };
+  const chain = await readFillFromChain(a, signature, s.wallet, s.mandate.tokenMint, 6);
+  if (chain?.ok && chain.tokensSold > 0) {
+    const state = await recordLiveFill(runId, index, signature, { tokensSold: chain.tokensSold, usdReceived: chain.usdcReceived, source: "solana getTransaction", values: chain.values });
+    return { state, note: `live fill confirmed: ${signature}` };
+  }
+  if (chain && !chain.ok) return { state: s, note: "The swap failed on chain. Nothing was sold; the tranche can be signed again in two minutes." };
+  return { state: s, note: "The swap is not on chain yet. Steward checks the wallet again before building another transaction." };
 }
 
 export async function control(runId: string, action: "kill" | "resume" | "ack_alarm" | "cancel_signature" | "finish"): Promise<RunState> {

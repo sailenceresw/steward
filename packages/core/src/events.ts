@@ -103,8 +103,12 @@ export type RunState = {
   proceedsUsd: number;
   lastTickAt: string | null;
   createdAt: string | null;
-  /** The last signed live transaction handed to Jupiter. Cleared once its fill is recorded. */
-  lastSubmission: { trancheIndex: number; signature: string; at: string } | null;
+  /**
+   * The last live transaction that may be on its way to the chain: one signed here and handed to
+   * Jupiter (signature known), or one handed to a wallet through a Blink (signature not known yet).
+   * Cleared once its fill is recorded.
+   */
+  lastSubmission: { trancheIndex: number; signature: string | null; at: string; via: "app" | "blink" } | null;
   /** Number of events in the run. The next event written for this run goes at this position. */
   version: number;
   /** SHA-256 of the token that lets the creator's browser control the run. Null on older runs. */
@@ -162,7 +166,7 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
         break;
       case "tick":
         s.lastTickAt = p.at;
-        if (p.submitting && p.signature) s.lastSubmission = { trancheIndex: p.trancheIndex, signature: p.signature, at: p.at };
+        if (p.submitting && (p.signature || p.blink)) s.lastSubmission = { trancheIndex: p.trancheIndex, signature: p.signature ?? null, at: p.at, via: p.blink ? "blink" : "app" };
         break;
       case "proposal":
         s.proposals.push(p);
