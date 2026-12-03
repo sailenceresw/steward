@@ -1,13 +1,13 @@
 import { timingSafeEqual } from "node:crypto";
 import { getAdapters } from "@steward/adapters";
-import { describeSubscriptions, parseStartCode, subscribe, unsubscribe } from "@steward/engine";
+import { briefsForChat, describeSubscriptions, parseStartCode, subscribe, unsubscribe } from "@steward/engine";
 import { originOf } from "@/lib/actions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const HELP =
-  "Steward sends exit alerts here: fills, sales held back by a safety check, live sales that need your signature, and holder alarms on wallets you watch.\n\nOpen a run or an exit report in Steward and press the Telegram button to follow it. /status shows what this chat follows, /stop unsubscribes from everything.";
+  "Steward sends exit alerts here: fills, sales held back by a safety check, live sales that need your signature, and holder alarms on wallets you watch.\n\nOpen a run or an exit report in Steward and press the Telegram button to follow it. Watched wallets also get a weekly exit brief: what the wallet would sell for today and which tokens got harder to sell. /brief shows it now, /status shows what this chat follows, /stop unsubscribes from everything.";
 
 function sameSecret(given: string | null, want: string) {
   const a = Buffer.from(given ?? "");
@@ -38,13 +38,17 @@ export async function POST(req: Request) {
         reply =
           target.kind === "run"
             ? `Following this exit run. You will hear about every fill, held-back sale, signature request and the finish.\n${origin}/run/${target.runId}`
-            : `Watching wallet ${target.wallet.slice(0, 4)}…${target.wallet.slice(-4)}. Every hour Steward rechecks the top holders of its tokens and tells you when they start selling. Runs from this wallet report here too.`;
+            : `Watching wallet ${target.wallet.slice(0, 4)}…${target.wallet.slice(-4)}. Every hour Steward rechecks the top holders of its tokens and tells you when they start selling. Runs from this wallet report here too, and once a week you get a brief on which tokens got harder to sell. Send /brief to see it now.`;
       }
     } else if (cmd.startsWith("/stop")) {
       await unsubscribe(chatId);
       reply = "Unsubscribed from everything. Open a Steward link again to follow something.";
     } else if (cmd.startsWith("/status")) {
       reply = await describeSubscriptions(chatId);
+    } else if (cmd.startsWith("/brief")) {
+      const [first, ...rest] = await briefsForChat(chatId, origin);
+      reply = first;
+      for (const t of rest) await telegram.send(chatId, t).catch(() => null);
     }
   } catch (err) {
     reply = `Could not do that: ${(err as Error).message}`;

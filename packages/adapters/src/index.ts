@@ -6,11 +6,13 @@ export * from "./jupiter";
 export * from "./solana";
 export * from "./store";
 export * from "./telegram";
+export * from "./ratelimit";
 
 import { CoingeckoGateway } from "./coingecko";
 import { loadConfig, type StewardConfig } from "./env";
 import { JupiterClient } from "./jupiter";
 import { SolanaRpc } from "./solana";
+import { createRateStore, type RateStore } from "./ratelimit";
 import { createStore, type EventStore } from "./store";
 import { TelegramClient } from "./telegram";
 
@@ -40,4 +42,15 @@ export function getAdapters(): Adapters {
     telegram: config.telegramBotToken ? new TelegramClient(config.telegramBotToken) : null,
   };
   return g.__stewardAdapters;
+}
+
+const r = globalThis as unknown as { __stewardRates?: RateStore };
+
+/**
+ * The request limiter. Separate from getAdapters so a route can refuse a caller before it
+ * needs the Coingecko key or any other adapter.
+ */
+export function getRateStore(): RateStore {
+  r.__stewardRates ??= createRateStore(loadConfig());
+  return r.__stewardRates;
 }

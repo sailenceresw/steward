@@ -6,6 +6,8 @@ Built for the Long Tail hackathon (Coingecko x Superteam), Trading & Financial M
 
 Live demo: https://steward-sigma-lemon.vercel.app (paper mode).
 
+**The result in one paragraph.** We replayed the last week for 14 long-tail Solana tokens. Selling a $10,000 bag in one swap would have lost more than half of it in 6 of them: a median loss of 77%, and 94% at worst. In those six pools Steward's plan would not sell past its 2% impact cap, and the report said up front how many days a clean exit needed. In the four pools where the plan sold the whole bag inside 72 hours, it came out within 1.5% of one swap either way. On SANC, which fell 9.5% that week, finishing the plan beat holding by $787. Steward doesn't promise a better price. It stops you selling into a pool that can't take the size, and tells you so before you try. (Figures from `apps/web/data/results.json`, generated 3 December 2026; rerun with `pnpm results`.)
+
 ## For judges: three minutes
 
 1. Open the demo and press **Open a sample report**. It loads instantly from the event log.
@@ -78,7 +80,20 @@ pnpm results                    # the sample behind the Results page, written to
 pnpm ticker [--every 300]       # local stand-in for the hourly cron
 pnpm typecheck
 pnpm build
+pnpm smoke [url]  # smoke test of the built app, or of a deployment when given its URL
 ```
+
+## Try a live exit with your own wallet
+
+Paper mode is the default and needs no wallet. To see a real tranche land on chain:
+
+1. **Use a separate wallet.** Create a fresh Phantom account and send it about $20 of one long-tail token plus about 0.05 SOL for fees. Its address shows on every report, run and Blink, so keep your main holdings out of it.
+2. **Turn live mode on** for your deployment or local `.env`: `STEWARD_ENABLE_LIVE=true`. A `SOLANA_RPC_URL` from a paid provider makes reading fills back from chain more reliable than the public RPC.
+3. **Build the report** for that wallet (connect Phantom or paste its address), press **Plan exit** on the token, choose **Live**, and keep the limits tight, for example "sell all within 2 hours, never lose more than 2% to impact".
+4. **Sign each tranche in Phantom.** Steward reruns all seven checks, asks Jupiter for a fresh transaction and logs the signature before sending. Nothing is signed for you, and the server never holds a key.
+5. **Check the fill.** The run page shows the fill scored against the pool's same-minute price, with a Solscan link for the transaction.
+
+Never put a seed phrase or private key in `.env`, in a script or in an issue. Steward has no place for one.
 
 ## How the Coingecko API is used
 
@@ -137,11 +152,12 @@ A desk that only works while the page is open is not much of a desk, and live mo
 
 - **Run alerts.** The Telegram alerts button on a run subscribes a chat to it: every fill with its market score, every sale held back by a check, a live sale waiting for a signature (with the app link and the Blink), and the finish.
 - **Wallet watch.** Watch on Telegram on an exit report subscribes a chat to the wallet. Every hour the scheduled job rechecks the top holders of each token in the wallet's latest report and sends one alert per token per day when they cut their share past the alarm line. Runs from that wallet report to the chat too.
+- **Weekly exit brief.** Once a week each watching chat gets a short brief built from a fresh exit report with the same limits as the last one: what the wallet is worth on paper, what selling everything today would bring and what share that was last week, then only the tokens that got harder to sell (top holders started selling, selling at once got at least 5 points costlier or loses a quarter or more, a clean exit got 50% slower or disappeared), plus tokens new or no longer held. `/brief` shows the brief now from the two latest stored reports, with no API calls. The comparison is a pure function (`packages/core/src/brief.ts`), so the same two reports always give the same brief.
 - `/status` lists what a chat follows; `/stop` unsubscribes from everything.
 
-Subscriptions, unsubscriptions and sent watch alerts are events in the same append-only log (migration `0004_alert_events.sql` adds the types). Alert failures never stop a run. The bot token never reaches a log: URLs in HTTP errors are redacted.
+Subscriptions, unsubscriptions, sent watch alerts and sent briefs are events in the same append-only log (migrations `0004_alert_events.sql` and `0006_weekly_brief_events.sql` add the types). The hourly tick builds at most one fresh report for briefs per run, so a busy week of watchers can't blow through the tick's time limit. Alert failures never stop a run. The bot token never reaches a log: URLs in HTTP errors are redacted.
 
-Setup: create a bot with @BotFather, set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` (any long random string) and `TELEGRAM_BOT_USERNAME`, apply migration 0004, then run `pnpm telegram:setup https://your-deployment` to register the webhook.
+Setup: create a bot with @BotFather, set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` (any long random string) and `TELEGRAM_BOT_USERNAME`, apply migrations 0004 and 0006, then run `pnpm telegram:setup https://your-deployment` to register the webhook.
 
 ## Use Steward from your own agent (MCP)
 
@@ -163,6 +179,7 @@ In Claude Desktop or claude.ai, add a custom connector with the same URL. In Cur
 | `preview_wallet_exit` | exit order, deadlines, sales and expected proceeds across a whole wallet, nothing started |
 | `run_status` | tranches, fills with their market score, held-back sales, supervisor calls |
 | `execution_report` | a wallet's swaps over 30 days scored against the same pool that minute |
+| `weekly_brief` | what changed between a wallet's two latest exit reports, from stored data only |
 | `backtest_results` | the sample behind the Results page |
 
 ## How Solana is used
@@ -202,7 +219,7 @@ No agent types a number a user sees. Text carries placeholders, a check rejects 
 
 ## Event log and scheduling
 
-Without Supabase, events are appended to `.data/events.jsonl`. To use Supabase, run `supabase/migrations/0001_events.sql` and `0003_positions_and_access.sql`, then set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. The table grants nothing to the anon and authenticated roles, and even the service role can only insert and select, so the log stays append-only. Optionally run `0002_hourly_tick.sql` after filling in your app URL and `CRON_SECRET` so Supabase cron calls `/api/cron/tick` every hour. Locally, `pnpm ticker` does the same job.
+Without Supabase, events are appended to `.data/events.jsonl`. To use Supabase, run `supabase/migrations/0001_events.sql`, `0003_positions_and_access.sql` and `0005_rate_limits.sql`, then set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. The table grants nothing to the anon and authenticated roles, and even the service role can only insert and select, so the log stays append-only. Optionally run `0002_hourly_tick.sql` after filling in your app URL and `CRON_SECRET` so Supabase cron calls `/api/cron/tick` every hour. Locally, `pnpm ticker` does the same job.
 
 Every event in a run has a position, and the store refuses a second event at a position that is already taken. A tick, a control or a live submission that read the run before someone else wrote to it is refused instead of acting on old state, so the hourly cron, the per-minute toggle and a manual "run now" can never fill the same tranche twice. A repeated fill record for the same tranche or signature is ignored when the run is rebuilt.
 
@@ -214,7 +231,9 @@ On Vercel without Supabase the file log lives in `/tmp` and does not persist bet
 
 Anyone can open a report or watch a run by its link. Only the browser that created a run can act on it: creating a run returns a random token that the browser keeps in local storage, the server stores only its SHA-256 hash with the run, and the tick, control, prepare and live routes refuse requests without it. The hourly cron uses `CRON_SECRET` instead.
 
-Routes that spend the Coingecko, Jupiter or Anthropic quota (report, backtest, intent, narrate, analyze, run creation) are rate limited per IP address. The limit is kept in memory, so each server instance counts on its own. For one limit across instances, add a Vercel firewall rate limit rule on `/api/report` and `/api/backtest`.
+Routes that spend the Coingecko, Jupiter or Anthropic quota (report, backtest, execution report, intent, narrate, analyze, wallet exit, run creation, heavy MCP tools) have two limits: one per IP address, and a daily budget per route shared by every caller (`DAILY_BUDGET` in `packages/adapters/src/ratelimit.ts`). The daily budget keeps a busy day on the public demo from using up the Coingecko plan. When it runs out, that route answers 429 with a plain message, and stored reports, runs and results keep working.
+
+With Supabase set, the counts live in the database: apply `supabase/migrations/0005_rate_limits.sql` and every server instance shares one count. The SQL function locks the key, drops old hits, counts and records in one transaction, so two instances can't both let the last request through. Without Supabase, or if the database can't be reached, each instance counts in memory and logs that once.
 
 ## Kill test
 

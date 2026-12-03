@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const POST = handle(async (req: Request) => {
-  rateLimit(req, "runs", 20, 10 * 60_000);
+  await rateLimit(req, "runs", 20, 10 * 60_000);
   const { scanId, mandate, ruleText, parsedBy } = await req.json();
   const { runId, ownerToken } = await createRun({ scanId: String(scanId), mandate, ruleText: String(ruleText ?? ""), parsedBy: String(parsedBy ?? "user") });
   return ok({ runId, ownerToken });
