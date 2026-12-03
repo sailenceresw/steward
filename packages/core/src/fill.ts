@@ -13,7 +13,12 @@ export function vwap(trades: PoolTrade[]): number | null {
 }
 
 export type FillBenchmark = {
+  /** Fill price against the pool's VWAP. Includes any transfer tax the sale paid. */
   bps: number;
+  /** Transfer tax paid on this sale, in bps of its value. Zero for untaxed tokens. */
+  taxBps?: number;
+  /** The same comparison with the tax added back: what the execution itself cost or gained. */
+  exTaxBps?: number;
   fillPriceUsd: number;
   vwapUsd: number;
   tradeCount: number;
@@ -26,12 +31,17 @@ export type FillBenchmark = {
 export function fillBenchmarkBps(
   fill: { tokensSold: number; usdReceived: number },
   sameMinuteTrades: PoolTrade[],
+  taxBps = 0,
 ): FillBenchmark | null {
   if (!(fill.tokensSold > 0)) return null;
   const v = vwap(sameMinuteTrades);
   if (v === null) return null;
   const fillPriceUsd = fill.usdReceived / fill.tokensSold;
-  return { bps: (fillPriceUsd / v - 1) * 10_000, fillPriceUsd, vwapUsd: v, tradeCount: sameMinuteTrades.length };
+  const bps = (fillPriceUsd / v - 1) * 10_000;
+  // Pool trades are priced at the pool, before the tax a seller pays on the way in, so a taxed
+  // sale would look that much worse than the market without this correction.
+  const exTaxBps = taxBps > 0 && taxBps < 10_000 ? (fillPriceUsd / (v * (1 - taxBps / 10_000)) - 1) * 10_000 : bps;
+  return { bps, taxBps, exTaxBps, fillPriceUsd, vwapUsd: v, tradeCount: sameMinuteTrades.length };
 }
 
 /** Impact actually paid: fill price against the probe price at the time of the fill. */

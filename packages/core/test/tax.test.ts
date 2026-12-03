@@ -82,4 +82,32 @@ describe("exit report with a taxed token", () => {
     expect(h.values.transferTax).toBeNull();
     expect(h.flags.some((f) => f.code === "transfer_tax")).toBe(false);
   });
+  it("records the tax model on the holding for plans to use", () => {
+    const h = buildHoldingReport(base(fee, [q(10, 9.97), q(1000, 950)]), params, at);
+    expect(h.tax).toEqual({ bps: 300, maxFeeTokens: null, inQuote: false });
+    expect(buildHoldingReport(base(null, [q(10, 9.97), q(1000, 950)]), params, at).tax).toBeNull();
+  });
+});
+
+describe("tax in plans and fills", () => {
+  it("gives the effective rate per sale, lower when the cap binds", async () => {
+    const { effectiveTaxBps, quoteNetFactor } = await import("../src/tax");
+    expect(effectiveTaxBps(1000, { bps: 300, maxFeeTokens: null })).toBe(300);
+    expect(effectiveTaxBps(1000, { bps: 300, maxFeeTokens: 10 })).toBe(100);
+    expect(effectiveTaxBps(1000, null)).toBe(0);
+    expect(quoteNetFactor(1000, { bps: 300, maxFeeTokens: null, inQuote: false })).toBeCloseTo(0.97);
+    expect(quoteNetFactor(1000, { bps: 300, maxFeeTokens: null, inQuote: true })).toBe(1);
+  });
+
+  it("separates the tax from execution when scoring a fill against the pool", async () => {
+    const { fillBenchmarkBps } = await import("../src/fill");
+    const trades = [{ ts: 0, side: "buy", tokenPriceUsd: 1, volumeUsd: 100, txHash: "t" }] as any;
+    // Sold 100 tokens for $96.50 while the pool traded at $1: 350 bps worse, of which 300 is the 3% tax.
+    const b = fillBenchmarkBps({ tokensSold: 100, usdReceived: 96.5 }, trades, 300)!;
+    expect(b.bps).toBeCloseTo(-350);
+    expect(b.taxBps).toBe(300);
+    expect(b.exTaxBps).toBeCloseTo((0.965 / 0.97 - 1) * 10_000);
+    expect(fillBenchmarkBps({ tokensSold: 100, usdReceived: 96.5 }, trades)!.exTaxBps).toBeCloseTo(-350);
+  });
+
 });

@@ -58,3 +58,18 @@ export function applyTransferFee(
   if (shownInQuote) return { taxUsd, realisableUsd, method: "already_in_quote" };
   return { taxUsd, realisableUsd: Math.max(0, realisableUsd - taxUsd), method: "subtracted" };
 }
+
+/** Share of one sale the transfer tax takes, in bps: the rate, or less when the cap binds. */
+export function effectiveTaxBps(tokens: number, fee: TransferFee | null | undefined): number {
+  if (!fee || !(tokens > 0)) return 0;
+  return (transferFeeTokens(tokens, fee) / tokens) * 10_000;
+}
+
+/**
+ * Multiplier for proceeds estimated from Jupiter quotes. When the quotes already price the tax
+ * in, they need no change; otherwise each sale loses its effective tax.
+ */
+export function quoteNetFactor(tokens: number, tax: (TransferFee & { inQuote: boolean }) | null | undefined): number {
+  if (!tax || tax.inQuote) return 1;
+  return 1 - effectiveTaxBps(tokens, tax) / 10_000;
+}

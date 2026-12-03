@@ -74,7 +74,11 @@ export type HoldingReport = {
   errors: string[];
   /** Launchpad record when the token came from one Steward reads (StonkFun). Absent on older reports. */
   launch?: LaunchInfo | null;
+  /** Transfer tax in force and whether Jupiter's quotes already price it in. Absent on older reports. */
+  tax?: TaxModel | null;
 };
+
+export type TaxModel = { bps: number; maxFeeTokens: number | null; inQuote: boolean };
 
 export type LaunchInfo = {
   launchpad: "stonkfun";
@@ -106,7 +110,8 @@ export function buildHoldingReport(inp: HoldingInputs, params: ReportParams, at:
   const k = inp.mint;
 
   const fee = inp.transferFee?.value ?? null;
-  const taxed = applyTransferFee(realisableUsd, positionTokens, fee, fee ? quoteShowsTax(quoteValues, inp.priceUsd.value, fee) : null);
+  const inQuote = fee ? quoteShowsTax(quoteValues, inp.priceUsd.value, fee) : null;
+  const taxed = applyTransferFee(realisableUsd, positionTokens, fee, inQuote);
 
   const realisable = derive("realisableValue", taxed.realisableUsd, [fullQuoteSourced, inp.transferFee], at, {
     unit: "usd",
@@ -243,6 +248,7 @@ export function buildHoldingReport(inp: HoldingInputs, params: ReportParams, at:
     profile,
     evidence,
     errors,
+    tax: fee ? { bps: fee.bps, maxFeeTokens: fee.maxFeeTokens, inQuote: inQuote === true } : null,
   };
 }
 
