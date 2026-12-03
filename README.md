@@ -28,7 +28,7 @@ The desk opens dark. The sun button in the header switches to a light desk, and 
 
 ## What it does
 
-1. **Exit report.** For every holding: marked value next to realisable value from live Jupiter quotes, days to exit at your impact limit, a holder race signal (did the top ten holders cut their share in the last seven days), security flags, and realised and unrealised PnL. Hover any underlined figure to see the endpoint and fetch time behind it.
+1. **Exit report.** For every holding: marked value next to realisable value from live Jupiter quotes, days to exit at your impact limit, a holder race signal (did the top ten holders cut their share in the last seven days), security flags, any Token-2022 transfer tax (read from the mint, and taken off realisable value once unless Jupiter's quote already prices it in), and realised and unrealised PnL. Hover any underlined figure to see the endpoint and fetch time behind it.
 2. **Exit plan.** Write a rule such as "get out of WIF within 3 days, never lose more than 2% to impact", or arm a stop-loss such as "sell within 6 hours if it drops below $1.20". The intent agent turns it into a structured mandate, you confirm it, and the planner sizes each tranche as the smaller of the impact cap and a share of that hour's usual volume, placed in the pool's busiest hours before the deadline.
 3. **Guarded execution and fill report.** Each tranche passes the guard chain (kill switch, deadline, Jupiter vs Coingecko price gap, price floor, fresh-quote impact, share of last hour's volume, holder alarm). Paper mode fills at the live Jupiter quote. Live mode asks Phantom to sign every tranche. Each fill is scored in basis points against the volume-weighted pool price in the same minute.
 4. **Backtest.** Replays a plan on past pool data and compares selling all at once, the Steward plan and holding. Every output is labelled as an estimate and the method is shown next to the result.
@@ -169,7 +169,7 @@ In Claude Desktop or claude.ai, add a custom connector with the same URL. In Cur
 
 - Phantom through the Solana wallet adapter, to read the address and to sign each live tranche.
 - Jupiter Swap API V2: `/order` quotes at several sizes give the real impact curve; in live mode `/order` with the wallet as taker returns the transaction that Phantom signs, and `/execute` lands it.
-- Solana RPC: `getTransaction` reads the confirmed fill back from chain (token and USDC balance changes for the wallet), `getSignaturesForAddress` finds a Blink sale whose callback never arrived, and `getParsedTokenAccountsByOwner` is the fallback for balances.
+- Solana RPC: `getAccountInfo` reads each mint's Token-2022 transfer fee (with `getEpochInfo` for scheduled fee changes), `getTransaction` reads the confirmed fill back from chain (token and USDC balance changes for the wallet), `getSignaturesForAddress` finds a Blink sale whose callback never arrived, and `getParsedTokenAccountsByOwner` is the fallback for balances.
 - Solana Actions and Blinks: each run is an action. A live tranche is a transaction the wallet signs and sends itself, followed by an action-chaining callback that records the fill.
 - No custom program. The server never holds a private key.
 
