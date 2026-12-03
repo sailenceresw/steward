@@ -3,6 +3,8 @@ import Link from "next/link";
 import { ArrowRight, FlaskConical, ShieldAlert, Target } from "lucide-react";
 import { formatValue } from "@steward/core";
 import data from "@/data/results.json";
+import launchData from "@/data/launch-study.json";
+import type { LaunchStudy } from "@steward/engine";
 import { LedDot, Panel } from "@/components/desk";
 import { Badge, TokenAvatar } from "@/components/ui";
 
@@ -140,6 +142,8 @@ export default function ResultsPage() {
         </div>
       </Panel>
 
+      <LaunchStudySection study={launchData as unknown as LaunchStudy} />
+
       <div className="grid gap-4 md:grid-cols-2">
         <Link href="/backtest" className="card card-hover group flex items-center justify-between gap-3 p-4">
           <span>
@@ -157,5 +161,80 @@ export default function ResultsPage() {
         </Link>
       </div>
     </div>
+  );
+}
+
+const hoursText = (h: number | null) => (h === null ? "still open" : h === 0 ? "never" : h < 48 ? `${Math.round(h)} h` : `${(h / 24).toFixed(1)} days`);
+
+/** How fast the clean exit closed on new StonkFun launches. Empty until `pnpm launch-study` has run. */
+function LaunchStudySection({ study }: { study: LaunchStudy }) {
+  const s = study.summary;
+  const p = study.params;
+  if (!study.generatedAt || s.tokens === 0)
+    return (
+      <Panel title="New launches: how fast the exit closes">
+        <p className="text-sm text-muted">
+          This study follows graduated StonkFun launches through their Coingecko pool candles. Run <code className="num">pnpm launch-study</code> to fill it in.
+        </p>
+      </Panel>
+    );
+  const closed = s.tokens - s.stillOpen;
+  return (
+    <Panel title="New launches: how fast the exit closes">
+      <div className="space-y-4 text-sm">
+        <p className="max-w-3xl leading-relaxed text-muted">
+          We followed {s.tokens} tokens that launched on StonkFun in the last {p.days} days and graduated to a pool ({study.cohort} did in that time). For each hour we asked: could a{" "}
+          {formatValue(p.positionUsd, "usd")} position be sold within {p.windowHours} hours at {formatValue(p.participationPct, "pct")} of the pool&apos;s volume? The exit closes at the
+          last hour the answer was yes. StonkFun gives the list of launches; every number comes from Coingecko pool candles.
+        </p>
+        <div className="grid gap-4 md:grid-cols-4">
+          <div className="card p-4">
+            <div className="num text-2xl font-semibold text-bad">{s.closedWithin.h24}/{s.tokens}</div>
+            <p className="mt-1 text-xs text-muted">closed within a day of launch{s.neverOpen ? `, ${s.neverOpen} of them never open at all` : ""}</p>
+          </div>
+          <div className="card p-4">
+            <div className="num text-2xl font-semibold">{s.closedWithin.d7}/{s.tokens}</div>
+            <p className="mt-1 text-xs text-muted">closed within a week</p>
+          </div>
+          <div className="card p-4">
+            <div className="num text-2xl font-semibold">{hoursText(s.medianHoursOpen)}</div>
+            <p className="mt-1 text-xs text-muted">median time open, over the {closed} that closed</p>
+          </div>
+          <div className="card p-4">
+            <div className="num text-2xl font-semibold">{s.medianDrawdownPct === null ? "n/a" : formatValue(s.medianDrawdownPct, "pct")}</div>
+            <p className="mt-1 text-xs text-muted">median price now against its peak</p>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[560px] text-left text-xs">
+            <thead className="text-faint">
+              <tr>
+                <th className="py-1.5 pr-3 font-medium">Token</th>
+                <th className="py-1.5 pr-3 font-medium">Launched</th>
+                <th className="py-1.5 pr-3 font-medium">Paired with</th>
+                <th className="py-1.5 pr-3 font-medium">Peak after</th>
+                <th className="py-1.5 pr-3 font-medium">Exit open for</th>
+                <th className="py-1.5 font-medium">Now vs peak</th>
+              </tr>
+            </thead>
+            <tbody className="num">
+              {study.rows.map((r) => (
+                <tr key={r.mint} className="border-t border-line">
+                  <td className="py-1.5 pr-3 font-sans font-medium">{r.symbol}</td>
+                  <td className="py-1.5 pr-3">{r.createdAt.slice(0, 10)}</td>
+                  <td className="py-1.5 pr-3">{r.quote ?? "n/a"}</td>
+                  <td className="py-1.5 pr-3">{hoursText(r.window.hoursToPeak || 0.5)}</td>
+                  <td className={`py-1.5 pr-3 ${r.window.stillOpen ? "text-good" : r.window.hoursOpen !== null && r.window.hoursOpen <= 24 ? "text-bad" : ""}`}>{hoursText(r.window.hoursOpen)}</td>
+                  <td className="py-1.5">{formatValue(r.window.drawdownPct, "pct")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-xs text-faint">
+          Generated {study.generatedAt.slice(0, 10)}. Volume-based estimate: it does not model price impact inside the hour. Rerun with <code className="num">pnpm launch-study</code>.
+        </p>
+      </div>
+    </Panel>
   );
 }
