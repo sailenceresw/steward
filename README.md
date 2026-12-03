@@ -29,7 +29,7 @@ The desk opens dark. The sun button in the header switches to a light desk, and 
 ## What it does
 
 1. **Exit report.** For every holding: marked value next to realisable value from live Jupiter quotes, days to exit at your impact limit, a holder race signal (did the top ten holders cut their share in the last seven days), security flags, and realised and unrealised PnL. Hover any underlined figure to see the endpoint and fetch time behind it.
-2. **Exit plan.** Write a rule such as "get out of WIF within 3 days, never lose more than 2% to impact". The intent agent turns it into a structured mandate, you confirm it, and the planner sizes each tranche as the smaller of the impact cap and a share of that hour's usual volume, placed in the pool's busiest hours before the deadline.
+2. **Exit plan.** Write a rule such as "get out of WIF within 3 days, never lose more than 2% to impact", or arm a stop-loss such as "sell within 6 hours if it drops below $1.20". The intent agent turns it into a structured mandate, you confirm it, and the planner sizes each tranche as the smaller of the impact cap and a share of that hour's usual volume, placed in the pool's busiest hours before the deadline.
 3. **Guarded execution and fill report.** Each tranche passes the guard chain (kill switch, deadline, Jupiter vs Coingecko price gap, price floor, fresh-quote impact, share of last hour's volume, holder alarm). Paper mode fills at the live Jupiter quote. Live mode asks Phantom to sign every tranche. Each fill is scored in basis points against the volume-weighted pool price in the same minute.
 4. **Backtest.** Replays a plan on past pool data and compares selling all at once, the Steward plan and holding. Every output is labelled as an estimate and the method is shown next to the result.
 5. **Results.** `pnpm results` backtests a fixed sample of long-tail tokens (by market cap band, plus tokens that fell 70% in 30 days) at a $10,000 position and writes `apps/web/data/results.json`, which the Results page shows row by row. When the plan does not finish, its total counts the unsold tokens at the last price, the same way holding is valued, so a thin pool shows up as "refused to dump" and not as a gain.
@@ -109,6 +109,16 @@ A wallet with five bad positions should not need five trips through the plan pag
 - **Order.** Tokens whose top holders are selling, or with an active mint authority, freeze authority or honeypot flag, are urgent: they go first and get half the deadline (at least six hours). The rest follow, slowest exits first, because a token that needs days of volume has to start selling now to finish in time.
 - **Budget.** Each token sells only into its own pool, so its volume budget is that pool's hourly volume at your share limit. The preview shows sales, coverage by the deadline and expected proceeds per token and in total, and names any token that cannot be planned and why.
 - **Running it.** Starting creates one paper run per token, sharing a group id and one owner token. The wallet exit page shows combined progress in exit order and runs due sales, or the next sale, on every token at once. Each sale still passes all seven checks for its own token.
+
+## Stop-loss triggers
+
+Most holders do not want to sell today. They want to sell carefully if things turn. A mandate can carry a trigger, and the run then waits, armed, selling nothing:
+
+- **Conditions.** A price level, the holder alarm, or both. Write it as a rule ("sell all my BONK within 6 hours if it drops below $0.00002", "exit POPCAT if the whales start selling, watch it for 7 days") or set it in the plan form.
+- **Two sources.** A price trigger fires only when both the Coingecko pool price and a fresh Jupiter quote are under the level, so a stale chart or one odd quote cannot start a sale. A source that cannot be read never fires it.
+- **Every hour.** The hourly tick checks the trigger and writes what it saw, so the run page and the desk log show the last check with both prices and the holder change.
+- **When it fires.** The exit is planned again from that hour at the current pool price, the deadline counts from then, and the reason is recorded with the new plan. The first due sale goes straight through the usual seven checks. A holder trigger acknowledges the holder alarm, because selling into it is what was asked for.
+- **When it does not.** If the watch window (up to 30 days) ends first, the run finishes without selling. Telegram followers get a message either way.
 
 ## Telegram alerts and wallet watch
 
