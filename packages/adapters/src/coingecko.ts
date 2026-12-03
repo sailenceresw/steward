@@ -105,6 +105,14 @@ export class CoingeckoGateway {
     return { json: value as T, source: makeSource("coingecko", endpoint, clean, new Date(cachedAt).toISOString()) };
   }
 
+  /** USD price of a Solana token from Coingecko's onchain simple price. Null when Coingecko has none. */
+  async onchainPriceUsd(mint: string, label = "Token price"): Promise<Sourced<number> | null> {
+    const endpoint = `/onchain/simple/networks/${NET}/token_price/${mint}`;
+    const { json, source } = await this.get<any>(endpoint, {}, 60_000);
+    const v = num(json?.data?.attributes?.token_prices?.[mint]);
+    return Number.isFinite(v) && v > 0 ? sourced(v, source, `token_prices.${mint}`, { unit: "price", label }) : null;
+  }
+
   async ping(): Promise<boolean> {
     const { json } = await this.get<{ gecko_says?: string }>("/ping", {}, 1);
     return !!json.gecko_says;
