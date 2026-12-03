@@ -159,11 +159,12 @@ export function parseRuleFields(raw: string, ctx: IntentContext): IntentFields {
 export function finishIntent(f: IntentFields, by: "claude" | "rules"): IntentResult {
   if (!f.tokenMint) return { kind: "question", question: "Which token do you want to exit?", partial: f, by };
   const armed = !!f.triggerPriceUsd || !!f.triggerOnHolders;
+  const defaultsUsed0: string[] = [];
   // An armed exit with no stated deadline gets one day to sell once the trigger fires.
-  if (armed && !(f.deadlineHours && f.deadlineHours > 0)) f = { ...f, deadlineHours: DEFAULTS.triggeredDeadlineHours };
-  if (!f.deadlineHours || !(f.deadlineHours > 0))
-    return { kind: "question", question: "By when do you want to be out? For example: within three days.", partial: f, by };
-  const defaultsUsed: string[] = [];
+  const deadlineHours = f.deadlineHours && f.deadlineHours > 0 ? f.deadlineHours : armed ? DEFAULTS.triggeredDeadlineHours : null;
+  if (!deadlineHours) return { kind: "question", question: "By when do you want to be out? For example: within three days.", partial: f, by };
+  if (!f.deadlineHours) defaultsUsed0.push("sell within a day once it fires");
+  const defaultsUsed: string[] = [...defaultsUsed0];
   if (f.maxImpactBps === null) defaultsUsed.push("impact limit");
   if (f.maxParticipationPct === null) defaultsUsed.push("share of volume");
   if (f.sellFraction === null) defaultsUsed.push("sell the whole position");
@@ -171,7 +172,7 @@ export function finishIntent(f: IntentFields, by: "claude" | "rules"): IntentRes
   const mandate: Mandate = {
     tokenMint: f.tokenMint,
     sellFraction: Math.min(1, Math.max(0, f.sellFraction ?? DEFAULTS.sellFraction)),
-    deadlineHours: f.deadlineHours,
+    deadlineHours,
     maxImpactBps: f.maxImpactBps ?? DEFAULTS.maxImpactBps,
     maxParticipationPct: f.maxParticipationPct ?? DEFAULTS.maxParticipationPct,
     mode: f.mode ?? "paper",
