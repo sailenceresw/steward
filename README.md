@@ -78,6 +78,7 @@ pnpm results                    # the sample behind the Results page, written to
 pnpm ticker [--every 300]       # local stand-in for the hourly cron
 pnpm typecheck
 pnpm build
+pnpm smoke [url]  # smoke test of the built app, or of a deployment when given its URL
 ```
 
 ## How the Coingecko API is used

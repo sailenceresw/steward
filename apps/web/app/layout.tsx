@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { GeistMono } from "geist/font/mono";
+import { GeistSans } from "geist/font/sans";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ShieldCheck } from "lucide-react";
@@ -13,8 +14,7 @@ import { Providers } from "@/components/providers";
 import { Logo } from "@/components/ui";
 import "./globals.css";
 
-const sans = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
-const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
+// Fonts ship with the app, so a build never depends on reaching Google Fonts.
 
 export const metadata: Metadata = {
   title: { default: "Steward · Exit desk for Solana tokens", template: "%s · Steward" },
@@ -29,7 +29,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   const cfg = loadConfig();
   const live = cfg.enableLive;
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

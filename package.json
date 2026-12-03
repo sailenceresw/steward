@@ -20,7 +20,8 @@
     "ticker": "tsx scripts/ticker.ts",
     "evals": "tsx packages/evals/src/run.ts",
     "results": "tsx scripts/results.ts",
-    "telegram:setup": "tsx scripts/telegram-setup.ts"
+    "telegram:setup": "tsx scripts/telegram-setup.ts",
+    "smoke": "tsx scripts/smoke.ts"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
