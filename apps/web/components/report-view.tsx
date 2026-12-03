@@ -152,8 +152,9 @@ function HoldingCard({ h, scanId, open, onToggle, notes, onAnalyst }: { h: Holdi
           </Metric>
         </div>
 
-        {h.flags.length ? (
+        {h.flags.length || h.launch ? (
           <div className="mt-3 flex flex-wrap gap-1.5">
+            {h.launch ? <LaunchChip l={h.launch} /> : null}
             {h.flags.map((f) => (
               <Badge key={f.code} tone={f.code === "holder_race" || f.code === "honeypot" ? "bad" : "warn"} title={f.text}>
                 <TriangleAlert size={11} /> {FLAG_NAMES[f.code] ?? f.code.replace(/_/g, " ")}
@@ -530,5 +531,20 @@ export function ReportView({ report, watchLink = null }: { report: ExitReport; w
         </Banner>
       ) : null}
     </div>
+  );
+}
+
+const STAGE: Record<string, string> = { new: "on bonding curve", aboutToGraduate: "about to graduate", graduated: "graduated" };
+
+/** Where a StonkFun token is in its life: stage, quote pair and launch tax, from StonkFun's launch record. */
+function LaunchChip({ l }: { l: NonNullable<HoldingReport["launch"]> }) {
+  const parts = [STAGE[l.status] ?? l.status];
+  if (l.quoteSymbol) parts.push(`paired with ${l.quoteSymbol}`);
+  if (l.transferFeeBps) parts.push(`${l.transferFeeBps / 100}% tax`);
+  const title = `Launched on StonkFun${l.createdAt ? ` ${l.createdAt.slice(0, 10)}` : ""}${l.graduatedAt ? `, graduated to a pool ${l.graduatedAt.slice(0, 10)}` : ""}. Source: StonkFun public API.`;
+  return (
+    <Badge tone={l.onBondingCurve ? "warn" : "neutral"} title={title}>
+      StonkFun · {parts.join(" · ")}
+    </Badge>
   );
 }
