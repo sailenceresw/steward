@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { curveFromReport, planExit, validateMandate, type ExitPlan, type HoldingReport, type Mandate, type PlanContext, type VolumeProfile } from "@steward/core";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { curveFromReport, planExit, validateMandate, type ExitPlan, type HoldingReport, type Mandate, type PlanContext, type RunState, type VolumeProfile } from "@steward/core";
 import { getAdapters } from "@steward/adapters";
 import { getReport } from "./report";
 
@@ -52,21 +52,35 @@ export async function previewPlan(scanId: string, mandate: Mandate, now = new Da
   return { plan, context, holding };
 }
 
-/** Confirms a mandate and records the plan. Returns the new run id. */
-export async function createRun(args: { scanId: string; mandate: Mandate; ruleText: string; parsedBy: string }): Promise<{ runId: string; preview: PlanPreview }> {
+const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+/**
+ * Checks the token that lets a browser control a run. Only its hash is stored, in the run's
+ * first event. Runs created before tokens existed have no hash and stay open.
+ */
+export function assertRunOwner(s: RunState, token: string | null | undefined): void {
+  if (!s.ownerTokenHash) return;
+  const given = Buffer.from(sha256(token ?? ""), "hex");
+  const want = Buffer.from(s.ownerTokenHash, "hex");
+  if (!token || given.length !== want.length || !timingSafeEqual(given, want)) throw new Error("Only the browser that started this run can control it.");
+}
+
+/** Confirms a mandate and records the plan. Returns the new run id and the owner token, which is shown once. */
+export async function createRun(args: { scanId: string; mandate: Mandate; ruleText: string; parsedBy: string }): Promise<{ runId: string; ownerToken: string; preview: PlanPreview }> {
   const a = getAdapters();
   if (args.mandate.mode === "live" && !a.config.enableLive) throw new Error("Live mode is turned off on this server. Set STEWARD_ENABLE_LIVE=true to allow it.");
   const preview = await previewPlan(args.scanId, args.mandate);
   if (preview.plan.tranches.length === 0) throw new Error("The plan has no tranches: volume is too thin for these limits. Loosen the limits or extend the deadline.");
   const runId = randomUUID();
+  const ownerToken = randomBytes(24).toString("base64url");
   await a.store.append({
     run_id: runId,
     type: "mandate_confirmed",
-    payload: { mandate: args.mandate, wallet: preview.context.wallet, ruleText: args.ruleText, parsedBy: args.parsedBy, scanId: args.scanId },
+    payload: { mandate: args.mandate, wallet: preview.context.wallet, ruleText: args.ruleText, parsedBy: args.parsedBy, scanId: args.scanId, ownerTokenHash: sha256(ownerToken) },
     position: 0,
   });
   await a.store.append({ run_id: runId, type: "plan_created", payload: { plan: preview.plan, context: preview.context }, position: 1 });
-  return { runId, preview };
+  return { runId, ownerToken, preview };
 }
 
 export async function listRuns(limit = 50) {
