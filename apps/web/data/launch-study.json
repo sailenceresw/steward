@@ -1,0 +1,25 @@
+{
+  "generatedAt": null,
+  "params": {
+    "positionUsd": 1000,
+    "participationPct": 10,
+    "windowHours": 24,
+    "days": 30,
+    "maxTokens": 60
+  },
+  "cohort": 0,
+  "rows": [],
+  "skipped": [],
+  "summary": {
+    "tokens": 0,
+    "neverOpen": 0,
+    "closedWithin": {
+      "h24": 0,
+      "h72": 0,
+      "d7": 0
+    },
+    "stillOpen": 0,
+    "medianHoursOpen": null,
+    "medianDrawdownPct": null
+  }
+}

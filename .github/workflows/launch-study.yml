@@ -1,0 +1,34 @@
+name: Launch study
+
+# Run by hand from the Actions tab. Needs the COINGECKO_API_KEY repository secret.
+# The result is attached to the run as an artifact; copy it to apps/web/data/launch-study.json in a PR.
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Days of StonkFun launches to follow
+        default: "30"
+      max:
+        description: Most tokens to study
+        default: "60"
+
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    env:
+      COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm launch-study --days ${{ inputs.days }} --max ${{ inputs.max }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launch-study
+          path: apps/web/data/launch-study.json

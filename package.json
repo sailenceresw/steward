@@ -21,6 +21,7 @@
     "evals": "tsx packages/evals/src/run.ts",
     "results": "tsx scripts/results.ts",
     "telegram:setup": "tsx scripts/telegram-setup.ts",
+    "launch-study": "tsx scripts/launch-study.ts",
     "smoke": "tsx scripts/smoke.ts"
   },
   "devDependencies": {
