@@ -19,6 +19,7 @@ async function setup() {
   const store = new FileEventStore(await mkdtemp(path.join(os.tmpdir(), "steward-trigger-")));
   const report = fixtureReport();
   const prices = { pool: 0, quote: 0 };
+  const candles: number[][] = [];
   (globalThis as any).__stewardAdapters = {
     config: { ...loadConfig(), anthropicApiKey: null, enableLive: false },
     store,
@@ -28,6 +29,7 @@ async function setup() {
         { address: "POOL", volumeH1Usd: usd(1e9, "h1"), volumeH24Usd: usd(24e9, "h24"), reserveUsd: usd(1e10, "reserve"), tokenPriceUsd: usd(prices.pool, "price"), priceChangeH1Pct: null },
       ],
       poolTradesRange: async () => ({ value: [] }),
+      poolOhlcvHourly: async () => sourced(candles, src, "ohlcv_list", { label: "Hourly pool candles" }),
     },
     jupiter: {
       quoteSell: async (mint: string, tokens: number) =>
@@ -38,14 +40,14 @@ async function setup() {
     },
   } as unknown as Adapters;
   await store.append({ run_id: report.scanId, type: "report_built", payload: report });
-  return { report, prices };
+  return { report, prices, candles };
 }
 
-async function armedRun(scanId: string, holdings: ReturnType<typeof fixtureReport>["holdings"], level: (price: number) => number) {
+async function armedRun(scanId: string, holdings: ReturnType<typeof fixtureReport>["holdings"], level: (price: number) => number, make?: (price: number) => Mandate["trigger"]) {
   for (const h of holdings) {
     if (!h.curve || !h.poolAddress) continue;
     const price = h.values.price.value;
-    const mandate: Mandate = { tokenMint: h.mint, sellFraction: 1, deadlineHours: 72, maxImpactBps: 500, maxParticipationPct: 25, mode: "paper", trigger: { priceBelowUsd: level(price), watchHours: 48 } };
+    const mandate: Mandate = { tokenMint: h.mint, sellFraction: 1, deadlineHours: 72, maxImpactBps: 500, maxParticipationPct: 25, mode: "paper", trigger: make ? make(price) : { priceBelowUsd: level(price), watchHours: 48 } };
     const r = await createRun({ scanId, mandate, ruleText: "stop loss", parsedBy: "user" }).catch(() => null);
     if (r) return { runId: r.runId, price };
   }
@@ -94,6 +96,46 @@ describe("armed exits", () => {
     prices.quote = price;
     await (await import("../src/runner")).control(runId, "kill");
     expect((await tick(runId)).note).toBe("kill switch is on");
+  });
+});
+
+describe("take profit and trailing stop", () => {
+  beforeEach(() => {
+    delete (globalThis as any).__stewardAdapters;
+  });
+
+  it("takes profit once both prices clear the level", async () => {
+    const { report, prices } = await setup();
+    const { runId, price } = await armedRun(report.scanId, report.holdings, () => 0, (p) => ({ priceAboveUsd: p * 1.5, priceBelowUsd: p * 0.5, watchHours: 48 }));
+    prices.pool = price * 1.6;
+    prices.quote = price * 1.4;
+    expect((await tick(runId)).note).toMatch(/^armed:/);
+    prices.quote = price * 1.55;
+    expect((await tick(runId)).note).toMatch(/^trigger fired: price rose above the take-profit level/);
+  });
+
+  it("measures a trailing stop from the highest hourly close since arming, even between checks", async () => {
+    const { report, prices, candles } = await setup();
+    const { runId, price } = await armedRun(report.scanId, report.holdings, () => 0, () => ({ trailingPct: 20, watchHours: 48 }));
+    prices.pool = price;
+    prices.quote = price;
+    expect((await tick(runId)).note).toMatch(/^armed:/);
+    expect((await loadRun(runId)).lastWatch?.peakUsd).toBe(price);
+
+    // The price ran to 2x between checks and came back to 1.7x: 15% off the high, not yet 20%.
+    // Candles open on the hour; the one for this hour covers the moment the run was armed.
+    const hourS = Math.floor(Date.now() / 3_600_000) * 3600;
+    candles.push([hourS - 7200, price * 3, price * 3, price * 3, price * 3, 1], [hourS, price, price * 2.1, price, price * 2, 1]);
+    prices.pool = price * 1.7;
+    prices.quote = price * 1.7;
+    expect((await tick(runId)).note).toMatch(/^armed:/);
+    expect((await loadRun(runId)).lastWatch!.peakUsd! / price).toBeCloseTo(2, 6);
+
+    // The candles are gone but the high is kept from the last check.
+    candles.length = 0;
+    prices.pool = price * 1.59;
+    prices.quote = price * 1.58;
+    expect((await tick(runId)).note).toMatch(/^trigger fired: price fell 20% from its high/);
   });
 });
 

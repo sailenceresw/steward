@@ -14,7 +14,9 @@ import {
   realizedImpactBps,
   reduceRun,
   remainingTokens,
+  trailPeak,
   triggerDecision,
+  watchesPrice,
   watchEndsAt,
   type EventType,
   type FillRecord,
@@ -152,16 +154,19 @@ async function watchTrigger(runId: string, s: RunState, w: RunWriter, now: strin
     await w.append("run_finished", { at: now, reason: "watch ended without the trigger firing", soldTokens: 0, proceedsUsd: 0 });
     return done("watch ended without the trigger firing");
   }
-  const snap = t.priceBelowUsd ? await snapshot(a, s) : null;
+  const snap = watchesPrice(t) ? await snapshot(a, s) : null;
   const race = t.onHolderAlarm ? await holderAlarmNow(a, s.mandate!.tokenMint).catch(() => null) : null;
+  const marketPriceUsd = snap?.market?.value ?? null;
+  const peak = t.trailingPct ? await trailingHigh(a, s, marketPriceUsd) : null;
   const obs = {
-    marketPriceUsd: snap?.market?.value ?? null,
+    marketPriceUsd,
     probePriceUsd: snap?.probePrice?.value ?? null,
     holderFlagged: t.onHolderAlarm ? (race ? race.flagged : null) : null,
     holderDeltaPp: race?.deltaPp ?? null,
+    peakUsd: peak?.value ?? null,
   };
   const d = triggerDecision(t, obs);
-  const values = [snap?.market, snap?.probePrice].filter(Boolean);
+  const values = [snap?.market, snap?.probePrice, peak].filter(Boolean);
   await w.append("tick", { at: now, watch: { ...obs, note: d.reason, values } });
   if (!d.fire) return done(`armed: ${d.reason}`);
 
@@ -179,6 +184,29 @@ async function watchTrigger(runId: string, s: RunState, w: RunWriter, now: strin
   }
   const next = await tickOnce(runId, opts);
   return { state: next.state, note: `trigger fired: ${d.reason}. ${next.note}` };
+}
+
+/**
+ * The high a trailing stop measures from. Hourly Coingecko closes since arming fill the gaps between
+ * checks, so a missed tick does not lose the peak. The candle fetch failing leaves the earlier high,
+ * the arming price and the current price.
+ */
+async function trailingHigh(a: Adapters, s: RunState, nowUsd: number | null): Promise<Sourced<number> | null> {
+  const armedMs = Date.parse(s.createdAt ?? "");
+  const pool = s.context?.poolAddress;
+  let closes: number[] = [];
+  let candles: Sourced<unknown> | null = null;
+  if (pool && Number.isFinite(armedMs)) {
+    const hours = Math.min(1000, Math.max(2, Math.ceil((Date.now() - armedMs) / 3_600_000) + 1));
+    const c = await a.coingecko.poolOhlcvHourly(pool, s.mandate!.tokenMint, hours).catch(() => null);
+    if (c) {
+      candles = c;
+      closes = c.value.filter((k) => k[0] * 1000 >= armedMs - 3_600_000).map((k) => k[4]);
+    }
+  }
+  const v = trailPeak(s.lastWatch?.peakUsd ?? null, s.context?.priceUsd ?? null, closes, nowUsd);
+  if (v === null) return null;
+  return derive("trailPeak", v, candles ? [candles] : [], new Date().toISOString(), { unit: "price", label: "Highest price since armed" });
 }
 
 export async function tick(runId: string, opts: { force?: boolean } = {}): Promise<TickOutcome> {
