@@ -1,0 +1,372 @@
+{
+  "generatedAt": "2026-12-03T04:47:54.844Z",
+  "params": {
+    "positionUsd": 10000,
+    "startDaysAgo": 7,
+    "deadlineHours": 72,
+    "maxImpactBps": 200,
+    "maxParticipationPct": 10
+  },
+  "rows": [
+    {
+      "mint": "DuMbhu7mvQvqQHGcnikDgb4XegXJRyhUBfdU22uELiZA",
+      "symbol": "ELIZAOS",
+      "band": "$1M-$5M",
+      "poolAddress": "6PjePcYzDVog62A8UvbzpxREZvqQNLXWfpjZk35SKJBQ",
+      "depthSource": "constant",
+      "startPriceUsd": 0.0001900296886353507,
+      "endPriceUsd": 0.0001782260457274895,
+      "sellAll": {
+        "totalUsd": 3905.1967278846146
+      },
+      "plan": {
+        "totalUsd": 9401.848744323004,
+        "proceedsUsd": 467.3919587896725,
+        "unsoldTokens": 50129916.472445674,
+        "vsSellAllBps": 14075.224372667753
+      },
+      "hold": {
+        "totalUsd": 9378.852694406542,
+        "vsSellAllBps": 14016.338607061476
+      },
+      "positionTokens": 52623356.23350449
+    },
+    {
+      "mint": "ZEUS1aR7aX8DFFJf5QjWj2ftDDdNTroMNGo8YoQm3Gq",
+      "symbol": "ZEUS",
+      "band": "$1M-$5M",
+      "poolAddress": "Dsxt7wUigQU5puH9nHjmfwnUenMycAgsFtrkfggLh8P1",
+      "depthSource": "constant",
+      "startPriceUsd": 0.004401836455141132,
+      "endPriceUsd": 0.004283982614971461,
+      "sellAll": {
+        "totalUsd": 9244.20682354823
+      },
+      "plan": {
+        "totalUsd": 9842.69730527692,
+        "proceedsUsd": 5185.985253455139,
+        "unsoldTokens": 1087005.3570123566,
+        "vsSellAllBps": 647.4222106369654
+      },
+      "hold": {
+        "totalUsd": 9732.262110665144,
+        "vsSellAllBps": 527.9579918892208
+      },
+      "positionTokens": 2271779.086276702
+    },
+    {
+      "mint": "MUxEsUKSMACyw5fZf68wxf5FLnZVhtU9CwH8uNNGay1",
+      "symbol": "MU",
+      "band": "$1M-$5M",
+      "poolAddress": "13MEx6gjRadJNUdmToaGSzgeWHLH7FzScUQS9Mc5nYF5",
+      "depthSource": "constant",
+      "startPriceUsd": 655.8582350410445,
+      "endPriceUsd": 653.7781316339972,
+      "sellAll": {
+        "totalUsd": 9986.00603863101
+      },
+      "plan": {
+        "totalUsd": 9838.078001596059,
+        "proceedsUsd": 3638.2969658502716,
+        "unsoldTokens": 9.483004609301604,
+        "vsSellAllBps": -148.13533705336224
+      },
+      "hold": {
+        "totalUsd": 9968.284252664493,
+        "vsSellAllBps": -17.746620518714895
+      },
+      "positionTokens": 15.247197436461533
+    },
+    {
+      "mint": "Bi11Je4MH3PpyCNiuTAepRbsA5U6DK3DJy79ZFthddX",
+      "symbol": "BILL",
+      "band": "$5M-$20M",
+      "poolAddress": "DhXESuLcGkRy3mbAVn92VVR6xU5GL5u2gfkqj5hJ8gvm",
+      "depthSource": "constant",
+      "startPriceUsd": 0.004538122153841646,
+      "endPriceUsd": 0.003945894207673029,
+      "sellAll": {
+        "totalUsd": 587.0622522282265
+      },
+      "plan": {
+        "totalUsd": 8694.993378115043,
+        "proceedsUsd": 0,
+        "unsoldTokens": 2203554.611577549,
+        "vsSellAllBps": 138110.2446139694
+      },
+      "hold": {
+        "totalUsd": 8694.993378115043,
+        "vsSellAllBps": 138110.2446139694
+      },
+      "positionTokens": 2203554.611577549
+    },
+    {
+      "mint": "LAYER4xPpTCb3QL8S9u41EAhAX7mhBn8Q6xMTwY2Yzc",
+      "symbol": "LAYER",
+      "band": "$5M-$20M",
+      "poolAddress": "D3Xcj7zTLdPejQTEsZk3WcvWGssZ4NnVTBEPFLxbSkAr",
+      "depthSource": "constant",
+      "startPriceUsd": 0.0480239019573048,
+      "endPriceUsd": 0.043466759208791686,
+      "sellAll": {
+        "totalUsd": 713.0944838988928
+      },
+      "plan": {
+        "totalUsd": 9118.51983408906,
+        "proceedsUsd": 1152.51958780438,
+        "unsoldTokens": 183266.48665064175,
+        "vsSellAllBps": 117872.53358394992
+      },
+      "hold": {
+        "totalUsd": 9051.067788584818,
+        "vsSellAllBps": 116926.62743788854
+      },
+      "positionTokens": 208229.64383215687
+    },
+    {
+      "mint": "SPCXxcqXj6e5dJDVNovHN8744zkbhM2bYudU45BimGb",
+      "symbol": "SPCX",
+      "band": "$5M-$20M",
+      "poolAddress": "FjuBy7jjf9DXj9d3R7cHpvcnoFW2iQxf7F7P3vqx4Jza",
+      "depthSource": "constant",
+      "startPriceUsd": 128.4207024665687,
+      "endPriceUsd": 132.91486273595677,
+      "sellAll": {
+        "totalUsd": 9997.721718325152
+      },
+      "plan": {
+        "totalUsd": 10059.723969182,
+        "proceedsUsd": 10059.723969182,
+        "unsoldTokens": 0,
+        "vsSellAllBps": 62.0163799350415
+      },
+      "hold": {
+        "totalUsd": 10349.956057167497,
+        "vsSellAllBps": 352.3146060334148
+      },
+      "positionTokens": 77.86906478418668
+    },
+    {
+      "mint": "C98A4nkJXhpVZNAZdHUA95RpTF3T4whtQubL3YobiUX9",
+      "symbol": "C98",
+      "band": "$5M-$20M",
+      "poolAddress": "2hgQahX8WRn4QYNrp1xsyAvdhgYKk1yRF4b8gXwaVaZK",
+      "depthSource": "constant",
+      "startPriceUsd": 0.008924329583131154,
+      "endPriceUsd": 0.008589465754261503,
+      "sellAll": {
+        "totalUsd": 1988.7864912402542
+      },
+      "plan": {
+        "totalUsd": 9624.77424690521,
+        "proceedsUsd": 0,
+        "unsoldTokens": 1120532.3500044292,
+        "vsSellAllBps": 38395.211297432805
+      },
+      "hold": {
+        "totalUsd": 9624.77424690521,
+        "vsSellAllBps": 38395.211297432805
+      },
+      "positionTokens": 1120532.3500044292
+    },
+    {
+      "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
+      "symbol": "PNUT",
+      "band": "$20M-$50M",
+      "poolAddress": "4AZRPNEfCJ7iw28rJu5aUyeQhYcvdcNm8cswyL51AY9i",
+      "depthSource": "constant",
+      "startPriceUsd": 0.026469651280774973,
+      "endPriceUsd": 0.026468013069676038,
+      "sellAll": {
+        "totalUsd": 9990.290377612115
+      },
+      "plan": {
+        "totalUsd": 10110.067886058338,
+        "proceedsUsd": 10110.067886058336,
+        "unsoldTokens": 5.820766091346741e-11,
+        "vsSellAllBps": 119.89392091609207
+      },
+      "hold": {
+        "totalUsd": 9999.381098344833,
+        "vsSellAllBps": 9.099556058040914
+      },
+      "positionTokens": 377791.1500958475
+    },
+    {
+      "mint": "CLoUDKc4Ane7HeQcPpE3YHnznRxhMimJ4MyaUqyHFzAu",
+      "symbol": "SANC",
+      "band": "$20M-$50M",
+      "poolAddress": "F1KKNyUCsQcZLRjwQ4abX6Ri8gDAQ46nHwSHFKA5sFQv",
+      "depthSource": "constant",
+      "startPriceUsd": 0.05109048401964968,
+      "endPriceUsd": 0.04625196180647259,
+      "sellAll": {
+        "totalUsd": 9693.132247402595
+      },
+      "plan": {
+        "totalUsd": 9839.728086326455,
+        "proceedsUsd": 9839.728086326455,
+        "unsoldTokens": 0,
+        "vsSellAllBps": 151.23680888924574
+      },
+      "hold": {
+        "totalUsd": 9052.950406319078,
+        "vsSellAllBps": -660.448887669991
+      },
+      "positionTokens": 195731.16583029326
+    },
+    {
+      "mint": "A1t2UviBYwyfYZDJyKY2W6Td8ritgsCriUDuNaAQN49S",
+      "symbol": "BLESS",
+      "band": "$20M-$50M",
+      "poolAddress": "GdtoY2vjMazYBbFADT5HdXUtzUxTVjbxPhPcy3NvRC2Q",
+      "depthSource": "constant",
+      "startPriceUsd": 0.017328901227525898,
+      "endPriceUsd": 0.013760499128833453,
+      "sellAll": {
+        "totalUsd": 2535.643647859274
+      },
+      "plan": {
+        "totalUsd": 7947.461638325298,
+        "proceedsUsd": 61.621965181731,
+        "unsoldTokens": 573078.0256814775,
+        "vsSellAllBps": 21342.97536262625
+      },
+      "hold": {
+        "totalUsd": 7940.779942224925,
+        "vsSellAllBps": 21316.624277740906
+      },
+      "positionTokens": 577070.6329675198
+    },
+    {
+      "mint": "ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82",
+      "symbol": "BOME",
+      "band": "$20M-$50M",
+      "poolAddress": "DSUvc5qf5LJHHV5e2tD184ixotSnCnwj7i4jJa4Xsrmt",
+      "depthSource": "constant",
+      "startPriceUsd": 0.00047536330121666356,
+      "endPriceUsd": 0.0004557487802448001,
+      "sellAll": {
+        "totalUsd": 9993.965651257698
+      },
+      "plan": {
+        "totalUsd": 9876.536754384819,
+        "proceedsUsd": 9876.536754384819,
+        "unsoldTokens": 0,
+        "vsSellAllBps": -117.49980035012597
+      },
+      "hold": {
+        "totalUsd": 9587.378307882387,
+        "vsSellAllBps": -406.8328404992505
+      },
+      "positionTokens": 21036541.892076243
+    },
+    {
+      "mint": "MukLDtJ8Cx9DxLbeyLRSWPSposTMWuwHANbuaudpump",
+      "symbol": "OTC",
+      "band": "dead",
+      "poolAddress": "DA4pM4xSDY4M9V4CgAKKBVH1pw1yscTQQa5nEkGHuKpt",
+      "depthSource": "constant",
+      "startPriceUsd": 0.0015735301519937998,
+      "endPriceUsd": 0.001592663608402407,
+      "sellAll": {
+        "totalUsd": 9121.381632691193
+      },
+      "plan": {
+        "totalUsd": 10318.016496235183,
+        "proceedsUsd": 9423.748072958962,
+        "unsoldTokens": 561492.3443709854,
+        "vsSellAllBps": 1311.9008849001877
+      },
+      "hold": {
+        "totalUsd": 10121.59574053515,
+        "vsSellAllBps": 1096.5598723105406
+      },
+      "positionTokens": 6355137.197294331
+    },
+    {
+      "mint": "JAFqCQSpy5YinrsmixWSMaD7jTn4MytJRkyWvYPnY6ea",
+      "symbol": "PANGEA",
+      "band": "dead",
+      "poolAddress": "6YkNBt32e2M9SF9JpbgWETD5QqGpvEdNdGNN87A9ADDr",
+      "depthSource": "liquidity_events",
+      "startPriceUsd": 0.00014242190293664532,
+      "endPriceUsd": 0.00011082039035778399,
+      "sellAll": {
+        "totalUsd": 6219.805421186633
+      },
+      "plan": {
+        "totalUsd": 8212.705303061768,
+        "proceedsUsd": 3585.1735540714567,
+        "unsoldTokens": 41757042.490558915,
+        "vsSellAllBps": 3204.119336413138
+      },
+      "hold": {
+        "totalUsd": 7781.133945884792,
+        "vsSellAllBps": 2510.2530046676043
+      },
+      "positionTokens": 70213919.30459166
+    },
+    {
+      "mint": "CudisfkgWvMKnZ3TWf6iCuHm8pN2ikXhDcWytwz6f6RN",
+      "symbol": "CUDIS",
+      "band": "dead",
+      "poolAddress": "GDXbrGyFbUpNeiEHVeFq6i6qzQNTxpHF8akV9M3pLffr",
+      "depthSource": "constant",
+      "startPriceUsd": 0.00011330380238636956,
+      "endPriceUsd": 0.00011631054831461205,
+      "sellAll": {
+        "totalUsd": 3510.5333690023886
+      },
+      "plan": {
+        "totalUsd": 10262.221975243088,
+        "proceedsUsd": 80.35842450070335,
+        "unsoldTokens": 87540328.01222071,
+        "vsSellAllBps": 19232.65753818877
+      },
+      "hold": {
+        "totalUsd": 10265.370258095081,
+        "vsSellAllBps": 19241.625642237548
+      },
+      "positionTokens": 88258291.33165084
+    }
+  ],
+  "skipped": [
+    {
+      "mint": "Xs6B6zawENwAbWVi7w92rjazLuAr5Az59qgWKcNb45x",
+      "symbol": "BRK.BX",
+      "band": "$1M-$5M",
+      "reason": "Not enough price history in this pool for that start date"
+    },
+    {
+      "mint": "DJ7vji2BU7RjNgktPAKN4L42CiXTFHEt4Eeeyr5FiTmy",
+      "symbol": "ASP",
+      "band": "$1M-$5M",
+      "reason": "Not enough price history in this pool for that start date"
+    },
+    {
+      "mint": "FMQjDvT1GztVxdvYgMBEde4L54fftFGx9m5GmbqeJGM5",
+      "symbol": "PORTAL",
+      "band": "$5M-$20M",
+      "reason": "Not enough price history in this pool for that start date"
+    },
+    {
+      "mint": "4UbvZiomFvXDnZSz6vdHiDNiHozH2ykTEqjhhbVHiv9z",
+      "symbol": "XUSD",
+      "band": "$20M-$50M",
+      "reason": "No pool for this token on Coingecko"
+    },
+    {
+      "mint": "totuNukof5QgTjr6vW3pNUG669kSuEoh1zVf92eArmQ",
+      "symbol": "TOTT",
+      "band": "dead",
+      "reason": "Not enough price history in this pool for that start date"
+    },
+    {
+      "mint": "Gi7tY2BixXnj9XiSFFRFbjJ2h4Su146h6iF4ipALaDuX",
+      "symbol": "ITA",
+      "band": "dead",
+      "reason": "No pool for this token on Coingecko"
+    }
+  ]
+}

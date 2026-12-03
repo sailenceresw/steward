@@ -48,6 +48,24 @@ export type ChainFill = {
 };
 
 /** Minimal JSON-RPC client. Reads balances and confirmed fills; it never signs anything. */
+/** Number of signatures a serialized transaction needs. 1 means the wallet alone can sign and send it. */
+export function requiredSigners(base64: string): number {
+  const b = Uint8Array.from(Buffer.from(base64, "base64"));
+  let i = 0;
+  let count = 0;
+  let shift = 0;
+  for (;;) {
+    const x = b[i++];
+    count |= (x & 0x7f) << shift;
+    if (!(x & 0x80)) break;
+    shift += 7;
+  }
+  i += 64 * count;
+  if (b[i] & 0x80) i++; // versioned message prefix
+  if (i >= b.length) throw new Error("Not a Solana transaction");
+  return b[i];
+}
+
 export class SolanaRpc {
   private readonly limiter = new RateLimiter(8, 1_000);
   private id = 0;
@@ -89,6 +107,12 @@ export class SolanaRpc {
   }
 
   /** Reads a confirmed swap and returns what the owner actually sold and received. */
+  /** Successful transactions signed by owner since a moment, newest first. */
+  async recentSignatures(owner: string, sinceMs: number, limit = 25): Promise<string[]> {
+    const rows = await this.call<Array<{ signature: string; blockTime: number | null; err: unknown }>>("getSignaturesForAddress", [owner, { limit, commitment: "confirmed" }]);
+    return rows.filter((r) => !r.err && r.blockTime !== null && r.blockTime * 1000 >= sinceMs).map((r) => r.signature);
+  }
+
   async readFill(signature: string, owner: string, mint: string): Promise<ChainFill | null> {
     const tx = await this.call<any>("getTransaction", [
       signature,

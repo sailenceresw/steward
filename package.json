@@ -18,7 +18,8 @@
     "kill-test": "tsx scripts/kill-test.ts",
     "backtest": "tsx scripts/backtest.ts",
     "ticker": "tsx scripts/ticker.ts",
-    "evals": "tsx packages/evals/src/run.ts"
+    "evals": "tsx packages/evals/src/run.ts",
+    "results": "tsx scripts/results.ts"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

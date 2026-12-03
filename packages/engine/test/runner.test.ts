@@ -4,7 +4,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { makeSource, sourced, type Mandate } from "@steward/core";
 import { FileEventStore, loadConfig, type Adapters } from "@steward/adapters";
-import { loadRun, tick } from "../src/runner";
+import { confirmBlink, issueBlink, loadRun, prepareLive, tick } from "../src/runner";
 
 // The supervisor must use its rules here, never a model.
 delete process.env.ANTHROPIC_API_KEY;
@@ -15,7 +15,14 @@ const src = makeSource("coingecko", "/test", {}, at);
 const usd = (v: number, label: string) => sourced(v, src, label, { unit: "usd", label });
 
 /** Fake Coingecko and Jupiter around a real file store: price 1, plenty of volume, no impact. */
-async function fakeAdapters(opts: { enableLive?: boolean; orderTransaction?: string | null } = {}): Promise<Adapters> {
+/** A serialized v0 transaction with the given number of required signers and empty signature slots. */
+function fakeTx(signers: number) {
+  return Buffer.concat([Buffer.from([signers]), Buffer.alloc(64 * signers), Buffer.from([0x80, signers, 0, 0]), Buffer.alloc(40)]).toString("base64");
+}
+
+type ChainStub = { readFill?: (sig: string) => unknown; recentSignatures?: () => string[] };
+
+async function fakeAdapters(opts: { enableLive?: boolean; orderTransaction?: string | null; chain?: ChainStub } = {}): Promise<Adapters> {
   const store = new FileEventStore(await mkdtemp(path.join(os.tmpdir(), "steward-run-")));
   const pool = { address: "POOL", volumeH1Usd: usd(1_000_000, "h1"), volumeH24Usd: usd(24_000_000, "h24"), reserveUsd: usd(5_000_000, "reserve"), tokenPriceUsd: usd(1, "price"), priceChangeH1Pct: null };
   const quote = (tokens: number) =>
@@ -28,7 +35,10 @@ async function fakeAdapters(opts: { enableLive?: boolean; orderTransaction?: str
       quoteSell: async (_m: string, tokens: number) => quote(tokens),
       order: async () => ({ order: { transaction: opts.orderTransaction ?? null, requestId: "R", errorMessage: "no route for this size", inAmount: "0", outAmount: "0" }, fetchedAt: at }),
     },
-    solana: {},
+    solana: {
+      readFill: async (sig: string) => (opts.chain?.readFill ? opts.chain.readFill(sig) : null),
+      recentSignatures: async () => (opts.chain?.recentSignatures ? opts.chain.recentSignatures() : []),
+    },
   } as unknown as Adapters;
   (globalThis as any).__stewardAdapters = adapters;
   return adapters;
@@ -95,6 +105,40 @@ describe("tranche runner", () => {
     expect((last.result as { guard: string }).guard).toBe("jupiterOrder");
     expect(s.tranches[0].status).toBe("blocked");
     expect(s.pendingSignature).toBeNull();
+  });
+
+  it("hands a live tranche to the run wallet through a Blink and records the fill from chain", async () => {
+    const landed = { signature: "SIG", slot: 1, blockTime: 1, ok: true, tokensSold: 100, usdcReceived: 99, values: [] };
+    const a = await fakeAdapters({ enableLive: true, orderTransaction: fakeTx(1), chain: { readFill: (sig) => (sig === "SIG" ? landed : null) } });
+    const runId = await seedRun(a.store as FileEventStore, [100, 100], "live");
+    await expect(issueBlink(runId, "SOMEONE_ELSE")).rejects.toThrow(/Only the wallet/);
+    const r = await issueBlink(runId, "W");
+    expect("transaction" in r && r.trancheIndex).toBe(0);
+    const s = await loadRun(runId);
+    expect(s.lastSubmission?.via).toBe("blink");
+    // The app must not build the same tranche again while the Blink transaction can still land.
+    await expect(prepareLive(runId)).rejects.toThrow(/could still land/);
+    const done = await confirmBlink(runId, "W", "SIG");
+    expect(done.state.fills).toHaveLength(1);
+    expect(done.state.fills[0].signature).toBe("SIG");
+    expect(done.state.lastSubmission).toBeNull();
+    expect(done.state.tranches[0].status).toBe("filled");
+  });
+
+  it("refuses a Blink when Jupiter must co-sign the order", async () => {
+    const a = await fakeAdapters({ enableLive: true, orderTransaction: fakeTx(2) });
+    const runId = await seedRun(a.store as FileEventStore, [100], "live");
+    await expect(issueBlink(runId, "W")).rejects.toThrow(/second signature/);
+  });
+
+  it("finds a Blink sale on chain when the wallet never called back", async () => {
+    const landed = { signature: "LATE", slot: 1, blockTime: 1, ok: true, tokensSold: 100, usdcReceived: 98, values: [] };
+    const a = await fakeAdapters({ enableLive: true, orderTransaction: fakeTx(1), chain: { recentSignatures: () => ["OTHER", "LATE"], readFill: (sig) => (sig === "LATE" ? landed : null) } });
+    const runId = await seedRun(a.store as FileEventStore, [100, 100], "live");
+    await issueBlink(runId, "W");
+    const out = await prepareLive(runId);
+    expect(out.note).toContain("did land (LATE)");
+    expect(out.state.fills[0].signature).toBe("LATE");
   });
 
   it("fills a normal paper sale", async () => {
