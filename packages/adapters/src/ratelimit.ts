@@ -90,6 +90,7 @@ export const DAILY_BUDGET: Readonly<Record<string, number>> = {
   execution: 100,
   "wallet-exit": 60,
   ladder: 60,
+  cleanup: 400,
   "wallet-preview": 600,
   "mcp-heavy": 60,
   analyze: 300,
