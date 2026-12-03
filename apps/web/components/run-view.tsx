@@ -152,8 +152,8 @@ export function RunView({ initial, liveEnabled, alertsLink = null }: { initial: 
     <div className="space-y-6">
       <div className="space-y-4">
         <Stepper step={3} />
-        <Link href="/runs" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-text">
-          <ArrowLeft size={14} /> All runs
+        <Link href={s.groupId ? `/exit/${s.groupId}` : "/runs"} className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-text">
+          <ArrowLeft size={14} /> {s.groupId ? "Whole-wallet exit" : "All runs"}
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-4">

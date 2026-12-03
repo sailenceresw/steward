@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ArrowRight, BarChart3, BellRing, Layers, ChevronDown, Copy, FlaskConical, Info, RefreshCw, Sparkles, TriangleAlert, Users, Wand2 } from "lucide-react";
 import { exitScore, formatValue, type ExitReport, type HoldingReport, type Sourced } from "@steward/core";
 import { Panel } from "./desk";
+import { WalletExitPanel } from "./wallet-exit-panel";
 import { Badge, Banner, EmptyState, exitVerdict, Kpi, shortAddr, Spinner, Stepper, TokenAvatar } from "./ui";
 import { Grounded, Val } from "./val";
 
@@ -376,7 +377,9 @@ export function ReportView({ report, watchLink = null }: { report: ExitReport; w
   const isHard = (h: HoldingReport) => exitVerdict(h.values.daysToExit.value as number | null, h.values.haircut.value as number | null).tone === "bad";
   const hard = report.holdings.filter(isHard).length;
   const alarms = report.holdings.filter((h) => h.holderAlarm).length;
-  const attention = report.holdings.filter((h) => h.holderAlarm || isHard(h)).length;
+  const isRisky = (h: HoldingReport) => h.flags.some((f) => f.code === "mint_authority" || f.code === "freeze_authority" || f.code === "honeypot");
+  const risky = report.holdings.filter(isRisky).length;
+  const attention = report.holdings.filter((h) => h.holderAlarm || isHard(h) || isRisky(h)).length;
   const keptPct = t.marked.value > 0 ? Math.max(0, Math.min(100, (100 * t.realisable.value) / t.marked.value)) : 0;
 
   return (
@@ -419,7 +422,7 @@ export function ReportView({ report, watchLink = null }: { report: ExitReport; w
         <Kpi label="Lost to price impact" tone={lostPct > 5 ? "bad" : lostPct > 1 ? "warn" : "good"} hint={<span className="block pt-1"><span className="block h-1.5 overflow-hidden rounded-full bg-panel-3"><span className="block h-full rounded-full bg-good" style={{ width: `${keptPct}%` }} /></span></span>}>
           {formatValue(lostPct, "pct")}
         </Kpi>
-        <Kpi label="Need attention" tone={attention > 0 ? "warn" : "good"} hint={attention > 0 ? `${hard} hard to exit · ${alarms} with holders leaving` : "Every token can be exited cleanly"}>
+        <Kpi label="Need attention" tone={attention > 0 ? "warn" : "good"} hint={attention > 0 ? [hard ? `${hard} hard to exit` : "", alarms ? `${alarms} with holders leaving` : "", risky ? `${risky} with contract risks` : ""].filter(Boolean).join(" · ") : "Every token can be exited cleanly"}>
           {attention > 0 ? `${attention} of ${report.holdings.length}` : "None"}
         </Kpi>
       </div>
@@ -452,6 +455,8 @@ export function ReportView({ report, watchLink = null }: { report: ExitReport; w
           }}
         />
       ) : null}
+
+      <WalletExitPanel report={report} />
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2">
