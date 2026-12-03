@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 export const POST = handle(async (req: Request) => {
-  rateLimit(req, "backtest", 10, 10 * 60_000);
+  await rateLimit(req, "backtest", 10, 10 * 60_000);
   const b = await req.json();
   if (!SOLANA_ADDRESS.test(String(b.mint ?? ""))) throw new Error("Enter a token mint address");
   const num = (x: unknown) => (x === undefined || x === null || x === "" ? undefined : Number(x));
