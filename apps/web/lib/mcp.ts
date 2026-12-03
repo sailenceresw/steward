@@ -1,4 +1,4 @@
-import { formatValue, type ExitReport, type HoldingReport, type RunState, type Sourced } from "@steward/core";
+import { formatValue, isArmed, watchEndsAt, type ExitReport, type HoldingReport, type RunState, type Sourced } from "@steward/core";
 import { parseIntent } from "@steward/agents";
 import { buildExitReport, getReport, listRuns, loadRun, previewPlan, previewWalletExit, recentReports } from "@steward/engine";
 import results from "@/data/results.json";
@@ -57,7 +57,8 @@ function run(s: RunState) {
     wallet: s.wallet,
     rule: s.ruleText,
     mandate: s.mandate,
-    status: s.finished ? `finished: ${s.finished.reason}` : s.killSwitch ? "stopped by kill switch" : s.pendingSignature ? "waiting for a signature" : s.paused ? "paused" : "running",
+    trigger: s.mandate?.trigger ? { armed: isArmed(s), watchEndsAt: watchEndsAt(s), firedAt: s.triggered?.at ?? null, firedBecause: s.triggered?.reason ?? null, lastCheck: s.lastWatch } : null,
+    status: s.finished ? `finished: ${s.finished.reason}` : s.killSwitch ? "stopped by kill switch" : isArmed(s) ? "armed, waiting for the trigger" : s.pendingSignature ? "waiting for a signature" : s.paused ? "paused" : "running",
     targetTokens: s.plan?.targetTokens ?? null,
     soldTokens: s.soldTokens,
     proceedsUsd: s.proceedsUsd,
@@ -132,7 +133,7 @@ export const TOOLS: Tool[] = [
     name: "preview_exit_plan",
     title: "Preview an exit plan",
     description:
-      "Turns a plain-English exit rule for one token in a stored report (for example 'get out within 3 days, never lose more than 2% to impact') into a mandate, then plans the tranches: each sale sized to the impact cap and a share of that hour's usual volume, in the pool's busiest hours. Nothing is started.",
+      "Turns a plain-English exit rule for one token in a stored report (for example 'get out within 3 days, never lose more than 2% to impact') into a mandate, then plans the tranches: each sale sized to the impact cap and a share of that hour's usual volume, in the pool's busiest hours. A rule can also wait for a stop-loss trigger ('sell within 6 hours if it drops below $0.002', 'exit if the whales start selling'); then the plan shown is the one that would run if it fired now. Nothing is started.",
     inputSchema: {
       type: "object",
       properties: {

@@ -9,6 +9,9 @@ type Expect = Partial<{
   maxParticipationPct: number;
   minPriceUsd: number;
   mode: "paper" | "live";
+  triggerPriceUsd: number;
+  triggerOnHolders: boolean;
+  watchHours: number;
   question: boolean;
 }>;
 
@@ -37,6 +40,12 @@ export function scoreIntent(c: IntentCase, r: IntentResult): string[] {
   if (!near(m.maxParticipationPct, e.maxParticipationPct ?? 10)) errs.push(`maxParticipationPct ${m.maxParticipationPct} != ${e.maxParticipationPct ?? 10}`);
   if (e.minPriceUsd !== undefined ? !near(m.minPriceUsd, e.minPriceUsd) : m.minPriceUsd !== undefined) errs.push(`minPriceUsd ${m.minPriceUsd} != ${e.minPriceUsd}`);
   if ((e.mode ?? "paper") !== m.mode) errs.push(`mode ${m.mode} != ${e.mode ?? "paper"}`);
+  const tr = m.trigger;
+  // Trigger prices can be tiny, so compare them relative to their size.
+  const rel = (a: number | undefined, b: number) => a !== undefined && Math.abs(a - b) <= 1e-3 * Math.abs(b);
+  if (e.triggerPriceUsd !== undefined ? !rel(tr?.priceBelowUsd, e.triggerPriceUsd) : tr?.priceBelowUsd !== undefined) errs.push(`trigger price ${tr?.priceBelowUsd} != ${e.triggerPriceUsd}`);
+  if (!!e.triggerOnHolders !== !!tr?.onHolderAlarm) errs.push(`holder trigger ${!!tr?.onHolderAlarm} != ${!!e.triggerOnHolders}`);
+  if (e.watchHours !== undefined && !near(tr?.watchHours, e.watchHours)) errs.push(`watchHours ${tr?.watchHours} != ${e.watchHours}`);
   return errs;
 }
 

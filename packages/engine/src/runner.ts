@@ -5,12 +5,15 @@ import {
   fillBenchmarkBps,
   formatValue,
   guardChain,
+  isArmed,
   isRunComplete,
   MAX_RETRIES,
   nextDueTranche,
   realizedImpactBps,
   reduceRun,
   remainingTokens,
+  triggerDecision,
+  watchEndsAt,
   type EventType,
   type FillRecord,
   type GuardContext,
@@ -19,7 +22,8 @@ import {
 } from "@steward/core";
 import { ConflictError, getAdapters, pickMainPool, requiredSigners, signatureOfSignedTransaction, USDC_MINT, type Adapters, type EventStore, type PoolInfo } from "@steward/adapters";
 import { supervise } from "@steward/agents";
-import { finishedRunIds } from "./plan";
+import { finishedRunIds, previewPlan } from "./plan";
+import { holderAlarmNow } from "./report";
 
 export async function loadRun(runId: string): Promise<RunState> {
   const events = await getAdapters().store.listRun(runId);
@@ -127,6 +131,49 @@ function fillValues(f: Omit<FillRecord, "values">, inputs: Array<Sourced<unknown
  * tighten-only rule, runs the guard chain, then fills in paper mode or prepares a transaction
  * for the user to sign in live mode. Every decision is written to the event log.
  */
+/**
+ * One hourly check of an armed run. Writes what it saw. When the trigger fires, plans the exit from
+ * the start of this hour at the current pool price, records the new plan with the reason, and goes
+ * straight on to the first due sale, which still passes every guard.
+ */
+async function watchTrigger(runId: string, s: RunState, w: RunWriter, now: string, opts: { force?: boolean }): Promise<TickOutcome> {
+  const a = getAdapters();
+  const t = s.mandate!.trigger!;
+  const done = async (note: string) => ({ state: await loadRun(runId), note });
+  const ends = watchEndsAt(s);
+  if (ends && Date.parse(now) > Date.parse(ends)) {
+    await w.append("run_finished", { at: now, reason: "watch ended without the trigger firing", soldTokens: 0, proceedsUsd: 0 });
+    return done("watch ended without the trigger firing");
+  }
+  const snap = t.priceBelowUsd ? await snapshot(a, s) : null;
+  const race = t.onHolderAlarm ? await holderAlarmNow(a, s.mandate!.tokenMint).catch(() => null) : null;
+  const obs = {
+    marketPriceUsd: snap?.market?.value ?? null,
+    probePriceUsd: snap?.probePrice?.value ?? null,
+    holderFlagged: t.onHolderAlarm ? (race ? race.flagged : null) : null,
+    holderDeltaPp: race?.deltaPp ?? null,
+  };
+  const d = triggerDecision(t, obs);
+  const values = [snap?.market, snap?.probePrice].filter(Boolean);
+  await w.append("tick", { at: now, watch: { ...obs, note: d.reason, values } });
+  if (!d.fire) return done(`armed: ${d.reason}`);
+
+  const hourStart = new Date(Math.floor(Date.parse(now) / 3_600_000) * 3_600_000).toISOString();
+  const fresh = await previewPlan(s.context!.scanId, s.mandate!, hourStart, { priceUsd: obs.marketPriceUsd ?? undefined }).catch((err: Error) => err);
+  if (fresh instanceof Error || fresh.plan.tranches.length === 0) {
+    const why = fresh instanceof Error ? fresh.message : "volume is too thin for these limits";
+    await w.append("run_finished", { at: now, reason: `trigger fired (${d.reason}) but no exit could be planned: ${why}`, soldTokens: 0, proceedsUsd: 0 });
+    return done(`trigger fired but no exit could be planned: ${why}`);
+  }
+  await w.append("plan_created", { plan: fresh.plan, context: fresh.context, triggered: { at: now, reason: d.reason, values } });
+  // Selling when holders leave is what this trigger asked for, so the holder alarm guard does not pause it again.
+  if (t.onHolderAlarm && obs.holderFlagged) {
+    await w.append("run_control", { at: now, action: "ack_alarm", by: "trigger" });
+  }
+  const next = await tickOnce(runId, opts);
+  return { state: next.state, note: `trigger fired: ${d.reason}. ${next.note}` };
+}
+
 export async function tick(runId: string, opts: { force?: boolean } = {}): Promise<TickOutcome> {
   try {
     return await tickOnce(runId, opts);
@@ -146,6 +193,7 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
   if (s.finished) return { state: s, note: `run finished: ${s.finished.reason}` };
   if (s.pendingSignature) return { state: s, note: "waiting for the wallet to sign the current tranche" };
   if (s.killSwitch) return { state: s, note: "kill switch is on" };
+  if (isArmed(s)) return watchTrigger(runId, s, w, now, opts);
   if (s.paused && !opts.force) return { state: s, note: "run is paused" };
 
   if (Date.parse(now) > Date.parse(s.plan.deadline)) {

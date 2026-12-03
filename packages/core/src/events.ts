@@ -118,7 +118,31 @@ export type RunState = {
   ownerTokenHash: string | null;
   /** Set when the run is one token of a whole-wallet exit. */
   groupId: string | null;
+  /** When the mandate's trigger fired and why. Null while armed, and for runs without a trigger. */
+  triggered: { at: string; reason: string } | null;
+  /** What the last hourly check saw while the run was armed. */
+  lastWatch: WatchCheck | null;
 };
+
+export type WatchCheck = {
+  at: string;
+  marketPriceUsd: number | null;
+  probePriceUsd: number | null;
+  holderDeltaPp: number | null;
+  note: string;
+};
+
+/** A run with a trigger that has not fired yet sells nothing. */
+export function isArmed(s: RunState): boolean {
+  return !!s.mandate?.trigger && !s.triggered && !s.finished;
+}
+
+/** End of the watch window for an armed run. */
+export function watchEndsAt(s: RunState): string | null {
+  const t = s.mandate?.trigger;
+  if (!t || !s.createdAt) return null;
+  return new Date(Date.parse(s.createdAt) + t.watchHours * 3_600_000).toISOString();
+}
 
 export const MAX_RETRIES = 3;
 
@@ -148,6 +172,8 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
     version: events.length,
     ownerTokenHash: null,
     groupId: null,
+    triggered: null,
+    lastWatch: null,
   };
   const sorted = [...events].sort((a, b) => a.created_at.localeCompare(b.created_at));
   for (const e of sorted) {
@@ -170,9 +196,12 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
           retries: 0,
           plannedTokens: t.sizeTokens,
         }));
+        // A trigger firing writes a fresh plan made at that moment.
+        if (p.triggered) s.triggered = { at: p.triggered.at, reason: p.triggered.reason };
         break;
       case "tick":
         s.lastTickAt = p.at;
+        if (p.watch) s.lastWatch = { at: p.at, marketPriceUsd: p.watch.marketPriceUsd ?? null, probePriceUsd: p.watch.probePriceUsd ?? null, holderDeltaPp: p.watch.holderDeltaPp ?? null, note: p.watch.note ?? "" };
         if (p.submitting && (p.signature || p.blink)) s.lastSubmission = { trancheIndex: p.trancheIndex, signature: p.signature ?? null, at: p.at, via: p.blink ? "blink" : "app" };
         break;
       case "proposal":

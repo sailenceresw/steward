@@ -5,7 +5,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, BrainCircuit, SquareTerminal, CircleStop, FastForward, FileText, ListOrdered, OctagonX, Play, PenLine, ShieldCheck, ShieldOff, Sparkles, Users, Wand2 } from "lucide-react";
-import { formatValue, type Candle, type RunState, type Source, type Sourced } from "@steward/core";
+import { describeTrigger, formatValue, isArmed, watchEndsAt, type Candle, type RunState, type Source, type Sourced } from "@steward/core";
 import { RunPriceChart } from "./charts";
 import { loadRunToken } from "@/lib/run-token";
 import { ACTIONS, blockName, GUARD_NAMES } from "./labels";
@@ -129,6 +129,8 @@ export function RunView({ initial, liveEnabled, alertsLink = null, prices = null
     ? { tone: "neutral", label: "Finished", live: false }
     : s.killSwitch
       ? { tone: "bad", label: "Stopped by kill switch", live: false }
+      : isArmed(s)
+        ? { tone: "warn", label: "Armed, watching", live: true }
       : s.pendingSignature
         ? { tone: "warn", label: "Waiting for your signature", live: true }
         : s.paused
@@ -176,7 +178,8 @@ export function RunView({ initial, liveEnabled, alertsLink = null, prices = null
         </div>
         <div className="flex flex-wrap gap-2 text-xs">
           <Badge>Sell {formatValue(m.sellFraction * 100, "pct")}</Badge>
-          <Badge>Deadline {utc(s.plan.deadline)}</Badge>
+          {isArmed(s) ? <Badge tone="warn">Watching until {utc(watchEndsAt(s)!)}</Badge> : <Badge>Deadline {utc(s.plan.deadline)}</Badge>}
+          {m.trigger ? <Badge tone="accent">Starts {describeTrigger(m.trigger)}</Badge> : null}
           <Badge>Max impact {formatValue(m.maxImpactBps / 100, "pct")}</Badge>
           <Badge>Max {formatValue(m.maxParticipationPct, "pct")} of volume</Badge>
           {m.minPriceUsd ? <Badge>Floor {formatValue(m.minPriceUsd, "price")}</Badge> : null}
@@ -195,7 +198,7 @@ export function RunView({ initial, liveEnabled, alertsLink = null, prices = null
             </div>
             <ProgressBar value={pct} className="mt-3" />
             <div className="mt-2 text-xs text-muted">
-              {s.finished ? `Finished: ${s.finished.reason}` : next ? `Next sale ${utc(next.at)}` : "No sales left"}
+              {s.finished ? `Finished: ${s.finished.reason}` : isArmed(s) ? "No sale until the trigger fires" : next ? `Next sale ${utc(next.at)}` : "No sales left"}
             </div>
           </div>
           <div>
@@ -218,6 +221,24 @@ export function RunView({ initial, liveEnabled, alertsLink = null, prices = null
         </div>
       </section>
 
+      {isArmed(s) ? (
+        <Banner tone="warn" title={`Armed: nothing sells until it starts ${describeTrigger(m.trigger!)}`}>
+          Steward checks every hour until {utc(watchEndsAt(s)!)}. A price trigger needs both the Coingecko pool price and a Jupiter quote under the level. When it fires, the exit is planned
+          from that hour at that price, with {m.deadlineHours} hours to sell, and every sale still passes the safety checks.
+          {s.lastWatch ? (
+            <span className="mt-1.5 block font-mono text-xs text-text">
+              Last check {utc(s.lastWatch.at)}: {s.lastWatch.note}.
+            </span>
+          ) : (
+            <span className="mt-1.5 block text-xs">No check has run yet. The schedule below is the plan if it fired now.</span>
+          )}
+        </Banner>
+      ) : s.triggered ? (
+        <Banner tone="good" title={`Trigger fired ${utc(s.triggered.at)}`}>
+          {s.triggered.reason}. The exit was planned at that moment.
+        </Banner>
+      ) : null}
+
       {!canControl ? (
         <Banner tone="info" title="View only">
           This run was started in another browser. You can follow it here, but only that browser can run sales, sign, or stop it.
@@ -225,7 +246,7 @@ export function RunView({ initial, liveEnabled, alertsLink = null, prices = null
       ) : !s.finished ? (
         <section className="card flex flex-wrap items-center gap-2 p-3 sm:p-4">
           <button className="btn btn-primary" disabled={!!busy || !!s.pendingSignature} onClick={() => post("/tick", { force: true }, "force")} title="Runs the next sale now instead of waiting for its hour">
-            {busy === "force" ? <Spinner size={15} /> : <FastForward size={15} />} {busy === "force" ? "Selling" : "Run next sale now"}
+            {busy === "force" ? <Spinner size={15} /> : <FastForward size={15} />} {busy === "force" ? (isArmed(s) ? "Checking" : "Selling") : isArmed(s) ? "Check trigger now" : "Run next sale now"}
           </button>
           <button className="btn" disabled={!!busy} onClick={() => post("/tick", { force: false }, "tick")} title="Runs only sales whose hour has come">
             {busy === "tick" ? <Spinner size={15} /> : <Play size={15} />} Run due sales

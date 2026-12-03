@@ -16,7 +16,7 @@ function profileOf(h: HoldingReport): VolumeProfile {
 }
 
 /** Builds a plan from a stored exit report without writing anything. */
-export async function previewPlan(scanId: string, mandate: Mandate, now = new Date().toISOString()): Promise<PlanPreview> {
+export async function previewPlan(scanId: string, mandate: Mandate, now = new Date().toISOString(), opts: { priceUsd?: number } = {}): Promise<PlanPreview> {
   const v = validateMandate(mandate);
   if (!v.ok) throw new Error(`Mandate is not valid: ${v.failures.join("; ")}`);
   const report = await getReport(scanId);
@@ -26,7 +26,8 @@ export async function previewPlan(scanId: string, mandate: Mandate, now = new Da
   if (!holding.curve) throw new Error("No Jupiter quotes for this token, so no plan can be made.");
   if (!holding.poolAddress) throw new Error("No pool for this token.");
   const curve = curveFromReport(holding.curve);
-  const priceUsd = holding.values.price.value;
+  // A trigger plans at the price when it fires, not the price when the report was built.
+  const priceUsd = opts.priceUsd && opts.priceUsd > 0 ? opts.priceUsd : holding.values.price.value;
   const plan = planExit({
     mandate,
     positionTokens: holding.values.balance.value,

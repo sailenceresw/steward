@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { formatValue, holderRace, type RunState } from "@steward/core";
+import { describeTrigger, formatValue, type RunState } from "@steward/core";
 import { getAdapters } from "@steward/adapters";
 import { loadRun } from "./runner";
-import { getReport, holderFlows } from "./report";
+import { getReport, holderAlarmNow } from "./report";
 
 /** What a Telegram chat follows: one run, or every run and holder alarm for one wallet. */
 export type AlertTarget = { kind: "run"; runId: string } | { kind: "wallet"; wallet: string };
@@ -82,6 +82,13 @@ export function runAlertMessages(before: RunState, after: RunState, origin: stri
   const sym = esc(after.context?.symbol ?? "Run");
   const link = `${origin}/run/${after.runId}`;
   const out: string[] = [];
+  if (after.triggered && !before.triggered) {
+    out.push(`<b>${sym}</b> trigger fired: ${esc(after.triggered.reason)}. The exit is planned from now and sales start in the busiest hours before the deadline.\n${link}`);
+  }
+  if (after.finished && !before.finished && after.mandate?.trigger && !after.triggered) {
+    out.push(`<b>${sym}</b> armed exit ended before any sale (${esc(after.finished.reason)}). It was set to start ${esc(describeTrigger(after.mandate.trigger))}.\n${link}`);
+    return out;
+  }
   for (const f of after.fills.slice(before.fills.length)) {
     const bench = f.benchmark ? ` · ${f.benchmark.bps >= 0 ? "+" : ""}${formatValue(f.benchmark.bps, "bps")} vs the market that minute` : "";
     out.push(`<b>${sym}</b> sale #${f.trancheIndex + 1} filled (${f.mode}): sold ${formatValue(f.tokensSold, "tokens")} for ${formatValue(f.usdReceived, "usd")}${bench}.\n${link}`);
@@ -149,12 +156,7 @@ export async function checkWatches(origin: string, thresholdPp = 2): Promise<Arr
     const report = await getReport(latest.run_id);
     for (const h of report?.holdings ?? []) {
       const now = new Date().toISOString();
-      const holders = await a.coingecko.topHolders(h.mint, 20).catch(() => null);
-      if (!holders) continue;
-      const pools = await a.coingecko.tokenPools(h.mint).catch(() => []);
-      const exclude = new Set(pools.map((p) => p.address));
-      const flows = await holderFlows(a, h.mint, holders, exclude, now).catch(() => null);
-      const race = flows ? holderRace(holders.value, flows.net.value, { exclude, thresholdPp }) : null;
+      const race = await holderAlarmNow(a, h.mint, thresholdPp);
       if (!race?.flagged) continue;
       for (const s of subs.filter((x) => x.wallet === wallet)) {
         if (recent.has(`${s.chatId}:${wallet}:${h.mint}`)) continue;

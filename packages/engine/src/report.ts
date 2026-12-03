@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   buildHoldingReport,
   derive,
+  holderRace,
   makeSource,
   reportTotals,
   sourced,
@@ -61,6 +62,20 @@ export async function holderFlows(a: Adapters, mint: string, holders: Sourced<Ho
   for (const f of flows) record[f.address] = f.net;
   const perHolder = flows.map((f) => f.value).filter((v): v is Sourced<number> => !!v);
   return { net: derive("walletNetChange", record, [holders, ...perHolder], at, { label: "Top holders' 7 day net flows", key: mint }), perHolder };
+}
+
+/**
+ * Checks the holder race for one token right now: the top holders' seven-day net flows against the
+ * alarm line. Null when Coingecko cannot give holders or flows.
+ */
+export async function holderAlarmNow(a: Adapters, mint: string, thresholdPp = 2) {
+  const now = new Date().toISOString();
+  const holders = await a.coingecko.topHolders(mint, 20).catch(() => null);
+  if (!holders) return null;
+  const pools = await a.coingecko.tokenPools(mint).catch(() => []);
+  const exclude = new Set(pools.map((p) => p.address));
+  const flows = await holderFlows(a, mint, holders, exclude, now).catch(() => null);
+  return flows ? holderRace(holders.value, flows.net.value, { exclude, thresholdPp }) : null;
 }
 
 async function buildOne(a: Adapters, c: Candidate, pnl: Map<string, any>, params: ReportParams, at: string): Promise<HoldingReport | { skip: string }> {

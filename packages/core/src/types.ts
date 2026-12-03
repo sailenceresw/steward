@@ -51,6 +51,21 @@ export type Mandate = {
   maxParticipationPct: number;
   minPriceUsd?: number;
   mode: "paper" | "live";
+  /** When set, the run waits and starts selling only once this fires. */
+  trigger?: ExitTrigger;
+};
+
+/**
+ * A stop-loss style start condition. Either condition fires it. The deadline then counts from the
+ * moment it fires, and the run ends without selling if the watch window closes first.
+ */
+export type ExitTrigger = {
+  /** Fires when both the Coingecko pool price and a Jupiter quote are under this price. */
+  priceBelowUsd?: number;
+  /** Fires when the top holders cut their share past the holder alarm line. */
+  onHolderAlarm?: boolean;
+  /** How long to watch, counted from when the run is armed. */
+  watchHours: number;
 };
 
 export type Tranche = {
