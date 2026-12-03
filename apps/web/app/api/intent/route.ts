@@ -12,6 +12,7 @@ export const POST = handle(async (req: Request) => {
   const { text, scanId, mint } = await req.json();
   if (!text || String(text).length > 500) throw new Error("Write a rule of up to 500 characters");
   const report = scanId ? await getReport(String(scanId)) : null;
-  const holdings = (report?.holdings ?? []).map((h) => ({ symbol: h.symbol, mint: h.mint }));
+  // The price lets a take-profit written as "2x" become a level, in code.
+  const holdings = (report?.holdings ?? []).map((h) => ({ symbol: h.symbol, mint: h.mint, priceUsd: h.values.price.value as number }));
   return ok(await parseIntent(String(text), { holdings, selectedMint: mint ?? null }));
 });
