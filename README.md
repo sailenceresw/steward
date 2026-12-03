@@ -6,6 +6,8 @@ Built for the Long Tail hackathon (Coingecko x Superteam), Trading & Financial M
 
 Live demo: https://steward-sigma-lemon.vercel.app (paper mode).
 
+**The result in one paragraph.** We replayed the last week for 14 long-tail Solana tokens. Selling a $10,000 bag in one swap would have lost more than half of it in 6 of them: a median loss of 77%, and 94% at worst. In those six pools Steward's plan would not sell past its 2% impact cap, and the report said up front how many days a clean exit needed. In the four pools where the plan sold the whole bag inside 72 hours, it came out within 1.5% of one swap either way. On SANC, which fell 9.5% that week, finishing the plan beat holding by $787. Steward doesn't promise a better price. It stops you selling into a pool that can't take the size, and tells you so before you try. (Figures from `apps/web/data/results.json`, generated 3 December 2026; rerun with `pnpm results`.)
+
 ## For judges: three minutes
 
 1. Open the demo and press **Open a sample report**. It loads instantly from the event log.
@@ -80,6 +82,18 @@ pnpm typecheck
 pnpm build
 pnpm smoke [url]  # smoke test of the built app, or of a deployment when given its URL
 ```
+
+## Try a live exit with your own wallet
+
+Paper mode is the default and needs no wallet. To see a real tranche land on chain:
+
+1. **Use a separate wallet.** Create a fresh Phantom account and send it about $20 of one long-tail token plus about 0.05 SOL for fees. Its address shows on every report, run and Blink, so keep your main holdings out of it.
+2. **Turn live mode on** for your deployment or local `.env`: `STEWARD_ENABLE_LIVE=true`. A `SOLANA_RPC_URL` from a paid provider makes reading fills back from chain more reliable than the public RPC.
+3. **Build the report** for that wallet (connect Phantom or paste its address), press **Plan exit** on the token, choose **Live**, and keep the limits tight, for example "sell all within 2 hours, never lose more than 2% to impact".
+4. **Sign each tranche in Phantom.** Steward reruns all seven checks, asks Jupiter for a fresh transaction and logs the signature before sending. Nothing is signed for you, and the server never holds a key.
+5. **Check the fill.** The run page shows the fill scored against the pool's same-minute price, with a Solscan link for the transaction.
+
+Never put a seed phrase or private key in `.env`, in a script or in an issue. Steward has no place for one.
 
 ## How the Coingecko API is used
 
