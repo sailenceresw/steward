@@ -62,6 +62,7 @@ Paste any public Solana address on the home page (or connect Phantom) and build 
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | shared event log | optional; otherwise events go to `.data/events.jsonl`. Server side only |
 | `CRON_SECRET` | hourly tick endpoint | any long random string |
 | `STEWARD_ENABLE_LIVE` | live mode | off unless set to `true` |
+| `STONKFUN_ENABLED` | StonkFun launch records | on by default, no key; `false` turns it off |
 
 Never commit `.env`. Only `.env.example` with placeholders belongs in the repo.
 
@@ -102,6 +103,12 @@ All Coingecko calls go through one gateway (`packages/adapters/src/coingecko.ts`
 | `/insights` | plain-language context for the analyst agent |
 
 Coingecko owns timing: days to exit, the busiest hours to sell, the holder race and the fill benchmark. Jupiter is used only as the ground truth for price impact, because Coingecko pool reserves misread concentrated liquidity pools.
+
+## StonkFun launch records
+
+StonkFun is a Solana launchpad where every coin pairs with a quote asset of the creator's choice: SOL, a tokenised stock, or another coin. Many tokens are born and die there every day, which makes it a good place to watch exits close. For each holding Steward asks StonkFun's public API (`/api/public/v1/tokens/{mint}`, no key) whether StonkFun launched the token, and if so shows a chip with its stage (on the bonding curve, about to graduate, graduated), its quote pair and its launch tax. A token still on the bonding curve has no DEX pool to sell into, and the report now says that instead of a bare "no DEX pool".
+
+StonkFun supplies only the launch record. Prices, volume, holders and timing still come from Coingecko, and price impact from Jupiter. Calls queue under StonkFun's 60 a minute limit and are cached for five minutes. Set `STONKFUN_ENABLED=false` to turn the lookups off.
 
 ## Whole-wallet exit
 
