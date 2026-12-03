@@ -514,14 +514,16 @@ export async function control(runId: string, action: "kill" | "resume" | "ack_al
 }
 
 /** Hourly job: ticks every run that is not finished, however old. */
-export async function tickAll(): Promise<Array<{ runId: string; note: string }>> {
+export async function tickAll(
+  wrap: (runId: string, fn: () => Promise<TickOutcome>) => Promise<TickOutcome> = (_id, fn) => fn(),
+): Promise<Array<{ runId: string; note: string }>> {
   const store = getAdapters().store;
   const [created, finished] = await Promise.all([store.listSummaries("plan_created", 20_000, {}), finishedRunIds()]);
   const out: Array<{ runId: string; note: string }> = [];
   for (const e of created) {
     if (finished.has(e.run_id)) continue;
     try {
-      out.push({ runId: e.run_id, note: (await tick(e.run_id)).note });
+      out.push({ runId: e.run_id, note: (await wrap(e.run_id, () => tick(e.run_id))).note });
     } catch (err) {
       out.push({ runId: e.run_id, note: `error: ${(err as Error).message}` });
     }
