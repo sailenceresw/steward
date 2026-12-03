@@ -137,11 +137,12 @@ A desk that only works while the page is open is not much of a desk, and live mo
 
 - **Run alerts.** The Telegram alerts button on a run subscribes a chat to it: every fill with its market score, every sale held back by a check, a live sale waiting for a signature (with the app link and the Blink), and the finish.
 - **Wallet watch.** Watch on Telegram on an exit report subscribes a chat to the wallet. Every hour the scheduled job rechecks the top holders of each token in the wallet's latest report and sends one alert per token per day when they cut their share past the alarm line. Runs from that wallet report to the chat too.
+- **Weekly exit brief.** Once a week each watching chat gets a short brief built from a fresh exit report with the same limits as the last one: what the wallet is worth on paper, what selling everything today would bring and what share that was last week, then only the tokens that got harder to sell (top holders started selling, selling at once got at least 5 points costlier or loses a quarter or more, a clean exit got 50% slower or disappeared), plus tokens new or no longer held. `/brief` shows the brief now from the two latest stored reports, with no API calls. The comparison is a pure function (`packages/core/src/brief.ts`), so the same two reports always give the same brief.
 - `/status` lists what a chat follows; `/stop` unsubscribes from everything.
 
-Subscriptions, unsubscriptions and sent watch alerts are events in the same append-only log (migration `0004_alert_events.sql` adds the types). Alert failures never stop a run. The bot token never reaches a log: URLs in HTTP errors are redacted.
+Subscriptions, unsubscriptions, sent watch alerts and sent briefs are events in the same append-only log (migrations `0004_alert_events.sql` and `0006_weekly_brief_events.sql` add the types). The hourly tick builds at most one fresh report for briefs per run, so a busy week of watchers can't blow through the tick's time limit. Alert failures never stop a run. The bot token never reaches a log: URLs in HTTP errors are redacted.
 
-Setup: create a bot with @BotFather, set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` (any long random string) and `TELEGRAM_BOT_USERNAME`, apply migration 0004, then run `pnpm telegram:setup https://your-deployment` to register the webhook.
+Setup: create a bot with @BotFather, set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` (any long random string) and `TELEGRAM_BOT_USERNAME`, apply migrations 0004 and 0006, then run `pnpm telegram:setup https://your-deployment` to register the webhook.
 
 ## Use Steward from your own agent (MCP)
 
@@ -163,6 +164,7 @@ In Claude Desktop or claude.ai, add a custom connector with the same URL. In Cur
 | `preview_wallet_exit` | exit order, deadlines, sales and expected proceeds across a whole wallet, nothing started |
 | `run_status` | tranches, fills with their market score, held-back sales, supervisor calls |
 | `execution_report` | a wallet's swaps over 30 days scored against the same pool that minute |
+| `weekly_brief` | what changed between a wallet's two latest exit reports, from stored data only |
 | `backtest_results` | the sample behind the Results page |
 
 ## How Solana is used
