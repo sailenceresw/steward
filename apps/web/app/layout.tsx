@@ -4,7 +4,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ShieldCheck } from "lucide-react";
 import { loadConfig } from "@steward/adapters";
+import { UtcClock } from "@/components/clock";
+import { StatusBar } from "@/components/desk";
 import { Nav } from "@/components/nav";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { THEME_SCRIPT } from "@/lib/theme";
 import { Providers } from "@/components/providers";
 import { Logo } from "@/components/ui";
 import "./globals.css";
@@ -18,35 +22,40 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f6f9" },
-    { media: "(prefers-color-scheme: dark)", color: "#090c14" },
-  ],
+  themeColor: "#06080c",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  const live = loadConfig().enableLive;
+  const cfg = loadConfig();
+  const live = cfg.enableLive;
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+    <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-screen antialiased">
         <Providers>
           <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-panel focus:px-3 focus:py-2">
             Skip to content
           </a>
-          <header className="sticky top-0 z-40 border-b border-line bg-[color-mix(in_srgb,var(--bg)_80%,transparent)] backdrop-blur-xl">
-            <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 sm:gap-6">
+          <header className="sticky top-0 z-40 border-b border-line bg-[color-mix(in_srgb,var(--bg)_85%,transparent)] backdrop-blur-xl">
+            <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5 sm:gap-6">
               <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="Steward home">
                 <Logo />
                 <span className="leading-tight">
-                  <span className="block text-[0.95rem] font-semibold tracking-tight">Steward</span>
-                  <span className="hidden text-[0.68rem] text-faint sm:block">Exit desk for Solana tokens</span>
+                  <span className="block font-mono text-[0.9rem] font-bold tracking-[0.14em]">STEWARD</span>
+                  <span className="hidden font-mono text-[0.6rem] uppercase tracking-[0.12em] text-faint sm:block">Solana exit desk</span>
                 </span>
               </Link>
               <div className="min-w-0 flex-1">
                 <Nav />
               </div>
+              <span className="hidden lg:inline">
+                <UtcClock />
+              </span>
+              <ThemeToggle />
               <span
-                className={`hidden shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium md:inline-flex ${
+                className={`hidden shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-[0.68rem] font-semibold uppercase tracking-wider md:inline-flex ${
                   live ? "border-[color-mix(in_srgb,var(--warn)_40%,var(--line))] text-warn" : "border-line text-muted"
                 }`}
                 title={live ? "Live mode is enabled on this server. Every live tranche still needs your Phantom signature." : "Paper mode: real quotes, simulated fills, no funds move."}
@@ -55,12 +64,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 {live ? "Live mode available" : "Paper mode"}
               </span>
             </div>
+            <StatusBar cfg={cfg} />
           </header>
-          <main id="main" className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:pt-8">
+          <main id="main" className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:pt-8">
             {children}
           </main>
           <footer className="border-t border-line">
-            <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+            <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
               <p>
                 Market, pool, holder and wallet data by{" "}
                 <a className="font-medium text-text underline decoration-line-strong underline-offset-2 hover:decoration-text" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">

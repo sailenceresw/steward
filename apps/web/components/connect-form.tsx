@@ -117,10 +117,11 @@ export function ConnectForm() {
   const pct = done ? (100 * done.n) / Math.max(done.of, 1) : stage >= 2 ? 5 : stage * 3;
 
   return (
-    <form onSubmit={submit} className="card relative overflow-hidden p-5 sm:p-6">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-1" style={{ background: "linear-gradient(90deg, var(--accent), var(--accent-2))" }} />
+    <form onSubmit={submit} className="card glow-ring relative overflow-hidden p-5 sm:p-6">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px" style={{ background: "linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent)" }} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
+          <div className="eyebrow mb-1 text-accent-text">Order ticket</div>
           <h2 className="text-lg font-semibold tracking-tight">Check a wallet</h2>
           <p className="text-sm text-muted">Paste any Solana address. No funds or signature needed.</p>
         </div>

@@ -4,3 +4,4 @@ export * from "./runner";
 export * from "./backtest";
 export * from "./killtest";
 export * from "./narrate";
+export * from "./activity";

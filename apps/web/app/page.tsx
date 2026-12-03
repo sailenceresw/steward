@@ -1,57 +1,60 @@
 import Link from "next/link";
-import { ArrowRight, Clock, FileSearch, Gauge, ListChecks, ShieldCheck, Users } from "lucide-react";
-import { listRuns, recentReports } from "@steward/engine";
+import { ArrowRight, ArrowUpRight, FileSearch, FlaskConical, ListChecks, Scale } from "lucide-react";
+import { listRuns, recentActivity, recentReports } from "@steward/engine";
 import { loadConfig } from "@steward/adapters";
+import { ActivityFeed } from "@/components/activity-feed";
 import { ConnectForm } from "@/components/connect-form";
-import { Badge, Banner, plural, shortAddr } from "@/components/ui";
+import { AgentPipeline, LedDot, Panel } from "@/components/desk";
+import { ago } from "@/components/labels";
+import { Banner, plural, shortAddr } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
-function ago(iso: string) {
-  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  return `${Math.round(s / 86400)} d ago`;
-}
-
-const FEATURES = [
-  { Icon: Gauge, title: "Real exit value", text: "Live Jupiter quotes at your full size, not the price on the chart." },
-  { Icon: Clock, title: "Days to a clean exit", text: "How long selling takes without moving the price, from hourly pool volume." },
-  { Icon: Users, title: "Holder race", text: "Whether the biggest holders are already heading for the door." },
-  { Icon: ShieldCheck, title: "Guarded tranches", text: "Every sale checked against seven guards. Paper mode by default." },
+const FLOW = [
+  { n: "01", title: "Scan", text: "Real exit value from Jupiter quotes at your size, days to exit from hourly volume, holder race from top-holder flows." },
+  { n: "02", title: "Plan", text: "Say the rule in plain English. Tranches go in the busiest hours, each capped by impact and share of volume." },
+  { n: "03", title: "Guard", text: "Every sale passes seven checks first: kill switch, deadline, price gap, floor, impact, volume share, holder alarm." },
+  { n: "04", title: "Fill", text: "Paper by default. Live needs your Phantom signature per tranche. Each fill is scored against the same-minute pool price." },
 ];
+
+const REPO = "https://github.com/sailenceresw/steward#kill-test";
 
 export default async function Home() {
   const cfg = loadConfig();
-  const [reports, runs] = cfg.coingeckoApiKey ? await Promise.all([recentReports(6).catch(() => []), listRuns(6).catch(() => [])]) : [[], []];
+  const [reports, runs, activity] = cfg.coingeckoApiKey
+    ? await Promise.all([recentReports(6).catch(() => []), listRuns(6).catch(() => []), recentActivity(12).catch(() => [])])
+    : [[], [], []];
   return (
-    <div className="space-y-12">
-      <section className="grid items-start gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-12">
-        <div className="rise space-y-5 pt-2">
-          <Badge tone="accent">
-            <ShieldCheck size={12} /> Exit desk for long-tail Solana tokens
-          </Badge>
-          <h1 className="text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl">
-            What would your bag <span className="text-gradient">really</span> sell for?
-          </h1>
-          <p className="max-w-xl text-base leading-relaxed text-muted sm:text-lg">
-            Steward checks every token in a wallet, shows what you would actually get, how long a clean exit takes and who is selling first. Then it plans the exit in safe
-            steps and runs it for you.
-          </p>
-          <div className="grid max-w-xl gap-3 pt-2 sm:grid-cols-2">
-            {FEATURES.map(({ Icon, title, text }) => (
-              <div key={title} className="flex gap-3">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
-                  <Icon size={16} />
-                </span>
-                <div>
-                  <div className="text-sm font-semibold">{title}</div>
-                  <div className="text-xs leading-relaxed text-muted">{text}</div>
-                </div>
-              </div>
-            ))}
+    <div className="space-y-6">
+      <section className="grid items-start gap-6 lg:grid-cols-[1.15fr_1fr] lg:gap-10">
+        <div className="rise space-y-6 pt-1">
+          <div className="flex flex-wrap items-center gap-3 font-mono text-[0.68rem] uppercase tracking-[0.14em] text-faint">
+            <span className="flex items-center gap-2 text-accent-text">
+              <LedDot tone="accent" pulse /> Exit desk
+            </span>
+            <span>Solana long tail</span>
+            <span>Sell side only</span>
           </div>
+          <h1 className="text-4xl font-semibold leading-[1.04] tracking-tight sm:text-[3.4rem]">
+            The chart says one price.
+            <br />
+            <span className="text-gradient">The pool pays another.</span>
+          </h1>
+          <p className="max-w-xl text-base leading-relaxed text-muted">
+            Steward reads every long-tail token in a wallet, shows what it would really sell for and how long a clean exit takes, then works the exit in guarded tranches
+            while you watch.
+          </p>
+          <ol className="grid gap-px overflow-hidden rounded-[10px] border border-line bg-line sm:grid-cols-2">
+            {FLOW.map((s) => (
+              <li key={s.n} className="bg-panel p-3.5">
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono text-[0.65rem] text-accent-text">{s.n}</span>
+                  <span className="text-sm font-semibold">{s.title}</span>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-muted">{s.text}</p>
+              </li>
+            ))}
+          </ol>
         </div>
         <div className="rise space-y-3" style={{ animationDelay: "60ms" }}>
           {!cfg.coingeckoApiKey ? (
@@ -60,79 +63,128 @@ export default async function Home() {
             </Banner>
           ) : null}
           <ConnectForm />
-          <div className="flex flex-wrap gap-2 px-1 text-xs text-muted">
-            <span className="inline-flex items-center gap-1.5">
-              <span className={`h-1.5 w-1.5 rounded-full ${cfg.anthropicApiKey ? "bg-good" : "bg-warn"}`} />
-              {cfg.anthropicApiKey ? "Claude agents on" : "Rule-based agents (no Claude key)"}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className={`h-1.5 w-1.5 rounded-full ${cfg.jupiterApiKey ? "bg-good" : "bg-faint"}`} />
-              {cfg.jupiterApiKey ? "Jupiter key set" : "Keyless Jupiter (slower)"}
-            </span>
-          </div>
         </div>
       </section>
 
-      <section className="grid gap-5 md:grid-cols-2">
-        <div className="card overflow-hidden">
-          <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-            <h2 className="flex items-center gap-2 text-sm font-semibold">
-              <FileSearch size={16} className="text-muted" /> Recent exit reports
-            </h2>
+      <section className="grid gap-6 lg:grid-cols-[1fr_1.15fr]">
+        <Panel
+          title="Why one quote misleads"
+          icon={<Scale size={13} />}
+          right={
+            <a href={REPO} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-[0.65rem] uppercase tracking-wider text-accent-text hover:underline">
+              Kill test <ArrowUpRight size={11} />
+            </a>
+          }
+          bodyClass="p-4 sm:p-5"
+        >
+          <p className="text-sm leading-relaxed text-muted">
+            We ranked 20 Solana tokens twice: once by Jupiter price impact alone, once by Steward&apos;s exit score, which adds days to exit and the holder race.
+          </p>
+          <div className="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-line bg-line text-center">
+            <div className="bg-panel-2 px-2 py-3">
+              <div className="num text-2xl font-semibold text-warn">17/20</div>
+              <div className="mt-0.5 text-[0.68rem] text-muted">ranked differently</div>
+            </div>
+            <div className="bg-panel-2 px-2 py-3">
+              <div className="num text-2xl font-semibold">14/14</div>
+              <div className="mt-0.5 text-[0.68rem] text-muted">live pools with days to exit</div>
+            </div>
+            <div className="bg-panel-2 px-2 py-3">
+              <div className="num text-2xl font-semibold">16/20</div>
+              <div className="mt-0.5 text-[0.68rem] text-muted">with holder and trade data</div>
+            </div>
           </div>
+          <div className="mt-4 rounded-lg border border-line bg-panel-2 p-3.5">
+            <div className="flex items-center justify-between gap-3 font-mono text-xs">
+              <span className="font-semibold text-text">PORTAL</span>
+              <span className="flex items-center gap-2">
+                <span className="rounded bg-good-soft px-1.5 py-0.5 text-good">#1 by Jupiter impact</span>
+                <ArrowRight size={12} className="text-faint" />
+                <span className="rounded bg-bad-soft px-1.5 py-0.5 text-bad">#13 by Steward</span>
+              </span>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              Its quotes showed almost no impact, yet its pools had no volume in the last 24 hours. There is no clean way out at any size, and a single quote cannot tell
+              you that.
+            </p>
+          </div>
+          <p className="mt-3 font-mono text-[0.65rem] text-faint">Kill test run on 2 December 2026 with CoinGecko and Jupiter data.</p>
+        </Panel>
+        <ActivityFeed items={activity} />
+      </section>
+
+      <AgentPipeline claude={!!cfg.anthropicApiKey} model={cfg.model} />
+
+      <section className="grid gap-6 md:grid-cols-2">
+        <Panel title="Recent exit reports" icon={<FileSearch size={13} />}>
           {reports.length === 0 ? (
-            <p className="px-5 py-6 text-sm text-muted">No reports yet. Check a wallet above to make the first one.</p>
+            <p className="px-4 py-6 text-sm text-muted">No reports yet. Check a wallet above to make the first one.</p>
           ) : (
             <ul className="divide-y divide-line">
               {reports.map((r) => (
                 <li key={r.scanId}>
-                  <Link href={`/report/${r.scanId}`} className="group flex items-center justify-between gap-3 px-5 py-3 hover:bg-panel-2">
-                    <span>
-                      <span className="font-mono text-sm">{shortAddr(r.wallet)}</span>
-                      {r.holdings !== null ? <span className="ml-2 text-xs text-muted">{plural(r.holdings, "holding")}</span> : null}
+                  <Link href={`/report/${r.scanId}`} className="group flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-panel-2">
+                    <span className="flex items-center gap-3">
+                      <span className="num text-sm">{shortAddr(r.wallet)}</span>
+                      {r.holdings !== null ? <span className="text-xs text-muted">{plural(r.holdings, "holding")}</span> : null}
                     </span>
-                    <span className="flex items-center gap-2 text-xs text-faint">
+                    <span className="flex items-center gap-2 font-mono text-[0.7rem] text-faint">
                       {ago(r.builtAt)}
-                      <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
+                      <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
                     </span>
                   </Link>
                 </li>
               ))}
             </ul>
           )}
-        </div>
-        <div className="card overflow-hidden">
-          <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-            <h2 className="flex items-center gap-2 text-sm font-semibold">
-              <ListChecks size={16} className="text-muted" /> Recent exit runs
-            </h2>
-            <Link href="/runs" className="text-xs font-medium text-accent-text hover:underline">
+        </Panel>
+        <Panel
+          title="Recent exit runs"
+          icon={<ListChecks size={13} />}
+          right={
+            <Link href="/runs" className="font-mono text-[0.65rem] uppercase tracking-wider text-accent-text hover:underline">
               All runs
             </Link>
-          </div>
+          }
+        >
           {runs.length === 0 ? (
-            <p className="px-5 py-6 text-sm text-muted">No runs yet. Plan an exit from a report to start one.</p>
+            <p className="px-4 py-6 text-sm text-muted">No runs yet. Plan an exit from a report to start one.</p>
           ) : (
             <ul className="divide-y divide-line">
               {runs.map((r) => (
                 <li key={r.runId}>
-                  <Link href={`/run/${r.runId}`} className="group flex items-center justify-between gap-3 px-5 py-3 hover:bg-panel-2">
-                    <span className="flex items-center gap-2">
-                      <span className="text-sm font-semibold">{r.symbol}</span>
-                      <Badge tone={r.finished ? "neutral" : "good"}>{r.finished ? "Finished" : "Open"}</Badge>
-                      <span className="text-xs text-muted">{plural(r.tranches, "sale")}</span>
+                  <Link href={`/run/${r.runId}`} className="group flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-panel-2">
+                    <span className="flex items-center gap-2.5">
+                      <LedDot tone={r.finished ? "off" : "good"} pulse={!r.finished} />
+                      <span className="font-mono text-sm font-semibold">{r.symbol}</span>
+                      <span className="text-xs text-muted">
+                        {r.finished ? "finished" : "open"} · {plural(r.tranches, "sale")}
+                      </span>
                     </span>
-                    <span className="flex items-center gap-2 text-xs text-faint">
+                    <span className="flex items-center gap-2 font-mono text-[0.7rem] text-faint">
                       {ago(r.createdAt)}
-                      <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
+                      <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
                     </span>
                   </Link>
                 </li>
               ))}
             </ul>
           )}
-        </div>
+        </Panel>
       </section>
+
+      <Link href="/backtest" className="card card-hover group flex items-center justify-between gap-4 p-4 sm:p-5">
+        <span className="flex items-center gap-3">
+          <span className="grid h-9 w-9 place-items-center rounded-md border border-line bg-panel-2 text-accent">
+            <FlaskConical size={16} />
+          </span>
+          <span>
+            <span className="block text-sm font-semibold">Backtest a token</span>
+            <span className="block text-xs text-muted">Replay the last weeks: sell everything at once, follow the plan, or hold. Labelled as estimates.</span>
+          </span>
+        </span>
+        <ArrowRight size={16} className="text-muted transition-transform group-hover:translate-x-0.5" />
+      </Link>
     </div>
   );
 }

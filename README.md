@@ -6,15 +6,15 @@ Built for the Long Tail hackathon (Coingecko x Superteam), Trading & Financial M
 
 Live demo: https://steward-sigma-lemon.vercel.app (paper mode).
 
-![Home: paste a wallet and build the exit report](docs/screenshots/home.png)
+![Desk home: status bar, order ticket, kill-test finding, activity feed and the agent desk](docs/screenshots/home.png)
 
 | Exit report | Plan builder |
 | --- | --- |
-| ![Exit report with a verdict per token](docs/screenshots/report.png) | ![Plan builder with sliders and a live plan summary](docs/screenshots/plan.png) |
+| ![Exit report with the exit ladder: quote rank next to Steward rank](docs/screenshots/report.png) | ![Plan builder with sliders and a live plan summary](docs/screenshots/plan.png) |
 
-The app follows the system light or dark setting:
+![Run page with the schedule and the desk log of checks, supervisor calls and fills](docs/screenshots/run.png)
 
-![Exit report in dark mode](docs/screenshots/report-dark.png)
+The desk opens dark. The sun button in the header switches to a light desk, and the choice is remembered in the browser.
 
 ## What it does
 
