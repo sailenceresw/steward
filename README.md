@@ -34,6 +34,7 @@ The desk opens dark. The sun button in the header switches to a light desk, and 
 4. **Backtest.** Replays a plan on past pool data and compares selling all at once, the Steward plan and holding. Every output is labelled as an estimate and the method is shown next to the result.
 5. **Results.** `pnpm results` backtests a fixed sample of long-tail tokens (by market cap band, plus tokens that fell 70% in 30 days) at a $10,000 position and writes `apps/web/data/results.json`, which the Results page shows row by row. When the plan does not finish, its total counts the unsold tokens at the last price, the same way holding is valued, so a thin pool shows up as "refused to dump" and not as a gain.
 6. **Blinks.** Every run is a Solana Action (`/api/actions/run/<id>`, mapped from `/run/*` in `/actions.json`). The card shows progress. On a live run, the run's own wallet can sign the next tranche from any Blink client. The server builds the tranche with the same guards, refuses orders that would need a Jupiter co-signature, records the handout before returning it, and confirms the fill from chain through the action callback. If the callback never arrives, the next attempt scans the wallet's recent transactions for the sale before it builds anything new.
+7. **Execution quality.** Scores a wallet's largest swaps of the last 30 days against the other trades in the same pool that minute, so you can see what slippage, fees and timing cost before trusting a new exit.
 
 ## Quick start
 
@@ -88,13 +89,13 @@ All Coingecko calls go through one gateway (`packages/adapters/src/coingecko.ts`
 | `/onchain/wallets/{address}/balances?networks=solana` | holdings list and marked value |
 | `/onchain/wallets/{address}/pnl?networks=solana` | realised and unrealised PnL per token |
 | `/onchain/networks/solana/wallets/{address}/transfers` | each top holder's net balance change over seven days, including moves to exchanges (holder race) |
-| `/onchain/networks/solana/wallets/{address}/trades` | fallback for the holder race when transfers are unavailable |
+| `/onchain/networks/solana/wallets/{address}/trades` | the execution-quality report; fallback for the holder race when transfers are unavailable |
 | `/onchain/networks/solana/tokens/{address}/top_holders` | top holders for the holder race |
 | `/onchain/networks/solana/tokens/{address}/holders_chart` | holder count history (analyst tool) |
 | `/onchain/networks/solana/tokens/{address}/info` | mint and freeze authority, honeypot flag, verified status |
 | `/onchain/networks/solana/tokens/{address}/pools` | where the token trades, pool price, 24 hour and 1 hour volume, liquidity |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/hour` | hourly volume profile for days to exit and scheduling; backtest prices |
-| `/onchain/networks/solana/pools/{pool}/trades/range` | same-minute fill benchmark; backtest prices per hour |
+| `/onchain/networks/solana/pools/{pool}/trades/range` | same-minute fill benchmark and the market price for past swaps; backtest prices per hour |
 | `/onchain/networks/solana/pools/{pool}/liquidity_events` | pool depth history for the backtest; analyst tool |
 | `/coins/megafilter?asset_platform_id=solana` | picking kill-test and backtest tokens by market cap band |
 | `/coins/list?include_platform=true` | mapping Coingecko ids to Solana mints |
@@ -109,6 +110,16 @@ A wallet with five bad positions should not need five trips through the plan pag
 - **Order.** Tokens whose top holders are selling, or with an active mint authority, freeze authority or honeypot flag, are urgent: they go first and get half the deadline (at least six hours). The rest follow, slowest exits first, because a token that needs days of volume has to start selling now to finish in time.
 - **Budget.** Each token sells only into its own pool, so its volume budget is that pool's hourly volume at your share limit. The preview shows sales, coverage by the deadline and expected proceeds per token and in total, and names any token that cannot be planned and why.
 - **Running it.** Starting creates one paper run per token, sharing a group id and one owner token. The wallet exit page shows combined progress in exit order and runs due sales, or the next sale, on every token at once. Each sale still passes all seven checks for its own token.
+
+## Execution-quality report
+
+Before trusting a new exit, a trader should know what their last ones cost. **What past swaps cost** (from any exit report, the home page, or `/execution/<wallet>`) scores a wallet's swaps over the last 30 days against the market:
+
+- **Swaps.** Coingecko's wallet trades endpoint, without trades it flags as anomalous and without the last three minutes, which may not be fully indexed. Each trade that buys or sells a token other than SOL or a stablecoin becomes one swap; a multi-hop route shows one row per pool. The 50 largest by USD value are checked, since that is where the dollars leak. Up to 1,500 trades are read; a wallet that trades more than that in 30 days (a bot or market maker) gets a report over the window its latest trades cover, and the page says so.
+- **Market price.** The volume-weighted price of every other wallet's trades in the same pool from two minutes before to one minute after the swap, from the pool trades endpoint, widened to fifteen minutes when that is empty. A swap with no other trades nearby is listed as unpriced and left out of the totals, never guessed.
+- **Cost.** A sell under that price or a buy over it is a cost, in bps and in dollars. The page shows the total, the median swap, the most expensive one with its Solscan link, a bar per swap, and the tokens that leaked the most. Every figure carries its source.
+
+The same report is the `execution_report` tool on the MCP server. It is the same benchmark Steward uses for its own fills, so a wallet's history and a Steward exit can be compared like for like.
 
 ## Stop-loss triggers
 
@@ -151,6 +162,7 @@ In Claude Desktop or claude.ai, add a custom connector with the same URL. In Cur
 | `preview_exit_plan` | rule to mandate to tranche schedule for one token, nothing started |
 | `preview_wallet_exit` | exit order, deadlines, sales and expected proceeds across a whole wallet, nothing started |
 | `run_status` | tranches, fills with their market score, held-back sales, supervisor calls |
+| `execution_report` | a wallet's swaps over 30 days scored against the same pool that minute |
 | `backtest_results` | the sample behind the Results page |
 
 ## How Solana is used
