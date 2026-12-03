@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, FlaskConical, ListChecks, Wallet } from "lucide-react";
+import { BarChart3, BookOpen, FlaskConical, ListChecks, Wallet } from "lucide-react";
 
 const LINKS = [
   { href: "/", label: "Wallet", Icon: Wallet, match: (p: string) => p === "/" || p.startsWith("/report") || p.startsWith("/plan") },
   { href: "/runs", label: "Runs", Icon: ListChecks, match: (p: string) => p.startsWith("/run") },
+  { href: "/results", label: "Results", Icon: BarChart3, match: (p: string) => p.startsWith("/results") },
   { href: "/backtest", label: "Backtest", Icon: FlaskConical, match: (p: string) => p.startsWith("/backtest") },
   { href: "/about", label: "Method", Icon: BookOpen, match: (p: string) => p.startsWith("/about") },
 ];
