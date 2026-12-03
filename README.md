@@ -202,7 +202,7 @@ No agent types a number a user sees. Text carries placeholders, a check rejects 
 
 ## Event log and scheduling
 
-Without Supabase, events are appended to `.data/events.jsonl`. To use Supabase, run `supabase/migrations/0001_events.sql` and `0003_positions_and_access.sql`, then set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. The table grants nothing to the anon and authenticated roles, and even the service role can only insert and select, so the log stays append-only. Optionally run `0002_hourly_tick.sql` after filling in your app URL and `CRON_SECRET` so Supabase cron calls `/api/cron/tick` every hour. Locally, `pnpm ticker` does the same job.
+Without Supabase, events are appended to `.data/events.jsonl`. To use Supabase, run `supabase/migrations/0001_events.sql`, `0003_positions_and_access.sql` and `0005_rate_limits.sql`, then set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. The table grants nothing to the anon and authenticated roles, and even the service role can only insert and select, so the log stays append-only. Optionally run `0002_hourly_tick.sql` after filling in your app URL and `CRON_SECRET` so Supabase cron calls `/api/cron/tick` every hour. Locally, `pnpm ticker` does the same job.
 
 Every event in a run has a position, and the store refuses a second event at a position that is already taken. A tick, a control or a live submission that read the run before someone else wrote to it is refused instead of acting on old state, so the hourly cron, the per-minute toggle and a manual "run now" can never fill the same tranche twice. A repeated fill record for the same tranche or signature is ignored when the run is rebuilt.
 
@@ -214,7 +214,9 @@ On Vercel without Supabase the file log lives in `/tmp` and does not persist bet
 
 Anyone can open a report or watch a run by its link. Only the browser that created a run can act on it: creating a run returns a random token that the browser keeps in local storage, the server stores only its SHA-256 hash with the run, and the tick, control, prepare and live routes refuse requests without it. The hourly cron uses `CRON_SECRET` instead.
 
-Routes that spend the Coingecko, Jupiter or Anthropic quota (report, backtest, intent, narrate, analyze, run creation) are rate limited per IP address. The limit is kept in memory, so each server instance counts on its own. For one limit across instances, add a Vercel firewall rate limit rule on `/api/report` and `/api/backtest`.
+Routes that spend the Coingecko, Jupiter or Anthropic quota (report, backtest, execution report, intent, narrate, analyze, wallet exit, run creation, heavy MCP tools) have two limits: one per IP address, and a daily budget per route shared by every caller (`DAILY_BUDGET` in `packages/adapters/src/ratelimit.ts`). The daily budget keeps a busy day on the public demo from using up the Coingecko plan. When it runs out, that route answers 429 with a plain message, and stored reports, runs and results keep working.
+
+With Supabase set, the counts live in the database: apply `supabase/migrations/0005_rate_limits.sql` and every server instance shares one count. The SQL function locks the key, drops old hits, counts and records in one transaction, so two instances can't both let the last request through. Without Supabase, or if the database can't be reached, each instance counts in memory and logs that once.
 
 ## Kill test
 
