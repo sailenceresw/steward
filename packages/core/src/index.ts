@@ -15,4 +15,5 @@ export * from "./report";
 export * from "./charts";
 export * from "./trigger";
 export * from "./execution";
+export * from "./tax";
 export * from "./brief";

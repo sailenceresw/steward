@@ -94,13 +94,18 @@ async function buildOne(a: Adapters, c: Candidate, pnl: Map<string, any>, params
   const marked =
     c.valueUsd ?? derive("markedValue", c.balance.value * price.value, [c.balance, price], at, { unit: "usd", label: "Marked value", key: c.mint });
 
-  const [ohlcv, holders] = await Promise.all([
+  const [ohlcv, holders, transferFee] = await Promise.all([
     a.coingecko.poolOhlcvHourly(main.address, c.mint, 168).catch((e) => {
       errors.push(`pool candles unavailable: ${(e as Error).message.slice(0, 120)}`);
       return null;
     }),
     a.coingecko.topHolders(c.mint, 20).catch((e) => {
       errors.push(`top holders unavailable: ${(e as Error).message.slice(0, 120)}`);
+      return null;
+    }),
+    // Token-2022 transfer tax, read from the mint on chain. Most tokens have none.
+    a.solana.transferFee(c.mint).catch((e) => {
+      errors.push(`transfer tax unreadable: ${(e as Error).message.slice(0, 120)}`);
       return null;
     }),
   ]);
@@ -143,6 +148,7 @@ async function buildOne(a: Adapters, c: Candidate, pnl: Map<string, any>, params
       ? { mintAuthority: info.mintAuthority, freezeAuthority: info.freezeAuthority, honeypot: info.honeypot, verified: info.verified, gtScore: info.gtScore }
       : { mintAuthority: null, freezeAuthority: null, honeypot: null, verified: null, gtScore: null },
     pnl: pnl.get(c.mint) ?? null,
+    transferFee,
     errors,
   };
   const report = buildHoldingReport(inputs, params, at);
