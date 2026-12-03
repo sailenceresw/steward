@@ -282,3 +282,68 @@ export function RunPriceChart({
     </figure>
   );
 }
+
+/**
+ * Cost of each swap against the market, oldest on the left. Bars above the line cost money, bars
+ * below it beat the other trades that minute.
+ */
+export function SwapCostChart({ swaps, height = 200 }: { swaps: Array<{ ts: number; costBps: number; costUsd: number; symbol: string; side: "buy" | "sell"; volumeUsd: number }>; height?: number }) {
+  const [boxRef, W] = useWidth();
+  const s = [...swaps].sort((a, b) => a.ts - b.ts);
+  const H = height;
+  const n = Math.max(s.length, 1);
+  const slot = (W - PAD.l - PAD.r) / n;
+  const xs = s.map((_, i) => PAD.l + slot * (i + 0.5));
+  const hover = useHover(xs, W);
+  if (s.length === 0) return <p className="text-sm text-muted">No priced swaps to draw.</p>;
+  const lo = Math.min(0, ...s.map((x) => x.costBps));
+  const hi = Math.max(0, ...s.map((x) => x.costBps));
+  const pad = Math.max((hi - lo) * 0.1, 5);
+  const y0 = lo - (lo < 0 ? pad : 0);
+  const y1 = hi + pad;
+  const y = (v: number) => PAD.t + (1 - (v - y0) / (y1 - y0)) * (H - PAD.t - PAD.b);
+  const barW = Math.max(2, Math.min(18, slot * 0.7));
+  const ticks = [y0, 0, y1].filter((v, i, a) => a.findIndex((u) => Math.abs(u - v) < (y1 - y0) * 0.12) === i);
+  const hi2 = hover.i !== null ? s[hover.i] : null;
+  return (
+    <figure ref={boxRef as React.Ref<HTMLElement>} className="relative m-0">
+      <svg ref={hover.ref} viewBox={`0 0 ${W} ${H}`} className="w-full touch-none select-none" role="img" aria-label="Cost of each swap against the market, in basis points" {...hover.svgProps}>
+        {ticks.map((t, k) => (
+          <g key={k}>
+            <line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? "var(--line-strong)" : "var(--line)"} strokeWidth={1} />
+            <text x={PAD.l - 8} y={y(t) + 3.5} fontSize={10} textAnchor="end" fill="var(--faint)" className="num">
+              {formatValue(t, "bps")}
+            </text>
+          </g>
+        ))}
+        {s.map((x, i) => {
+          const top = Math.min(y(0), y(x.costBps));
+          const h = Math.max(2, Math.abs(y(x.costBps) - y(0)));
+          return <rect key={i} x={xs[i] - barW / 2} y={top} width={barW} height={h} rx={Math.min(3, barW / 2)} fill={x.costBps > 0 ? "var(--bad)" : "var(--good)"} opacity={hover.i === null || hover.i === i ? 1 : 0.45} />;
+        })}
+        <text x={PAD.l + 4} y={PAD.t + 8} fontSize={10.5} fill="var(--muted)" {...HALO}>
+          cost
+        </text>
+        {lo < 0 ? (
+          <text x={PAD.l + 4} y={H - PAD.b - 6} fontSize={10.5} fill="var(--muted)" {...HALO}>
+            better than the market
+          </text>
+        ) : null}
+        <text x={(PAD.l + W - PAD.r) / 2} y={H - 8} fontSize={10} textAnchor="middle" fill="var(--faint)">
+          Each bar is one swap, oldest on the left
+        </text>
+      </svg>
+      {hi2 ? (
+        <Tip W={W} x={xs[hover.i!]} y={y(hi2.costBps)} h={H}>
+          <div className="font-semibold">
+            {hi2.side === "sell" ? "Sold" : "Bought"} {hi2.symbol} · {formatValue(hi2.volumeUsd, "usd")}
+          </div>
+          <div className="num text-muted">{formatValue(new Date(hi2.ts).toISOString(), "time")}</div>
+          <div className={`num ${hi2.costBps > 0 ? "text-bad" : "text-good"}`}>
+            {hi2.costBps > 0 ? "Cost" : "Beat the market by"} {formatValue(Math.abs(hi2.costBps), "bps")}, {formatValue(Math.abs(hi2.costUsd), "usd")}
+          </div>
+        </Tip>
+      ) : null}
+    </figure>
+  );
+}
