@@ -1,4 +1,4 @@
-import { confirmBlink } from "@steward/engine";
+import { confirmBlink, withRunAlerts } from "@steward/engine";
 import { ApiError, rateLimit, SOLANA_ADDRESS } from "@/lib/api";
 import { actionJson, actionOptions, handleAction, originOf } from "@/lib/actions";
 
@@ -15,7 +15,7 @@ export const POST = handleAction(async (req: Request, ctx: { params: Promise<{ r
   const { account, signature } = await req.json().catch(() => ({}));
   if (typeof account !== "string" || !SOLANA_ADDRESS.test(account)) throw new ApiError(400, "Missing wallet account");
   if (typeof signature !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(signature)) throw new ApiError(400, "Missing transaction signature");
-  const r = await confirmBlink(runId, account, signature);
+  const r = await withRunAlerts(runId, originOf(req), () => confirmBlink(runId, account, signature));
   return actionJson({
     type: "completed",
     icon: `${originOf(req)}/api/actions/run/${runId}/icon`,

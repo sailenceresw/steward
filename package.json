@@ -19,7 +19,8 @@
     "backtest": "tsx scripts/backtest.ts",
     "ticker": "tsx scripts/ticker.ts",
     "evals": "tsx packages/evals/src/run.ts",
-    "results": "tsx scripts/results.ts"
+    "results": "tsx scripts/results.ts",
+    "telegram:setup": "tsx scripts/telegram-setup.ts"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
