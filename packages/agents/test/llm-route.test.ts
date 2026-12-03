@@ -32,7 +32,8 @@ function capture() {
   return seen;
 }
 
-describe("how the agents reach a model", () => {
+// Each test reloads every module from scratch, which is slow when the whole suite runs at once.
+describe("how the agents reach a model", { timeout: 30_000 }, () => {
   it("uses the rule fallbacks when nothing is configured", async () => {
     const { cfg, llm } = await load();
     expect(cfg.ai).toBeNull();

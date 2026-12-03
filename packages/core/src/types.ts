@@ -56,12 +56,17 @@ export type Mandate = {
 };
 
 /**
- * A stop-loss style start condition. Either condition fires it. The deadline then counts from the
+ * A start condition for an armed exit. Any one condition fires it, so a take-profit level and a
+ * stop-loss level on the same run act as one-cancels-other. The deadline then counts from the
  * moment it fires, and the run ends without selling if the watch window closes first.
  */
 export type ExitTrigger = {
   /** Fires when both the Coingecko pool price and a Jupiter quote are under this price. */
   priceBelowUsd?: number;
+  /** Take profit: fires when both the Coingecko pool price and a Jupiter quote are above this price. */
+  priceAboveUsd?: number;
+  /** Trailing stop: fires when both prices are this many percent under the highest price since arming. */
+  trailingPct?: number;
   /** Fires when the top holders cut their share past the holder alarm line. */
   onHolderAlarm?: boolean;
   /** How long to watch, counted from when the run is armed. */

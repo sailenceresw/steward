@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BellRing, CalendarClock, ChevronDown, FileText, MessageSquareText, Rocket, ShieldCheck, Wand2 } from "lucide-react";
 import { describeTrigger, formatValue, type ExitPlan, type HoldingReport, type Mandate } from "@steward/core";
 import { saveRunToken } from "@/lib/run-token";
+import { LadderCard } from "./ladder-card";
 import { Timeline } from "./timeline";
 import { Badge, Banner, Spinner, Stepper, TokenAvatar, utc } from "./ui";
 import { Val } from "./val";
@@ -15,6 +16,7 @@ const EXAMPLES = [
   "sell half my {S} over the next 48 hours, max 1% slippage, no more than 5% of volume",
   "exit {S} by end of week but not below $X",
   "sell all my {S} within 6 hours if it drops below $T",
+  "sell half my {S} if it rises above $U, trailing stop 20%",
 ];
 
 const WATCH = [
@@ -167,7 +169,7 @@ export function PlanView({ scanId, holding, liveEnabled }: { scanId: string; hol
             <textarea id="rule" aria-label="Your exit rule" className="input mt-3 min-h-[76px] resize-y" value={rule} onChange={(e) => setRule(e.target.value)} />
             <div className="mt-2.5 flex flex-wrap gap-2">
               {EXAMPLES.map((ex) => {
-                const text = ex.replace("{S}", holding.symbol).replace("$X", formatValue(price * 0.8, "price")).replace("$T", formatValue(price * 0.85, "price"));
+                const text = ex.replace("{S}", holding.symbol).replace("$X", formatValue(price * 0.8, "price")).replace("$T", formatValue(price * 0.85, "price")).replace("$U", formatValue(price * 2, "price"));
                 return (
                   <button key={ex} type="button" className="chip-btn" data-active={rule === text} onClick={() => setRule(text)}>
                     {text}
@@ -288,27 +290,67 @@ export function PlanView({ scanId, holding, liveEnabled }: { scanId: string; hol
                     checked={!!mandate.trigger}
                     onChange={(e) => set({ trigger: e.target.checked ? { priceBelowUsd: Number((price * 0.8).toPrecision(4)), watchHours: 336 } : undefined })}
                   />
-                  <BellRing size={14} className="text-accent" /> Wait for a trigger (stop-loss)
+                  <BellRing size={14} className="text-accent" /> Wait for a trigger (stop-loss, take-profit, trailing stop)
                 </label>
-                <p className="mt-1 text-[0.7rem] text-faint">Sell nothing now. Each hour Steward checks the trigger; when it fires, the exit is planned from that moment and the deadline counts from then.</p>
+                <p className="mt-1 text-[0.7rem] text-faint">
+                  Sell nothing now. Each hour Steward checks the trigger; when it fires, the exit is planned from that moment and the deadline counts from then. Any one condition starts it, so a take-profit and a stop-loss together cancel each other.
+                </p>
                 {mandate.trigger ? (
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <label className="block">
-                      <span className="label">Start when the price falls under</span>
-                      <div className="relative">
-                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-faint">$</span>
-                        <input
-                          className="input pl-6"
-                          type="number"
-                          step="any"
-                          min={0}
-                          value={mandate.trigger.priceBelowUsd ?? ""}
-                          placeholder={`off · now ${formatValue(price, "price")}`}
-                          onChange={(e) => set({ trigger: { ...mandate.trigger!, priceBelowUsd: e.target.value && Number(e.target.value) > 0 ? Number(e.target.value) : undefined } })}
-                        />
+                    <div className="space-y-3">
+                      <label className="block">
+                        <span className="label">Stop-loss: start when the price falls under</span>
+                        <div className="relative">
+                          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-faint">$</span>
+                          <input
+                            className="input pl-6"
+                            type="number"
+                            step="any"
+                            min={0}
+                            value={mandate.trigger.priceBelowUsd ?? ""}
+                            placeholder={`off · now ${formatValue(price, "price")}`}
+                            onChange={(e) => set({ trigger: { ...mandate.trigger!, priceBelowUsd: e.target.value && Number(e.target.value) > 0 ? Number(e.target.value) : undefined } })}
+                          />
+                        </div>
+                      </label>
+                      <label className="block">
+                        <span className="label">Take profit: start when the price rises above</span>
+                        <div className="relative">
+                          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-faint">$</span>
+                          <input
+                            className="input pl-6"
+                            type="number"
+                            step="any"
+                            min={0}
+                            value={mandate.trigger.priceAboveUsd ?? ""}
+                            placeholder={`off · 2x is ${formatValue(price * 2, "price")}`}
+                            onChange={(e) => set({ trigger: { ...mandate.trigger!, priceAboveUsd: e.target.value && Number(e.target.value) > 0 ? Number(e.target.value) : undefined } })}
+                          />
+                        </div>
+                      </label>
+                      <div>
+                        <span className="label flex items-baseline justify-between">
+                          Trailing stop: start after a fall from the high of
+                          <b className="text-sm text-text num">{mandate.trigger.trailingPct ? `${mandate.trigger.trailingPct}%` : "off"}</b>
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {[0, 10, 20, 30].map((p) => (
+                            <button
+                              key={p}
+                              type="button"
+                              className="chip-btn"
+                              data-active={(mandate.trigger!.trailingPct ?? 0) === p}
+                              onClick={() => set({ trigger: { ...mandate.trigger!, trailingPct: p || undefined } })}
+                            >
+                              {p ? `${p}%` : "Off"}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                      <span className="text-[0.7rem] text-faint">Both the Coingecko pool price and a Jupiter quote must be under it.</span>
-                    </label>
+                      <span className="block text-[0.7rem] text-faint">
+                        Price levels need both the Coingecko pool price and a Jupiter quote past them. The trailing high is the highest hourly Coingecko close since you arm it.
+                      </span>
+                    </div>
                     <div className="space-y-3">
                       <label className="flex items-start gap-2 text-sm">
                         <input type="checkbox" className="mt-1" checked={!!mandate.trigger.onHolderAlarm} onChange={(e) => set({ trigger: { ...mandate.trigger!, onHolderAlarm: e.target.checked || undefined } })} />
@@ -361,6 +403,8 @@ export function PlanView({ scanId, holding, liveEnabled }: { scanId: string; hol
               </div>
             ) : null}
           </section>
+
+          <LadderCard scanId={scanId} holding={holding} limits={{ deadlineHours: mandate.deadlineHours, maxImpactBps: mandate.maxImpactBps, maxParticipationPct: mandate.maxParticipationPct }} />
 
           {plan ? (
             <section className="card p-5">

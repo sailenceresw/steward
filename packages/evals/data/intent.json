@@ -1,7 +1,7 @@
 {
   "holdings": [
-    { "symbol": "WIF", "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm" },
-    { "symbol": "BONK", "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" },
+    { "symbol": "WIF", "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm", "priceUsd": 1.2 },
+    { "symbol": "BONK", "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", "priceUsd": 0.00002 },
     { "symbol": "PIPPIN", "mint": "Dfh5DzRgSvvCFDoYc2ciTkMrbDfRKybA4SoFbPmApump" },
     { "symbol": "POPCAT", "mint": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr" },
     { "symbol": "AI16Z", "mint": "HeLp6NuQkmYB4pYWo2zYs22mESHXPQYzXbB8n4V98jwC" }
@@ -41,6 +41,13 @@
     { "text": "stop loss at 1.2 on WIF, get out within a day", "expect": { "token": "WIF", "deadlineHours": 24, "triggerPriceUsd": 1.2, "watchHours": 336 } },
     { "text": "exit POPCAT if the whales start selling, watch it for 7 days", "expect": { "token": "POPCAT", "deadlineHours": 24, "triggerOnHolders": true, "watchHours": 168 } },
     { "text": "if PIPPIN falls under 0.05 sell half over 2 days, but never below $0.03", "expect": { "token": "PIPPIN", "sellFraction": 0.5, "deadlineHours": 48, "triggerPriceUsd": 0.05, "minPriceUsd": 0.03, "watchHours": 336 } },
-    { "text": "dump AI16Z once the top holders start dumping", "expect": { "token": "AI16Z", "deadlineHours": 24, "triggerOnHolders": true, "watchHours": 336 } }
+    { "text": "dump AI16Z once the top holders start dumping", "expect": { "token": "AI16Z", "deadlineHours": 24, "triggerOnHolders": true, "watchHours": 336 } },
+    { "text": "take profit on WIF at $2", "expect": { "token": "WIF", "deadlineHours": 24, "takeProfitUsd": 2, "watchHours": 336 } },
+    { "text": "sell half my BONK if it rises above $0.00005 within 6 hours", "expect": { "token": "BONK", "sellFraction": 0.5, "deadlineHours": 6, "takeProfitUsd": 0.00005, "watchHours": 336 } },
+    { "text": "WIF trailing stop 20%, watch it for 7 days", "expect": { "token": "WIF", "deadlineHours": 24, "trailingPct": 20, "watchHours": 168 } },
+    { "text": "sell all POPCAT if it falls 15% from its high", "expect": { "token": "POPCAT", "deadlineHours": 24, "trailingPct": 15, "watchHours": 336 } },
+    { "text": "sell half of BONK when it doubles", "expect": { "token": "BONK", "sellFraction": 0.5, "deadlineHours": 24, "takeProfitUsd": 0.00004, "watchHours": 336 } },
+    { "text": "exit WIF if it drops below $1 or rises above $2", "expect": { "token": "WIF", "deadlineHours": 24, "triggerPriceUsd": 1, "takeProfitUsd": 2, "watchHours": 336 } },
+    { "text": "take profit on PIPPIN at 3x", "expect": { "question": true } }
   ]
 }

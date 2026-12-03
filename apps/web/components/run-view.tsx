@@ -223,7 +223,7 @@ export function RunView({ initial, liveEnabled, alertsLink = null, prices = null
 
       {isArmed(s) ? (
         <Banner tone="warn" title={`Armed: nothing sells until it starts ${describeTrigger(m.trigger!)}`}>
-          Steward checks every hour until {utc(watchEndsAt(s)!)}. A price trigger needs both the Coingecko pool price and a Jupiter quote under the level. When it fires, the exit is planned
+          Steward checks every hour until {utc(watchEndsAt(s)!)}. A price level needs both the Coingecko pool price and a Jupiter quote past it.{m.trigger?.trailingPct ? ` The trailing stop measures from the highest hourly Coingecko close since the run was armed${s.lastWatch?.peakUsd ? `, ${formatValue(s.lastWatch.peakUsd, "price")} so far` : ""}.` : ""} When it fires, the exit is planned
           from that hour at that price, with {m.deadlineHours} hours to sell, and every sale still passes the safety checks.
           {s.lastWatch ? (
             <span className="mt-1.5 block font-mono text-xs text-text">

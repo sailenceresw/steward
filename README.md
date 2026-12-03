@@ -31,7 +31,7 @@ The desk opens dark. The sun button in the header switches to a light desk, and 
 ## What it does
 
 1. **Exit report.** For every holding: marked value next to realisable value from live Jupiter quotes, days to exit at your impact limit, a holder race signal (did the top ten holders cut their share in the last seven days), security flags, any Token-2022 transfer tax (read from the mint, and taken off realisable value once unless Jupiter's quote already prices it in), and realised and unrealised PnL. Hover any underlined figure to see the endpoint and fetch time behind it.
-2. **Exit plan.** Write a rule such as "get out of WIF within 3 days, never lose more than 2% to impact", or arm a stop-loss such as "sell within 6 hours if it drops below $1.20". The intent agent turns it into a structured mandate, you confirm it, and the planner sizes each tranche as the smaller of the impact cap and a share of that hour's usual volume, placed in the pool's busiest hours before the deadline.
+2. **Exit plan.** Write a rule such as "get out of WIF within 3 days, never lose more than 2% to impact", or arm a trigger such as "sell within 6 hours if it drops below $1.20", "sell half when it doubles" or "trailing stop 20%". A take-profit ladder sells in steps on the way up. The intent agent turns it into a structured mandate, you confirm it, and the planner sizes each tranche as the smaller of the impact cap and a share of that hour's usual volume, placed in the pool's busiest hours before the deadline.
 3. **Guarded execution and fill report.** Each tranche passes the guard chain (kill switch, deadline, Jupiter vs Coingecko price gap, price floor, fresh-quote impact, share of last hour's volume, holder alarm). Paper mode fills at the live Jupiter quote. Live mode asks Phantom to sign every tranche. Each fill is scored in basis points against the volume-weighted pool price in the same minute.
 4. **Backtest.** Replays a plan on past pool data and compares selling all at once, the Steward plan and holding. Every output is labelled as an estimate and the method is shown next to the result.
 5. **Results.** `pnpm results` backtests a fixed sample of long-tail tokens (by market cap band, plus tokens that fell 70% in 30 days) at a $10,000 position and writes `apps/web/data/results.json`, which the Results page shows row by row. When the plan does not finish, its total counts the unsold tokens at the last price, the same way holding is valued, so a thin pool shows up as "refused to dump" and not as a gain.
@@ -151,12 +151,14 @@ Before trusting a new exit, a trader should know what their last ones cost. **Wh
 
 The same report is the `execution_report` tool on the MCP server. It is the same benchmark Steward uses for its own fills, so a wallet's history and a Steward exit can be compared like for like.
 
-## Stop-loss triggers
+## Triggers: stop-loss, take-profit, trailing stop
 
-Most holders do not want to sell today. They want to sell carefully if things turn. A mandate can carry a trigger, and the run then waits, armed, selling nothing:
+Most holders do not want to sell today. They want to sell carefully if things turn, or take some profit on the way up. A mandate can carry a trigger, and the run then waits, armed, selling nothing:
 
-- **Conditions.** A price level, the holder alarm, or both. Write it as a rule ("sell all my BONK within 6 hours if it drops below $0.00002", "exit POPCAT if the whales start selling, watch it for 7 days") or set it in the plan form.
-- **Two sources.** A price trigger fires only when both the Coingecko pool price and a fresh Jupiter quote are under the level, so a stale chart or one odd quote cannot start a sale. A source that cannot be read never fires it.
+- **Conditions.** A stop-loss level, a take-profit level, a trailing stop, the holder alarm, or any mix. Any one of them starts the exit, so a take-profit and a stop-loss on one run cancel each other. Write it as a rule ("sell all my BONK within 6 hours if it drops below $0.00002", "sell half when it doubles", "exit WIF if it drops below $1 or rises above $2", "trailing stop 20%", "exit POPCAT if the whales start selling, watch it for 7 days") or set it in the plan form. A take-profit written as a multiple ("2x", "doubles") becomes a price in code from the report's price, not in the agent.
+- **Two sources.** A price level fires only when both the Coingecko pool price and a fresh Jupiter quote are past it, so a stale chart or one odd quote cannot start a sale. A source that cannot be read never fires it.
+- **Trailing high.** A trailing stop measures from the highest of the price when the run was armed, every hourly check, and the closes of Coingecko hourly candles since arming. Closes, not wicks, so one spike does not drag the stop up, and a missed tick does not lose the peak. Each check records the high it used.
+- **Take-profit ladder.** The plan page can arm several rungs at once, such as 25% at 1.5x, 25% at 2x and 25% at 3x, with an optional stop on every rung. Each rung is its own armed paper run in one group (`/exit/<groupId>`), sells its own share of the position from the report, and passes the usual seven checks when it fires. Rungs must sit above the current price, go up in order and sell at most the whole position. `POST /api/ladder` does the same from code.
 - **Every hour.** The hourly tick checks the trigger and writes what it saw, so the run page and the desk log show the last check with both prices and the holder change.
 - **When it fires.** The exit is planned again from that hour at the current pool price, the deadline counts from then, and the reason is recorded with the new plan. The first due sale goes straight through the usual seven checks. A holder trigger acknowledges the holder alarm, because selling into it is what was asked for.
 - **When it does not.** If the watch window (up to 30 days) ends first, the run finishes without selling. Telegram followers get a message either way.
@@ -216,7 +218,7 @@ packages/engine     application services: report, plan, tranche runner, backtest
 packages/core       pure functions, no I/O, no clock reads: impact curve, days to exit, holder race,
                     planner, guard chain, fill benchmark, backtest, event reducer, grounding check
 packages/adapters   Coingecko gateway, Jupiter, Solana RPC, event store (file or Supabase)
-packages/evals      35 rule sentences, 20 replayed exits, grounding checks
+packages/evals      42 rule sentences, 20 replayed exits, grounding checks
 ```
 
 Patterns: gateway with cache-aside for Coingecko, a provenance envelope on every outside value, the specification pattern for mandate rules, a chain of responsibility for the guards, a saga for the tranche runner (each step can retry, pause or abort), and event sourcing (an append-only events table; run state is rebuilt from events).
