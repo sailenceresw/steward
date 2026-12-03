@@ -50,7 +50,7 @@ export const GET = handleAction(async (req: Request, ctx: Ctx) => {
 
 /** Builds the next live tranche for the run's own wallet to sign and send. */
 export const POST = handleAction(async (req: Request, ctx: Ctx) => {
-  rateLimit(req, "blink", 10, 60_000);
+  await rateLimit(req, "blink", 10, 60_000);
   const { runId } = await ctx.params;
   const { account } = await req.json().catch(() => ({}));
   if (typeof account !== "string" || !SOLANA_ADDRESS.test(account)) throw new ApiError(400, "Missing wallet account");

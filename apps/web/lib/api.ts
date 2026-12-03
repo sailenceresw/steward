@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkLimit, getRateStore, refusalMessage } from "@steward/adapters";
 import { assertRunOwner, loadRun } from "@steward/engine";
 
 export function ok(data: unknown, status = 200) {
@@ -31,25 +32,19 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
 
 export const SOLANA_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
-const hits = new Map<string, number[]>();
+/** The caller's IP as Vercel reports it, or "local" in development. */
+export function callerIp(req: Request): string {
+  return req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+}
 
 /**
- * Per-address limit for routes that spend the Coingecko, Jupiter or Anthropic quota. It is kept
- * in memory, so each server instance counts on its own; a Vercel firewall rate limit rule gives
- * one limit across instances.
+ * Limit for routes that spend the Coingecko, Jupiter or Anthropic quota: per caller, then a
+ * daily budget per route shared by every caller. On a deploy with Supabase the counts are kept
+ * in the database, so every server instance sees the same numbers.
  */
-export function rateLimit(req: Request, bucket: string, max: number, windowMs: number): void {
-  const ip = req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  const key = `${bucket}:${ip}`;
-  const now = Date.now();
-  const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-  if (recent.length >= max) {
-    const wait = Math.ceil((windowMs - (now - recent[0])) / 1000);
-    throw new ApiError(429, `Too many requests. Try again in ${wait} seconds.`);
-  }
-  recent.push(now);
-  hits.set(key, recent);
-  if (hits.size > 10_000) for (const [k, v] of hits) if (v.every((t) => now - t >= windowMs)) hits.delete(k);
+export async function rateLimit(req: Request, bucket: string, max: number, windowMs: number): Promise<void> {
+  const outcome = await checkLimit(getRateStore(), { caller: callerIp(req), bucket, max, windowMs });
+  if (!outcome.allowed) throw new ApiError(429, refusalMessage(outcome));
 }
 
 /** Loads the run and checks the owner token sent by the browser that created it. */

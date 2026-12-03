@@ -10,7 +10,7 @@ export const OPTIONS = actionOptions;
 
 /** The Blink client posts here after the wallet sent the transaction. */
 export const POST = handleAction(async (req: Request, ctx: { params: Promise<{ runId: string }> }) => {
-  rateLimit(req, "blink-confirm", 20, 60_000);
+  await rateLimit(req, "blink-confirm", 20, 60_000);
   const { runId } = await ctx.params;
   const { account, signature } = await req.json().catch(() => ({}));
   if (typeof account !== "string" || !SOLANA_ADDRESS.test(account)) throw new ApiError(400, "Missing wallet account");
