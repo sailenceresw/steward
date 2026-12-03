@@ -1,5 +1,6 @@
 import {
   derive,
+  effectiveTaxBps,
   executionCostBps,
   marketPriceFor,
   summarizeExecution,
@@ -7,8 +8,10 @@ import {
   type ExecutionRow,
   type ExecutionTotals,
   type Source,
+  type Sourced,
   type SwapLeg,
   type TokenLeak,
+  type TransferFee,
 } from "@steward/core";
 import { getAdapters, mapLimit, NATIVE_SOL, STABLE_MINTS, WSOL_MINT } from "@steward/adapters";
 
@@ -68,9 +71,11 @@ export async function buildExecutionReport(wallet: string, opts: { days?: number
   const checked = [...legs].sort((x, y) => y.volumeUsd - x.volumeUsd).slice(0, limit);
 
   const symbols = new Map<string, string>();
+  const taxes = new Map<string, Sourced<TransferFee>>();
   await mapLimit([...new Set(checked.map((l) => l.mint))], 4, async (mint) => {
-    const info = await a.coingecko.tokenInfo(mint).catch(() => null);
+    const [info, fee] = await Promise.all([a.coingecko.tokenInfo(mint).catch(() => null), Promise.resolve().then(() => a.solana.transferFee(mint)).catch(() => null)]);
     symbols.set(mint, info?.symbol && info.symbol !== "?" ? info.symbol : `${mint.slice(0, 4)}…`);
+    if (fee) taxes.set(mint, fee);
   });
 
   const sources: Source[] = [trades.source];
@@ -89,7 +94,13 @@ export async function buildExecutionReport(wallet: string, opts: { days?: number
       const market = derive("vwap.others", m.priceUsd, [pool], at, { unit: "price", label: `Market price, other trades in ${w <= 120 ? "the same minute" : "15 minutes"}`, key: k });
       const bps = derive("executionCostBps", costBps, [fill, market], at, { unit: "bps", label: "Cost against the market", key: k });
       const usd = derive("executionCostUsd", (costBps / 10_000) * leg.volumeUsd, [bps, trades], at, { unit: "usd", label: "Cost in dollars", key: k });
-      return { row: { ...leg, symbol, marketPriceUsd: m.priceUsd, windowSeconds: w, tradeCount: m.tradeCount, costBps, costUsd: usd.value, values: [fill, market, bps, usd] } as ExecutionRow };
+      const values: Sourced<unknown>[] = [fill, market, bps, usd];
+      // The token's own transfer tax, charged on top of whatever the swap paid the market.
+      const fee = taxes.get(leg.mint);
+      const taxBps = fee ? effectiveTaxBps(leg.tokens, fee.value) : 0;
+      const taxUsd = (taxBps / 10_000) * leg.volumeUsd;
+      if (fee && taxBps > 0) values.push(derive("transferTaxUsd", taxUsd, [fee, trades], at, { unit: "usd", label: `Transfer tax (${fee.value.bps / 100}%)`, key: k }));
+      return { row: { ...leg, symbol, marketPriceUsd: m.priceUsd, windowSeconds: w, tradeCount: m.tradeCount, costBps, costUsd: usd.value, taxBps, taxUsd, values } as ExecutionRow };
     }
     return { unpriced: { ...leg, symbol, reason: "no other trades in this pool within 15 minutes" } };
   });

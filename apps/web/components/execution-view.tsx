@@ -98,7 +98,7 @@ export function ExecutionView({ wallet }: { wallet: string }) {
           </div>
         ) : (
           <>
-            <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <section className={`grid gap-3 sm:grid-cols-2 ${t.taxUsd > 0 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
               <Kpi label="Swaps checked" hint={`${t.priced} priced${r.notChecked ? `; the largest of ${formatValue(t.swaps + r.notChecked, "count")} swaps` : ""}`}>
                 {formatValue(t.swaps, "count")}
               </Kpi>
@@ -108,6 +108,11 @@ export function ExecutionView({ wallet }: { wallet: string }) {
               <Kpi label="Cost against the market" tone={t.costUsd > 0 ? "bad" : "good"} hint={t.costUsd > 0 ? "lost to slippage, fees and timing" : "you beat the other trades on net"}>
                 {formatValue(t.costUsd, "usd")}
               </Kpi>
+              {t.taxUsd > 0 ? (
+                <Kpi label="Transfer tax" tone="warn" hint="charged by the tokens themselves, apart from execution">
+                  {formatValue(t.taxUsd, "usd")}
+                </Kpi>
+              ) : null}
               <Kpi label="Median swap" tone={(t.medianCostBps ?? 0) > 50 ? "bad" : (t.medianCostBps ?? 0) > 0 ? "warn" : "good"} hint="half the swaps cost more than this">
                 {t.medianCostBps === null ? "n/a" : formatValue(t.medianCostBps, "bps")}
               </Kpi>
@@ -141,6 +146,7 @@ export function ExecutionView({ wallet }: { wallet: string }) {
                     <div className="text-right num">
                       <div className={`font-semibold ${costTone(k.costBps)}`}>{formatValue(k.costUsd, "usd")}</div>
                       <div className="text-xs text-muted">{formatValue(k.costBps, "bps")}</div>
+                      {k.taxUsd > 0 ? <div className="text-xs text-warn">+{formatValue(k.taxUsd, "usd")} tax</div> : null}
                     </div>
                   </div>
                 ))}

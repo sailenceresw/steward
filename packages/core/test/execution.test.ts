@@ -30,4 +30,14 @@ describe("execution quality", () => {
     expect(totals.worst).toEqual({ txHash: "t2", symbol: "A", costUsd: 30, costBps: 300 });
     expect(byToken.map((t) => [t.mint, t.costUsd, t.costBps])).toEqual([["A", 40, 200], ["B", -10, -50]]);
   });
+
+  it("keeps a token's transfer tax apart from execution cost, in totals and per token", () => {
+    const row = (mint: string, costBps: number, volumeUsd: number, taxBps: number) =>
+      ({ mint, symbol: mint, costBps, volumeUsd, costUsd: (costBps / 10_000) * volumeUsd, taxBps, taxUsd: (taxBps / 10_000) * volumeUsd, txHash: mint }) as ExecutionRow;
+    const { totals, byToken } = summarizeExecution([row("Z", 50, 1000, 300), row("A", 100, 1000, 0)], 0);
+    expect(totals.costUsd).toBeCloseTo(15);
+    expect(totals.taxUsd).toBeCloseTo(30);
+    expect(byToken.find((t) => t.mint === "Z")).toMatchObject({ taxUsd: 30, taxBps: 300 });
+    expect(byToken.find((t) => t.mint === "A")).toMatchObject({ taxUsd: 0, taxBps: 0 });
+  });
 });
