@@ -1,6 +1,7 @@
 import { ImpactCurve, type CurvePoint } from "./impact";
 import { daysToExit, haircutBps, holderRace, realisableValue, volumeProfile } from "./metrics";
 import { derive } from "./provenance";
+import { applyTransferFee, quoteShowsTax, type TransferFee } from "./tax";
 import type { Candle, Holder, Quote, Sourced } from "./types";
 
 export type HoldingInputs = {
@@ -30,6 +31,8 @@ export type HoldingInputs = {
     gtScore: Sourced<number | null> | null;
   };
   pnl: { realized: Sourced<number | null>; unrealized: Sourced<number | null> } | null;
+  /** Token-2022 transfer tax read from the mint. Absent or null when the token charges none. */
+  transferFee?: Sourced<TransferFee> | null;
   errors: string[];
 };
 
@@ -60,6 +63,8 @@ export type HoldingReport = {
     holderSellers: Sourced<number> | null;
     realizedPnl: Sourced<number | null> | null;
     unrealizedPnl: Sourced<number | null> | null;
+    /** Absent on reports built before transfer tax was read. */
+    transferTax?: Sourced<number> | null;
   };
   holderAlarm: boolean;
   flags: Array<{ code: string; text: string; valueId?: string }>;
@@ -100,12 +105,23 @@ export function buildHoldingReport(inp: HoldingInputs, params: ReportParams, at:
   const fullQuoteSourced = inp.quotes.find((q) => q.value === fullSizeQuote) ?? null;
   const k = inp.mint;
 
-  const realisable = derive("realisableValue", realisableUsd, [fullQuoteSourced], at, {
+  const fee = inp.transferFee?.value ?? null;
+  const taxed = applyTransferFee(realisableUsd, positionTokens, fee, fee ? quoteShowsTax(quoteValues, inp.priceUsd.value, fee) : null);
+
+  const realisable = derive("realisableValue", taxed.realisableUsd, [fullQuoteSourced, inp.transferFee], at, {
     unit: "usd",
-    label: "Realisable value",
+    label: taxed.method === "subtracted" ? "Realisable value, after transfer tax" : "Realisable value",
     key: k,
   });
-  const haircut = derive("haircutBps", haircutBps(inp.markedUsd.value, realisableUsd), [inp.markedUsd, realisable], at, {
+  const transferTax =
+    fee && inp.transferFee
+      ? derive("transferTaxUsd", taxed.taxUsd, [inp.transferFee, fullQuoteSourced], at, {
+          unit: "usd",
+          label: taxed.method === "already_in_quote" ? "Transfer tax on a full sale (already in Jupiter's quote)" : "Transfer tax on a full sale (subtracted)",
+          key: k,
+        })
+      : null;
+  const haircut = derive("haircutBps", haircutBps(inp.markedUsd.value, taxed.realisableUsd), [inp.markedUsd, realisable], at, {
     unit: "bps",
     label: "Haircut vs marked",
     key: k,
@@ -174,6 +190,12 @@ export function buildHoldingReport(inp: HoldingInputs, params: ReportParams, at:
   if (sec.honeypot && sec.honeypot.value === "yes")
     flags.push({ code: "honeypot", text: "Flagged as a possible honeypot", valueId: sec.honeypot.id });
   if (holderAlarm && holderDelta) flags.push({ code: "holder_race", text: "Top holders are cutting their share", valueId: holderDelta.id });
+  if (fee && transferTax)
+    flags.push({
+      code: "transfer_tax",
+      text: `The token takes a ${fee.bps / 100}% transfer tax from every sale${taxed.method === "already_in_quote" ? "; Jupiter's quote already prices it in" : ", taken off realisable value"}`,
+      valueId: transferTax.id,
+    });
   if (realisable.value === null) flags.push({ code: "no_route", text: "No Jupiter route for the full position" });
   if (haircut.value !== null && haircut.value > 500)
     flags.push({ code: "thin", text: "Selling all at once loses a large share to impact", valueId: haircut.id });
@@ -196,6 +218,7 @@ export function buildHoldingReport(inp: HoldingInputs, params: ReportParams, at:
     holderSellers,
     realizedPnl: inp.pnl?.realized ?? null,
     unrealizedPnl: inp.pnl?.unrealized ?? null,
+    transferTax,
   };
 
   const evidence: Sourced<unknown>[] = [
@@ -203,6 +226,7 @@ export function buildHoldingReport(inp: HoldingInputs, params: ReportParams, at:
     ...inp.quotes,
     ...(inp.ohlcvHourly ? [{ ...inp.ohlcvHourly, value: `${inp.ohlcvHourly.value.length} hourly candles` }] : []),
     ...Object.values(sec).filter((v): v is Sourced<any> => !!v),
+    ...(inp.transferFee ? [inp.transferFee] : []),
   ];
 
   return {

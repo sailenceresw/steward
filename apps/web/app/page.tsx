@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { ArrowRight, ArrowUpRight, BarChart3, FileSearch, FlaskConical, Gauge, LineChart, ListChecks, Plug, Scale, Zap } from "lucide-react";
 import results from "@/data/results.json";
+import { TOOLS } from "@/lib/mcp";
 import { getReport, listRuns, recentActivity, recentReports } from "@steward/engine";
 import { loadConfig } from "@steward/adapters";
 import { ActivityFeed } from "@/components/activity-feed";
@@ -191,7 +192,7 @@ export default async function Home() {
           <code className="block overflow-x-auto whitespace-nowrap rounded-md border border-line bg-panel-2 px-3 py-2.5 font-mono text-[0.75rem] text-text">
             claude mcp add --transport http steward {MCP_URL}
           </code>
-          <p className="font-mono text-[0.65rem] text-faint">Tools: build_exit_report · get_exit_report · preview_exit_plan · preview_wallet_exit · run_status · list_recent · backtest_results</p>
+          <p className="font-mono text-[0.65rem] text-faint">Tools: {TOOLS.map((t) => t.name).join(" · ")}</p>
         </div>
       </Panel>
 

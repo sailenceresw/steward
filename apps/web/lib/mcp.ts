@@ -1,6 +1,6 @@
 import { formatValue, isArmed, watchEndsAt, type ExitReport, type HoldingReport, type RunState, type Sourced } from "@steward/core";
 import { parseIntent } from "@steward/agents";
-import { buildExecutionReport, buildExitReport, getReport, listRuns, loadRun, previewPlan, previewWalletExit, recentReports } from "@steward/engine";
+import { briefForWallet, buildExecutionReport, buildExitReport, getReport, listRuns, loadRun, previewPlan, previewWalletExit, recentReports } from "@steward/engine";
 import results from "@/data/results.json";
 import { SOLANA_ADDRESS } from "./api";
 
@@ -202,6 +202,20 @@ export const TOOLS: Tool[] = [
       const s = await loadRun(str(a.runId, "runId"));
       if (!s.mandate) throw new Error("No run with that runId");
       return run(s);
+    },
+  },
+  {
+    name: "weekly_brief",
+    title: "What changed in a wallet's exit picture",
+    description:
+      "Compares the two latest stored exit reports for a Solana wallet: paper value against what selling everything would bring, as a share, now and before, and for each token whether the top holders started or stopped selling, whether selling at once got much costlier, and whether a clean exit got slower or disappeared. Tokens new or no longer held are listed. Uses stored reports only, so it is instant and spends no API quota; build a fresh report first for an up-to-date comparison.",
+    inputSchema: { type: "object", properties: { wallet: { type: "string", description: "Solana wallet address" } }, required: ["wallet"] },
+    call: async (a) => {
+      const wallet = str(a.wallet, "wallet");
+      if (!SOLANA_ADDRESS.test(wallet)) throw new Error("wallet is not a Solana address");
+      const r = await briefForWallet(wallet, "", false);
+      if (!r) throw new Error("No stored exit report for this wallet. Call build_exit_report first.");
+      return r.brief;
     },
   },
   {

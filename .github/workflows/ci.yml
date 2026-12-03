@@ -28,3 +28,5 @@ jobs:
         run: pnpm evals
       - name: Build web app
         run: pnpm build
+      - name: Smoke test the built app (pages, Actions, MCP, refusals)
+        run: pnpm smoke
