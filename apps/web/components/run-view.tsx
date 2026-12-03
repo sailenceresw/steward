@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, BrainCircuit, CircleStop, FastForward, FileText, ListOrdered, OctagonX, Play, PenLine, ShieldCheck, ShieldOff, Sparkles, Users, Wand2 } from "lucide-react";
+import { ArrowLeft, BrainCircuit, SquareTerminal, CircleStop, FastForward, FileText, ListOrdered, OctagonX, Play, PenLine, ShieldCheck, ShieldOff, Sparkles, Users, Wand2 } from "lucide-react";
 import { formatValue, type RunState, type Sourced } from "@steward/core";
 import { loadRunToken } from "@/lib/run-token";
+import { ACTIONS, blockName, GUARD_NAMES } from "./labels";
+import { RunLog } from "./run-log";
 import { Timeline } from "./timeline";
 import { Badge, Banner, EmptyState, ProgressBar, Spinner, Stepper, TokenAvatar, utc, type Tone } from "./ui";
 import { Grounded, Val } from "./val";
@@ -27,22 +29,7 @@ const STATUS: Record<string, { tone: Tone; label: string }> = {
   skipped: { tone: "bad", label: "Skipped" },
 };
 
-const GUARD_NAMES: Record<string, string> = {
-  killSwitch: "Kill switch",
-  deadline: "Deadline",
-  priceGap: "Price check",
-  minPrice: "Price floor",
-  impactCap: "Impact limit",
-  participationCap: "Volume share",
-  holderAlarm: "Holder alarm",
-};
-/** Reasons a sale can be held back outside the seven checks. */
-const OTHER_BLOCKS: Record<string, string> = { minSize: "Under $1", jupiterOrder: "Jupiter order failed" };
-const blockName = (g: string) => GUARD_NAMES[g] ?? OTHER_BLOCKS[g] ?? g;
-
-const ACTIONS: Record<string, string> = { continue: "Continue", slow: "Slow down", speed_up: "Speed up", pause: "Pause", abort: "Abort" };
-
-type TabKey = "sales" | "checks" | "supervisor" | "report";
+type TabKey = "log" | "sales" | "checks" | "supervisor" | "report";
 
 function byLabel(values: Sourced<unknown>[] | undefined, label: string) {
   return values?.find((v) => v.label === label) ?? null;
@@ -54,7 +41,7 @@ export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabl
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [auto, setAuto] = useState(false);
-  const [tab, setTab] = useState<TabKey>("sales");
+  const [tab, setTab] = useState<TabKey>("log");
   const [summary, setSummary] = useState<{ text: string; by: string; values: Sourced<unknown>[] } | null>(null);
   const wallet = useWallet();
   const id = s.runId;
@@ -153,6 +140,7 @@ export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabl
   const avgPrice = s.soldTokens > 0 ? s.proceedsUsd / s.soldTokens : null;
 
   const TABS: Array<{ key: TabKey; label: string; Icon: typeof ListOrdered; count?: number }> = [
+    { key: "log", label: "Desk log", Icon: SquareTerminal },
     { key: "sales", label: "Sales", Icon: ListOrdered, count: s.tranches.length },
     { key: "checks", label: "Safety checks", Icon: ShieldCheck, count: s.guardLog.length },
     { key: "supervisor", label: "Supervisor", Icon: BrainCircuit, count: s.proposals.length },
@@ -177,8 +165,8 @@ export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabl
               <p className="mt-1 text-sm text-muted">“{s.ruleText}”</p>
             </div>
           </div>
-          <span className={`inline-flex items-center gap-2 rounded-full border border-line bg-panel px-3 py-1.5 text-sm font-medium`}>
-            <span className={`h-2 w-2 rounded-full ${status.tone === "good" ? "bg-good" : status.tone === "warn" ? "bg-warn" : status.tone === "bad" ? "bg-bad" : "bg-faint"} ${status.live ? "pulse" : ""}`} />
+          <span className="inline-flex items-center gap-2.5 rounded-md border border-line bg-panel px-3 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider">
+            <span className={`led ${status.tone === "good" ? "led-good" : status.tone === "warn" ? "led-warn" : status.tone === "bad" ? "led-bad" : ""} ${status.live ? "pulse" : ""}`} />
             {status.label}
           </span>
         </div>
@@ -333,6 +321,8 @@ export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabl
             </button>
           ))}
         </div>
+
+        {tab === "log" ? <RunLog s={s} /> : null}
 
         {tab === "sales" ? (
           <div className="overflow-x-auto">
