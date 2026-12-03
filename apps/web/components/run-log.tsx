@@ -1,10 +1,10 @@
-import { formatValue, type RunState } from "@steward/core";
+import { describeTrigger, formatValue, type RunState } from "@steward/core";
 import { ACTIONS, blockName } from "./labels";
 
 type Row = { at: string; tag: string; cls: string; text: React.ReactNode; detail?: string };
 
 /** Within one second a tick writes supervisor, then checks, then the fill. Newest first keeps that order reversed. */
-const STEP: Record<string, number> = { PLAN: 0, SUPERVISOR: 1, CHECKS: 2, HELD: 2, PAUSE: 2, SKIP: 2, SIGN: 3, FILL: 4, DONE: 5 };
+const STEP: Record<string, number> = { PLAN: 0, WATCH: 0, TRIGGER: 0.5, SUPERVISOR: 1, CHECKS: 2, HELD: 2, PAUSE: 2, SKIP: 2, SIGN: 3, FILL: 4, DONE: 5 };
 
 const time = (iso: string) => `${iso.slice(5, 10)} ${iso.slice(11, 19)}`;
 
@@ -12,7 +12,16 @@ const time = (iso: string) => `${iso.slice(5, 10)} ${iso.slice(11, 19)}`;
 export function RunLog({ s }: { s: RunState }) {
   const rows: Row[] = [];
   if (s.createdAt) {
-    rows.push({ at: s.createdAt, tag: "PLAN", cls: "text-accent-text", text: <>Mandate confirmed. {s.tranches.length} sales scheduled before the deadline.</> });
+    rows.push({
+      at: s.createdAt,
+      tag: "PLAN",
+      cls: "text-accent-text",
+      text: s.mandate?.trigger ? <>Mandate confirmed and armed. Nothing sells until it starts {describeTrigger(s.mandate.trigger)}.</> : <>Mandate confirmed. {s.tranches.length} sales scheduled before the deadline.</>,
+    });
+  }
+  if (s.lastWatch && !s.triggered) rows.push({ at: s.lastWatch.at, tag: "WATCH", cls: "text-warn", text: <>Trigger checked, not fired · {s.lastWatch.note}</> });
+  if (s.triggered) {
+    rows.push({ at: s.triggered.at, tag: "TRIGGER", cls: "text-good", text: <>Trigger fired · {s.triggered.reason}. {s.tranches.length} sales planned from this hour.</> });
   }
   for (const g of s.guardLog) {
     const n = g.trancheIndex + 1;

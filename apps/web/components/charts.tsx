@@ -200,6 +200,8 @@ export function RunPriceChart({
   const ticks: number[] = [];
   for (let t = Math.ceil(t0 / (step * 3_600_000)) * step * 3_600_000; t <= t1; t += step * 3_600_000) ticks.push(t);
   const tickLabel = (t: number) => (step < 24 ? `${new Date(t).toISOString().slice(11, 13)}:00` : new Date(t).toISOString().slice(5, 10));
+  // When the run started near the right edge, its labels go on the left so they stay inside the chart.
+  const startRight = x(startMs) > W * 0.6;
   const hi = hover.i !== null ? prices[hover.i] : null;
   const hiFills = hi ? marks.filter((m) => m.ts >= hi.ts - 1_800_000 && m.ts < hi.ts + 1_800_000) : [];
   return (
@@ -214,7 +216,7 @@ export function RunPriceChart({
         {startMs > t0 && startMs < t1 ? (
           <g>
             <line x1={x(startMs)} x2={x(startMs)} y1={PAD.t} y2={H - PAD.b} stroke="var(--line-strong)" strokeWidth={1} strokeDasharray="2 3" />
-            <text x={x(startMs) + 4} y={PAD.t + 8} fontSize={10.5} fill="var(--muted)" {...HALO}>
+            <text x={x(startMs) + (startRight ? -4 : 4)} y={PAD.t + 8} fontSize={10.5} textAnchor={startRight ? "end" : "start"} fill="var(--muted)" {...HALO}>
               run starts
             </text>
           </g>
@@ -222,7 +224,7 @@ export function RunPriceChart({
         {startPriceUsd ? (
           <g>
             <line x1={PAD.l} x2={W - PAD.r} y1={y(startPriceUsd)} y2={y(startPriceUsd)} stroke="var(--muted)" strokeWidth={1.5} strokeDasharray="5 4" />
-            <text x={W - PAD.r} y={y(startPriceUsd) - 6} fontSize={11} textAnchor="end" fill="var(--muted)" {...HALO}>
+            <text x={startRight ? PAD.l + 4 : W - PAD.r} y={y(startPriceUsd) - 6} fontSize={11} textAnchor={startRight ? "start" : "end"} fill="var(--muted)" {...HALO}>
               Price at the start
             </text>
           </g>

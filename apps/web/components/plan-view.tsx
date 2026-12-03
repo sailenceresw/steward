@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, CalendarClock, ChevronDown, FileText, MessageSquareText, Rocket, ShieldCheck, Wand2 } from "lucide-react";
-import { formatValue, type ExitPlan, type HoldingReport, type Mandate } from "@steward/core";
+import { ArrowLeft, ArrowRight, BellRing, CalendarClock, ChevronDown, FileText, MessageSquareText, Rocket, ShieldCheck, Wand2 } from "lucide-react";
+import { describeTrigger, formatValue, type ExitPlan, type HoldingReport, type Mandate } from "@steward/core";
 import { saveRunToken } from "@/lib/run-token";
 import { Timeline } from "./timeline";
 import { Badge, Banner, Spinner, Stepper, TokenAvatar, utc } from "./ui";
@@ -14,6 +14,15 @@ const EXAMPLES = [
   "get out of {S} within 3 days, never lose more than 2% to impact",
   "sell half my {S} over the next 48 hours, max 1% slippage, no more than 5% of volume",
   "exit {S} by end of week but not below $X",
+  "sell all my {S} within 6 hours if it drops below $T",
+];
+
+const WATCH = [
+  { h: 24, label: "1 day" },
+  { h: 72, label: "3 days" },
+  { h: 168, label: "1 week" },
+  { h: 336, label: "2 weeks" },
+  { h: 720, label: "30 days" },
 ];
 
 const DEADLINES = [
@@ -29,8 +38,9 @@ type IntentResponse =
 
 function describe(m: Mandate, symbol: string) {
   const parts = [`Sell ${Math.round(m.sellFraction * 100)}% of ${symbol} within ${m.deadlineHours} hours`, `max ${m.maxImpactBps / 100}% price impact`, `at most ${m.maxParticipationPct}% of hourly volume`];
-  if (m.minPriceUsd) parts.push(`not below $${m.minPriceUsd}`);
-  return parts.join(", ");
+  if (m.minPriceUsd) parts.push(`not below ${m.minPriceUsd}`);
+  const head = parts.join(", ");
+  return m.trigger ? `Wait ${m.trigger.watchHours < 48 ? `${m.trigger.watchHours} hours` : `${Math.round(m.trigger.watchHours / 24)} days`} and start ${describeTrigger(m.trigger)}. Then: ${head.charAt(0).toLowerCase()}${head.slice(1)}` : head;
 }
 
 function Slider({ label, value, display, min, max, step, onChange, help }: { label: string; value: number; display: string; min: number; max: number; step: number; onChange: (v: number) => void; help: string }) {
@@ -157,7 +167,7 @@ export function PlanView({ scanId, holding, liveEnabled }: { scanId: string; hol
             <textarea id="rule" aria-label="Your exit rule" className="input mt-3 min-h-[76px] resize-y" value={rule} onChange={(e) => setRule(e.target.value)} />
             <div className="mt-2.5 flex flex-wrap gap-2">
               {EXAMPLES.map((ex) => {
-                const text = ex.replace("{S}", holding.symbol).replace("$X", formatValue(price * 0.8, "price"));
+                const text = ex.replace("{S}", holding.symbol).replace("$X", formatValue(price * 0.8, "price")).replace("$T", formatValue(price * 0.85, "price"));
                 return (
                   <button key={ex} type="button" className="chip-btn" data-active={rule === text} onClick={() => setRule(text)}>
                     {text}
@@ -271,6 +281,56 @@ export function PlanView({ scanId, holding, liveEnabled }: { scanId: string; hol
                 </div>
                 <span className="text-[0.7rem] text-faint">Steward stops selling while the price is below this.</span>
               </label>
+              <fieldset className="sm:col-span-2 rounded-xl border border-line bg-panel-2 p-3.5">
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <input
+                    type="checkbox"
+                    checked={!!mandate.trigger}
+                    onChange={(e) => set({ trigger: e.target.checked ? { priceBelowUsd: Number((price * 0.8).toPrecision(4)), watchHours: 336 } : undefined })}
+                  />
+                  <BellRing size={14} className="text-accent" /> Wait for a trigger (stop-loss)
+                </label>
+                <p className="mt-1 text-[0.7rem] text-faint">Sell nothing now. Each hour Steward checks the trigger; when it fires, the exit is planned from that moment and the deadline counts from then.</p>
+                {mandate.trigger ? (
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <label className="block">
+                      <span className="label">Start when the price falls under</span>
+                      <div className="relative">
+                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-faint">$</span>
+                        <input
+                          className="input pl-6"
+                          type="number"
+                          step="any"
+                          min={0}
+                          value={mandate.trigger.priceBelowUsd ?? ""}
+                          placeholder={`off · now ${formatValue(price, "price")}`}
+                          onChange={(e) => set({ trigger: { ...mandate.trigger!, priceBelowUsd: e.target.value && Number(e.target.value) > 0 ? Number(e.target.value) : undefined } })}
+                        />
+                      </div>
+                      <span className="text-[0.7rem] text-faint">Both the Coingecko pool price and a Jupiter quote must be under it.</span>
+                    </label>
+                    <div className="space-y-3">
+                      <label className="flex items-start gap-2 text-sm">
+                        <input type="checkbox" className="mt-1" checked={!!mandate.trigger.onHolderAlarm} onChange={(e) => set({ trigger: { ...mandate.trigger!, onHolderAlarm: e.target.checked || undefined } })} />
+                        <span>
+                          Or when the top holders start selling
+                          <span className="block text-[0.7rem] text-faint">Their combined share drops past the holder alarm line over seven days.</span>
+                        </span>
+                      </label>
+                      <label className="block">
+                        <span className="label">Keep watching for</span>
+                        <select className="input" value={mandate.trigger.watchHours} onChange={(e) => set({ trigger: { ...mandate.trigger!, watchHours: Number(e.target.value) } })}>
+                          {WATCH.map((w) => (
+                            <option key={w.h} value={w.h}>
+                              {w.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+                ) : null}
+              </fieldset>
               <div>
                 <span className="label">Mode</span>
                 <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-panel-2 p-1" role="radiogroup" aria-label="Mode">
@@ -405,9 +465,14 @@ export function PlanView({ scanId, holding, liveEnabled }: { scanId: string; hol
                   <div className="skeleton h-4 w-2/3" />
                 </div>
               )}
+              {mandate.trigger && plan && plan.tranches.length > 0 ? (
+                <Banner tone="info" title="Armed, not selling yet">
+                  These numbers show the plan if the trigger fired now. When it fires, Steward plans again at that moment's price.
+                </Banner>
+              ) : null}
               {error ? <Banner tone="bad">{error}</Banner> : null}
               <button className={`btn btn-lg w-full ${mandate.mode === "live" ? "btn-solid-danger" : "btn-primary"}`} onClick={confirm} disabled={!!busy || planning || !plan || plan.tranches.length === 0}>
-                {busy === "confirm" ? <Spinner /> : <Rocket size={16} />} {busy === "confirm" ? "Starting" : mandate.mode === "live" ? "Start live exit" : "Start paper exit"}
+                {busy === "confirm" ? <Spinner /> : <Rocket size={16} />} {busy === "confirm" ? "Starting" : `${mandate.trigger ? "Arm" : "Start"} ${mandate.mode === "live" ? "live" : "paper"} exit`}
                 {busy !== "confirm" ? <ArrowRight size={16} /> : null}
               </button>
               <p className="text-center text-[0.7rem] text-faint">
