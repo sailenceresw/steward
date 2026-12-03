@@ -89,7 +89,7 @@ export default async function Home() {
                   <Link href={`/report/${r.scanId}`} className="group flex items-center justify-between gap-3 px-5 py-3 hover:bg-panel-2">
                     <span>
                       <span className="font-mono text-sm">{shortAddr(r.wallet)}</span>
-                      <span className="ml-2 text-xs text-muted">{r.holdings} holdings</span>
+                      {r.holdings !== null ? <span className="ml-2 text-xs text-muted">{plural(r.holdings, "holding")}</span> : null}
                     </span>
                     <span className="flex items-center gap-2 text-xs text-faint">
                       {ago(r.builtAt)}

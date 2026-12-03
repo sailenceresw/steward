@@ -83,16 +83,23 @@ export async function createRun(args: { scanId: string; mandate: Mandate; ruleTe
   return { runId, ownerToken, preview };
 }
 
+/** Ids of runs that have finished. Reads run ids only, so it stays cheap with many runs. */
+export async function finishedRunIds(): Promise<Set<string>> {
+  return new Set((await getAdapters().store.listSummaries("run_finished", 20_000, {})).map((r) => r.run_id));
+}
+
 export async function listRuns(limit = 50) {
   const store = getAdapters().store;
-  const created = await store.listByType("plan_created", limit);
-  const finished = new Set((await store.listByType("run_finished", 500)).map((e) => e.run_id));
-  return created.map((e) => ({
-    runId: e.run_id,
-    symbol: e.payload.context?.symbol as string,
-    wallet: e.payload.context?.wallet as string,
-    createdAt: e.created_at,
-    tranches: e.payload.plan?.tranches?.length as number,
-    finished: finished.has(e.run_id),
+  const [created, finished] = await Promise.all([
+    store.listSummaries("plan_created", limit, { symbol: ["context", "symbol"], wallet: ["context", "wallet"], tranches: ["plan", "tranches"] }),
+    finishedRunIds(),
+  ]);
+  return created.map((r) => ({
+    runId: r.run_id,
+    symbol: String(r.symbol ?? "?"),
+    wallet: String(r.wallet ?? ""),
+    createdAt: r.created_at,
+    tranches: Array.isArray(r.tranches) ? r.tranches.length : 0,
+    finished: finished.has(r.run_id),
   }));
 }
