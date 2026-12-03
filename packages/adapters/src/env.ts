@@ -3,6 +3,13 @@ export type StewardConfig = {
   coingeckoBaseUrl: string;
   anthropicApiKey: string | null;
   model: string;
+  /** Vercel AI Gateway key. Not needed on a Vercel deployment, which signs in with its OIDC token. */
+  aiGatewayApiKey: string | null;
+  /**
+   * How the agents reach a model, first match wins: an Anthropic key, an AI Gateway key, or the
+   * deployment's own Vercel OIDC token. Null means the rule-based fallbacks run.
+   */
+  ai: { route: "anthropic" | "gateway-key" | "gateway-oidc"; model: string } | null;
   jupiterApiKey: string | null;
   solanaRpcUrl: string;
   supabaseUrl: string | null;
@@ -24,12 +31,28 @@ function opt(name: string): string | null {
   return v ? v : null;
 }
 
+/** Default model through the AI Gateway: Sonnet makes the free monthly credit go further. */
+export const GATEWAY_DEFAULT_MODEL = "anthropic/claude-sonnet-5";
+
+function aiRoute(): StewardConfig["ai"] {
+  const model = opt("STEWARD_MODEL");
+  if (opt("ANTHROPIC_API_KEY")) return { route: "anthropic", model: model ?? "claude-opus-5-5" };
+  // Gateway model ids carry the provider: "anthropic/claude-sonnet-5".
+  const gatewayModel = model?.includes("/") ? model : (opt("STEWARD_GATEWAY_MODEL") ?? GATEWAY_DEFAULT_MODEL);
+  if (opt("AI_GATEWAY_API_KEY")) return { route: "gateway-key", model: gatewayModel };
+  if (opt("VERCEL") && opt("STEWARD_AI_GATEWAY") !== "off") return { route: "gateway-oidc", model: gatewayModel };
+  return null;
+}
+
 export function loadConfig(): StewardConfig {
+  const ai = aiRoute();
   return {
     coingeckoApiKey: opt("COINGECKO_API_KEY"),
     coingeckoBaseUrl: opt("COINGECKO_BASE_URL") ?? "https://pro-api.coingecko.com/api/v3",
     anthropicApiKey: opt("ANTHROPIC_API_KEY"),
-    model: opt("STEWARD_MODEL") ?? "claude-opus-5-5",
+    model: ai?.model ?? opt("STEWARD_MODEL") ?? "claude-opus-5-5",
+    aiGatewayApiKey: opt("AI_GATEWAY_API_KEY"),
+    ai,
     jupiterApiKey: opt("JUPITER_API_KEY"),
     solanaRpcUrl: opt("SOLANA_RPC_URL") ?? "https://api.mainnet-beta.solana.com",
     supabaseUrl: opt("SUPABASE_URL"),
