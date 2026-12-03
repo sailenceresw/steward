@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, BarChart3, BellRing, Layers, ChevronDown, Copy, FlaskConical, Info, RefreshCw, Sparkles, TriangleAlert, Users, Wand2 } from "lucide-react";
+import { ArrowRight, BarChart3, BellRing, Gauge, Layers, ChevronDown, Copy, FlaskConical, Info, RefreshCw, Sparkles, TriangleAlert, Users, Wand2 } from "lucide-react";
 import { exitScore, formatValue, type ExitReport, type HoldingReport, type Sourced } from "@steward/core";
 import { PoolPayChart } from "./charts";
 import { Panel } from "./desk";
@@ -420,6 +420,9 @@ export function ReportView({ report, watchLink = null }: { report: ExitReport; w
                 <BellRing size={14} /> Watch on Telegram
               </a>
             ) : null}
+            <Link href={`/execution/${report.wallet}`} className="btn" title="This wallet's swaps over the last 30 days, scored against the market in the same pool and minute">
+              <Gauge size={14} /> What past swaps cost
+            </Link>
             <Link href="/" className="btn">
               <RefreshCw size={14} /> Check another wallet
             </Link>

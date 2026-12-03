@@ -1,6 +1,6 @@
 import { formatValue, isArmed, watchEndsAt, type ExitReport, type HoldingReport, type RunState, type Sourced } from "@steward/core";
 import { parseIntent } from "@steward/agents";
-import { buildExitReport, getReport, listRuns, loadRun, previewPlan, previewWalletExit, recentReports } from "@steward/engine";
+import { buildExecutionReport, buildExitReport, getReport, listRuns, loadRun, previewPlan, previewWalletExit, recentReports } from "@steward/engine";
 import results from "@/data/results.json";
 import { SOLANA_ADDRESS } from "./api";
 
@@ -202,6 +202,42 @@ export const TOOLS: Tool[] = [
       const s = await loadRun(str(a.runId, "runId"));
       if (!s.mandate) throw new Error("No run with that runId");
       return run(s);
+    },
+  },
+  {
+    name: "execution_report",
+    title: "What a wallet's swaps cost",
+    description:
+      "Scores the largest (up to 50) of a Solana wallet's swaps in long-tail tokens over the last 30 days against the market: each swap's price against the volume-weighted price of every other trade in the same pool from two minutes before to one minute after it (fifteen minutes when that is empty). Returns the cost per swap in bps and USD, totals, the median, the worst swap and the tokens that leaked the most. Swaps with no nearby trades are listed as unpriced. Reads Coingecko only; takes about ten seconds.",
+    inputSchema: { type: "object", properties: { wallet: { type: "string", description: "Solana wallet address" } }, required: ["wallet"] },
+    heavy: true,
+    call: async (a) => {
+      const wallet = str(a.wallet, "wallet");
+      if (!SOLANA_ADDRESS.test(wallet)) throw new Error("wallet is not a Solana address");
+      const r = await buildExecutionReport(wallet);
+      return {
+        wallet: r.wallet,
+        window: { from: r.from, to: r.to, truncated: r.truncated, tradesRead: r.tradesRead },
+        totals: r.totals,
+        byToken: r.byToken,
+        swaps: r.rows.map((x) => ({
+          at: new Date(x.ts * 1000).toISOString(),
+          tx: x.txHash,
+          token: x.symbol,
+          mint: x.mint,
+          side: x.side,
+          volumeUsd: x.volumeUsd,
+          priceUsd: x.priceUsd,
+          marketPriceUsd: x.marketPriceUsd,
+          marketTrades: x.tradeCount,
+          windowSeconds: x.windowSeconds,
+          costBps: x.costBps,
+          costUsd: x.costUsd,
+        })),
+        unpriced: r.unpriced.map((u) => ({ tx: u.txHash, token: u.symbol, side: u.side, reason: u.reason })),
+        notChecked: r.notChecked,
+        link: `/execution/${r.wallet}`,
+      };
     },
   },
   {

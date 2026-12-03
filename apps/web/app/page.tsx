@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { ArrowRight, ArrowUpRight, BarChart3, FileSearch, FlaskConical, LineChart, ListChecks, Plug, Scale, Zap } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, FileSearch, FlaskConical, Gauge, LineChart, ListChecks, Plug, Scale, Zap } from "lucide-react";
 import results from "@/data/results.json";
 import { getReport, listRuns, recentActivity, recentReports } from "@steward/engine";
 import { loadConfig } from "@steward/adapters";
@@ -253,7 +253,7 @@ export default async function Home() {
         </Panel>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-2">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       <Link href="/results" className="card card-hover group flex items-center justify-between gap-4 p-4 sm:p-5">
         <span className="flex items-center gap-3">
           <span className="grid h-9 w-9 place-items-center rounded-md border border-line bg-panel-2 text-bad">
@@ -280,6 +280,20 @@ export default async function Home() {
         </span>
         <ArrowRight size={16} className="text-muted transition-transform group-hover:translate-x-0.5" />
       </Link>
+      {chartFrom ? (
+        <Link href={`/execution/${chartFrom.wallet}`} className="card card-hover group flex items-center justify-between gap-4 p-4 sm:p-5">
+          <span className="flex items-center gap-3">
+            <span className="grid h-9 w-9 place-items-center rounded-md border border-line bg-panel-2 text-warn">
+              <Gauge size={16} />
+            </span>
+            <span>
+              <span className="block text-sm font-semibold">What did past swaps cost?</span>
+              <span className="block text-xs text-muted">Every swap a wallet made in 30 days, held against the same pool that minute. Opens on {shortAddr(chartFrom.wallet)}.</span>
+            </span>
+          </span>
+          <ArrowRight size={16} className="text-muted transition-transform group-hover:translate-x-0.5" />
+        </Link>
+      ) : null}
       </section>
     </div>
   );

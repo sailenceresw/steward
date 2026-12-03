@@ -14,3 +14,4 @@ export * from "./backtest";
 export * from "./report";
 export * from "./charts";
 export * from "./trigger";
+export * from "./execution";
