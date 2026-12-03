@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, BarChart3, ChevronDown, Copy, FlaskConical, Info, RefreshCw, Sparkles, TriangleAlert, Users, Wand2 } from "lucide-react";
-import { formatValue, type ExitReport, type HoldingReport, type Sourced } from "@steward/core";
+import { ArrowRight, BarChart3, Layers, ChevronDown, Copy, FlaskConical, Info, RefreshCw, Sparkles, TriangleAlert, Users, Wand2 } from "lucide-react";
+import { exitScore, formatValue, type ExitReport, type HoldingReport, type Sourced } from "@steward/core";
+import { Panel } from "./desk";
 import { Badge, Banner, EmptyState, exitVerdict, Kpi, shortAddr, Spinner, Stepper, TokenAvatar } from "./ui";
 import { Grounded, Val } from "./val";
 
@@ -96,7 +97,7 @@ function HoldingCard({ h, scanId, open, onToggle, notes, onAnalyst }: { h: Holdi
   const verdict = exitVerdict(v.daysToExit.value as number | null, v.haircut.value as number | null);
   const haircut = v.haircut.value as number | null;
   return (
-    <article className={`card card-hover overflow-hidden ${open ? "ring-1 ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]" : ""}`}>
+    <article id={`h-${h.mint}`} className={`card card-hover scroll-mt-28 overflow-hidden ${open ? "ring-1 ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]" : ""}`}>
       <div className="p-4 sm:p-5">
         <div className="flex flex-wrap items-start gap-3">
           <TokenAvatar symbol={h.symbol} mint={h.mint} />
@@ -236,6 +237,93 @@ function HoldingCard({ h, scanId, open, onToggle, notes, onAnalyst }: { h: Holdi
   );
 }
 
+/** Ranks holdings from easiest exit (1) to hardest. Holdings without the inputs get no rank. */
+function ranks(holdings: HoldingReport[]) {
+  const oneShot = new Map<string, number>();
+  const steward = new Map<string, number>();
+  const withImpact = holdings.filter((h) => typeof h.values.impactAtFull.value === "number");
+  [...withImpact].sort((a, b) => (a.values.impactAtFull.value as number) - (b.values.impactAtFull.value as number)).forEach((h, i) => oneShot.set(h.mint, i + 1));
+  const score = (h: HoldingReport) =>
+    exitScore({
+      impactBps: h.values.impactAtFull.value as number,
+      daysToExit: (h.values.daysToExit.value as number | null) ?? Infinity,
+      holderDeltaPp: h.values.holderDelta?.value ?? null,
+    });
+  [...withImpact].sort((a, b) => score(a) - score(b)).forEach((h, i) => steward.set(h.mint, i + 1));
+  return { oneShot, steward };
+}
+
+function ExitLadder({ report, onPick }: { report: ExitReport; onPick: (mint: string) => void }) {
+  const { oneShot, steward } = ranks(report.holdings);
+  const moved = report.holdings.filter((h) => oneShot.has(h.mint) && oneShot.get(h.mint) !== steward.get(h.mint)).length;
+  return (
+    <Panel
+      title="Exit ladder"
+      icon={<Layers size={13} />}
+      right={
+        <span className="font-mono text-[0.65rem] uppercase tracking-wider text-faint">
+          {moved > 0 ? <span className="text-warn">{moved} re-ranked</span> : "ranks agree"} · quote vs Steward
+        </span>
+      }
+    >
+      <div className="overflow-x-auto">
+        <table className="table min-w-[860px] num">
+          <thead>
+            <tr>
+              <th>Token</th>
+              <th className="!text-right">Marked</th>
+              <th className="!text-right">Sells at once</th>
+              <th className="!text-right">Impact, all now</th>
+              <th className="!text-right">Clean exit</th>
+              <th className="!text-right">Top holders 7d</th>
+              <th className="!text-center" title="Rank by Jupiter impact alone, 1 is easiest">Quote rank</th>
+              <th className="!text-center" title="Rank by impact plus days to exit plus holder race, 1 is easiest">Steward rank</th>
+              <th>Read</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.holdings.map((h) => {
+              const v = h.values;
+              const verdict = exitVerdict(v.daysToExit.value as number | null, v.haircut.value as number | null);
+              const q = oneShot.get(h.mint);
+              const st = steward.get(h.mint);
+              const shift = q && st ? st - q : 0;
+              return (
+                <tr key={h.mint} className="cursor-pointer" onClick={() => onPick(h.mint)}>
+                  <td>
+                    <span className="flex items-center gap-2.5">
+                      <TokenAvatar symbol={h.symbol} mint={h.mint} size={24} />
+                      <span className="font-semibold">{h.symbol}</span>
+                      {h.holderAlarm ? <Users size={12} className="text-bad" aria-label="Holders leaving" /> : null}
+                    </span>
+                  </td>
+                  <td className="text-right"><Val v={v.marked} /></td>
+                  <td className="text-right"><Val v={v.realisable} /></td>
+                  <td className="text-right"><Val v={v.impactAtFull} /></td>
+                  <td className="text-right"><Val v={v.daysToExit} fallback="no route" /></td>
+                  <td className="text-right"><Val v={v.holderDelta} /></td>
+                  <td className="text-center">{q ?? "n/a"}</td>
+                  <td className="text-center">
+                    {st ?? "n/a"}
+                    {shift !== 0 ? <span className={`ml-1 text-[0.65rem] ${shift > 0 ? "text-bad" : "text-good"}`}>{shift > 0 ? "▼" : "▲"}{Math.abs(shift)}</span> : null}
+                  </td>
+                  <td>
+                    <Badge tone={verdict.tone}>{verdict.label}</Badge>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="border-t border-line px-4 py-2.5 text-[0.7rem] text-faint">
+        Quote rank orders tokens by Jupiter price impact alone. Steward rank adds days to a clean exit and whether top holders are selling. A ▼ means the token is harder to exit
+        than its quote suggests. Click a row to open it.
+      </p>
+    </Panel>
+  );
+}
+
 export function ReportView({ report }: { report: ExitReport }) {
   const [open, setOpen] = useState<string | null>(report.holdings[0]?.mint ?? null);
   const [summary, setSummary] = useState<{ text: string; by: string } | null>(null);
@@ -347,6 +435,16 @@ export function ReportView({ report }: { report: ExitReport }) {
           <p className="mt-2 text-sm text-muted">A plain-English read of this wallet. The writer can only use figures from the report, so every number links back to its source.</p>
         )}
       </div>
+
+      {report.holdings.length > 1 ? (
+        <ExitLadder
+          report={report}
+          onPick={(mint) => {
+            setOpen(mint);
+            requestAnimationFrame(() => document.getElementById(`h-${mint}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+          }}
+        />
+      ) : null}
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2">
