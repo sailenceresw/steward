@@ -20,6 +20,7 @@ export const EVENT_TYPES = [
   "alert_subscribed",
   "alert_unsubscribed",
   "watch_alert",
+  "weekly_brief",
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
