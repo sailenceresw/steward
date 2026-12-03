@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { formatValue, type Tranche } from "@steward/core";
 
 type Item = Tranche & { status?: string };
@@ -12,6 +15,13 @@ const STATUS_COLOR: Record<string, string> = {
 
 /** Tranche sizes over time, with the pool's typical volume for each hour behind them. */
 export function Timeline({ tranches, start, deadline, profile }: { tranches: Item[]; start: string; deadline: string; profile?: number[] }) {
+  // The "now" marker is set after mount so the server and browser render the same markup.
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
   const t0 = Date.parse(start);
   const t1 = Date.parse(deadline);
   const span = Math.max(t1 - t0, 3_600_000);
@@ -32,15 +42,17 @@ export function Timeline({ tranches, start, deadline, profile }: { tranches: Ite
         ? hours.map((t) => {
             const v = profile[new Date(t).getUTCHours()] ?? 0;
             const h = (v / vmax) * (H - 20);
-            return <rect key={`v${t}`} x={x(t) - barW / 2} y={H - h} width={barW} height={h} fill="var(--line)" opacity={0.7} />;
+            return <rect key={`v${t}`} x={x(t) - barW / 2} y={H - h} width={barW} height={h} rx={2} fill="var(--panel-3)" />;
           })
         : null}
       {days.map((d) => (
         <g key={d}>
           <line x1={x(d)} x2={x(d)} y1={0} y2={H} stroke="var(--line)" strokeDasharray="3 3" />
-          <text x={x(d) + 3} y={H + 16} fontSize={10} fill="var(--muted)">
-            {new Date(d).toISOString().slice(5, 10)}
-          </text>
+          {x(d) < W - pad - 70 ? (
+            <text x={x(d) + 3} y={H + 16} fontSize={10} fill="var(--faint)">
+              {new Date(d).toISOString().slice(5, 10)}
+            </text>
+          ) : null}
         </g>
       ))}
       <line x1={pad} x2={W - pad} y1={H} y2={H} stroke="var(--muted)" strokeWidth={0.5} />
@@ -55,6 +67,15 @@ export function Timeline({ tranches, start, deadline, profile }: { tranches: Ite
           </g>
         );
       })}
+      {now !== null && now > t0 && now < t1 ? (
+        <g>
+          <line x1={x(now)} x2={x(now)} y1={12} y2={H} stroke="var(--accent-2)" strokeWidth={1.5} />
+          <text x={x(now)} y={10} fontSize={10} textAnchor="middle" fill="var(--accent-2)">
+            now
+          </text>
+        </g>
+      ) : null}
+      <line x1={W - pad} x2={W - pad} y1={0} y2={H} stroke="var(--bad)" strokeWidth={1} strokeDasharray="2 3" />
       <text x={W - pad} y={H + 16} fontSize={10} textAnchor="end" fill="var(--bad)">
         deadline
       </text>

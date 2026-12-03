@@ -1,74 +1,247 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useState } from "react";
+import { useState } from "react";
+import { ArrowRight, BarChart3, ChevronDown, Copy, FlaskConical, Info, RefreshCw, Sparkles, TriangleAlert, Users, Wand2 } from "lucide-react";
 import { formatValue, type ExitReport, type HoldingReport, type Sourced } from "@steward/core";
+import { Badge, Banner, EmptyState, exitVerdict, Kpi, shortAddr, Spinner, Stepper, TokenAvatar } from "./ui";
 import { Grounded, Val } from "./val";
 
 type Note = { text: string; severity: "info" | "warn" | "risk"; citedValueIds: string[] };
+type Notes = { notes: Note[]; evidence: Sourced<unknown>[]; by: string; toolsUsed: string[]; busy?: boolean; error?: string };
+
+const FLAG_NAMES: Record<string, string> = {
+  holder_race: "Holders leaving",
+  honeypot: "Honeypot risk",
+  mint_authority: "Mint authority",
+  freeze_authority: "Freeze authority",
+  thin: "Big hit if sold at once",
+  no_route: "No route",
+  unverified: "Unverified",
+};
 
 function HourBars({ hourly, busiest }: { hourly: number[]; busiest: number[] }) {
   const max = Math.max(...hourly, 1);
   const top = new Set(busiest.slice(0, 6));
   return (
     <div>
-      <div className="flex h-16 items-end gap-[2px]">
+      <div className="flex h-24 items-end gap-[3px]">
         {hourly.map((v, h) => (
           <div
             key={h}
             title={`${String(h).padStart(2, "0")}:00 UTC · ${formatValue(v, "usd")}`}
-            className={`flex-1 rounded-t-sm ${top.has(h) ? "bg-accent" : "bg-line"}`}
-            style={{ height: `${Math.max(2, (v / max) * 100)}%` }}
+            className="flex-1 rounded-t-[3px] transition-opacity hover:opacity-80"
+            style={{ height: `${Math.max(3, (v / max) * 100)}%`, background: top.has(h) ? "linear-gradient(180deg, var(--accent-2), var(--accent))" : "var(--panel-3)" }}
           />
         ))}
       </div>
-      <div className="mt-1 flex justify-between text-[0.65rem] text-muted">
-        <span>00 UTC</span>
-        <span>06</span>
-        <span>12</span>
-        <span>18</span>
-        <span>23</span>
+      <div className="mt-1.5 flex justify-between text-[0.65rem] text-faint">
+        <span>00:00</span>
+        <span>06:00</span>
+        <span>12:00</span>
+        <span>18:00</span>
+        <span>23:00 UTC</span>
+      </div>
+      <div className="mt-2 flex items-center gap-3 text-[0.7rem] text-muted">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-sm" style={{ background: "var(--accent)" }} /> Busiest hours, where tranches go
+        </span>
       </div>
     </div>
   );
 }
 
-function Curve({ h }: { h: HoldingReport }) {
-  if (!h.curve) return <p className="text-sm text-muted">No quotes.</p>;
+function ImpactCurve({ h }: { h: HoldingReport }) {
+  if (!h.curve) return <p className="text-sm text-muted">Jupiter returned no quotes for this token.</p>;
+  const pts = h.curve.points;
+  const max = Math.max(...pts.map((p) => p.impactBps), 1);
   return (
-    <table className="w-full text-xs">
-      <thead className="text-muted">
-        <tr>
-          <th className="text-left font-normal">Sell size</th>
-          <th className="text-right font-normal">Jupiter out</th>
-          <th className="text-right font-normal">Impact</th>
-        </tr>
-      </thead>
-      <tbody className="num">
-        {h.curve.points.map((p, i) => (
-          <tr key={i}>
-            <td>{formatValue(p.tokens, "tokens")}</td>
-            <td className="text-right">{formatValue(p.outUsd, "usd")}</td>
-            <td className="text-right">{formatValue(p.impactBps, "bps")}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="space-y-2">
+      {pts.map((p, i) => (
+        <div key={i} className="grid grid-cols-[72px_1fr_64px] items-center gap-2 text-xs num">
+          <span className="text-muted">{formatValue(p.tokens, "tokens")}</span>
+          <div className="h-2 overflow-hidden rounded-full bg-panel-3">
+            <div
+              className="h-full rounded-full"
+              style={{
+                width: `${Math.max(2, (p.impactBps / max) * 100)}%`,
+                background: p.impactBps > 500 ? "var(--bad)" : p.impactBps > 150 ? "var(--warn)" : "var(--good)",
+              }}
+            />
+          </div>
+          <span className="text-right">{formatValue(p.impactBps / 100, "pct")}</span>
+        </div>
+      ))}
+      <div className="grid grid-cols-[72px_1fr_64px] text-[0.65rem] text-faint">
+        <span>Sell size</span>
+        <span />
+        <span className="text-right">Price impact</span>
+      </div>
+    </div>
   );
 }
 
-function haircutTone(v: number | null) {
-  if (v === null) return "text-muted";
-  if (v > 500) return "text-bad";
-  if (v > 100) return "text-warn";
-  return "text-good";
+function Metric({ label, children, sub }: { label: string; children: React.ReactNode; sub?: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-[0.7rem] font-medium text-faint">{label}</div>
+      <div className="mt-0.5 truncate text-[0.95rem] font-semibold num">{children}</div>
+      {sub ? <div className="truncate text-[0.7rem] text-muted">{sub}</div> : null}
+    </div>
+  );
+}
+
+function HoldingCard({ h, scanId, open, onToggle, notes, onAnalyst }: { h: HoldingReport; scanId: string; open: boolean; onToggle: () => void; notes?: Notes; onAnalyst: () => void }) {
+  const v = h.values;
+  const verdict = exitVerdict(v.daysToExit.value as number | null, v.haircut.value as number | null);
+  const haircut = v.haircut.value as number | null;
+  return (
+    <article className={`card card-hover overflow-hidden ${open ? "ring-1 ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]" : ""}`}>
+      <div className="p-4 sm:p-5">
+        <div className="flex flex-wrap items-start gap-3">
+          <TokenAvatar symbol={h.symbol} mint={h.mint} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-base font-semibold">{h.symbol}</h3>
+              <Badge tone={verdict.tone}>{verdict.label}</Badge>
+              {h.holderAlarm ? (
+                <Badge tone="bad">
+                  <Users size={11} /> Holders leaving
+                </Badge>
+              ) : null}
+            </div>
+            <div className="truncate text-xs text-muted">{h.name}</div>
+          </div>
+          <div className="flex w-full gap-2 sm:w-auto">
+            <button className="btn flex-1 sm:flex-none" onClick={onToggle} aria-expanded={open}>
+              Details <ChevronDown size={15} className={`transition-transform ${open ? "rotate-180" : ""}`} />
+            </button>
+            <Link className="btn btn-primary flex-1 sm:flex-none" href={`/plan/${scanId}/${h.mint}`}>
+              Plan exit <ArrowRight size={15} />
+            </Link>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-panel-2 p-3.5 sm:grid-cols-4">
+          <Metric label="Marked value" sub={<>Price <Val v={v.price} /></>}>
+            <Val v={v.marked} />
+          </Metric>
+          <Metric
+            label="Sells for, all at once"
+            sub={
+              haircut !== null ? (
+                <span className={haircut > 500 ? "text-bad" : haircut > 100 ? "text-warn" : "text-good"}>
+                  {haircut > 0 ? "−" : "+"}
+                  {formatValue(Math.abs(haircut) / 100, "pct")} vs marked
+                </span>
+              ) : (
+                "no full-size route"
+              )
+            }
+          >
+            <Val v={v.realisable} fallback="No route" />
+          </Metric>
+          <Metric label="Clean exit takes" sub={<>at your limits</>}>
+            <Val v={v.daysToExit} fallback="No clean exit" />
+          </Metric>
+          <Metric label="Top holders, 7 days" sub={h.holderAlarm ? <span className="text-bad">cutting their share</span> : v.holderDelta ? "share change" : "no data"}>
+            {v.holderDelta ? <Val v={v.holderDelta} /> : <span className="text-muted">n/a</span>}
+          </Metric>
+        </div>
+
+        {h.flags.length ? (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {h.flags.map((f) => (
+              <Badge key={f.code} tone={f.code === "holder_race" || f.code === "honeypot" ? "bad" : "warn"} title={f.text}>
+                <TriangleAlert size={11} /> {FLAG_NAMES[f.code] ?? f.code.replace(/_/g, " ")}
+              </Badge>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      {open ? (
+        <div className="rise border-t border-line bg-[color-mix(in_srgb,var(--panel-2)_50%,var(--panel))] p-4 sm:p-5">
+          <div className="grid gap-6 lg:grid-cols-3">
+            <section>
+              <h4 className="eyebrow mb-3">Price impact by sale size</h4>
+              <ImpactCurve h={h} />
+              <p className="mt-3 text-xs leading-relaxed text-muted">
+                Largest single sale within your impact limit: <Val v={v.impactCapUsd} />. Pool liquidity <Val v={v.reserve} />.
+              </p>
+            </section>
+            <section>
+              <h4 className="eyebrow mb-3">Trading volume by hour</h4>
+              {h.profile ? <HourBars hourly={h.profile.hourlyUsd} busiest={h.profile.busiestHours} /> : <p className="text-sm text-muted">No hourly candles for this pool.</p>}
+              <p className="mt-3 text-xs leading-relaxed text-muted">
+                24h volume <Val v={v.volume24h} />, last hour <Val v={v.volume1h} />. You can sell about <Val v={v.dailyCapacityUsd} /> a day within both limits.
+              </p>
+            </section>
+            <section className="space-y-3">
+              <h4 className="eyebrow">Holders and profit</h4>
+              <p className="text-xs leading-relaxed text-muted">
+                The top holders own <Val v={v.holderShareNow} /> of supply; <Val v={v.holderSellers} /> of them sold on net this week.
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="card-quiet p-2.5">
+                  <div className="text-[0.68rem] text-faint">Realised PnL</div>
+                  <div className="text-sm font-semibold num">
+                    <Val v={v.realizedPnl} />
+                  </div>
+                </div>
+                <div className="card-quiet p-2.5">
+                  <div className="text-[0.68rem] text-faint">Unrealised PnL</div>
+                  <div className="text-sm font-semibold num">
+                    <Val v={v.unrealizedPnl} />
+                  </div>
+                </div>
+              </div>
+              {h.errors.length ? <p className="text-xs text-warn">Some data was missing: {h.errors.join(". ")}</p> : null}
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button className="btn btn-sm" onClick={onAnalyst} disabled={notes?.busy}>
+                  {notes?.busy ? <Spinner size={13} /> : <Wand2 size={13} />} {notes?.busy ? "Analysing" : "Analyst notes"}
+                </button>
+                <Link className="btn btn-sm" href={`/backtest?mint=${h.mint}&positionUsd=${Math.round(v.marked.value)}`}>
+                  <FlaskConical size={13} /> Backtest
+                </Link>
+              </div>
+            </section>
+          </div>
+          {notes && !notes.busy ? (
+            <div className="rise mt-5 rounded-xl border border-line bg-panel p-4">
+              {notes.error ? <p className="text-sm text-bad">{notes.error}</p> : null}
+              <ul className="space-y-2 text-sm">
+                {notes.notes.map((note, i) => (
+                  <li key={i} className="flex gap-2.5">
+                    <Badge tone={note.severity === "risk" ? "bad" : note.severity === "warn" ? "warn" : "neutral"} className="mt-0.5">
+                      {note.severity}
+                    </Badge>
+                    <span className="leading-relaxed">
+                      <Grounded text={note.text} values={notes.evidence} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {notes.by ? (
+                <p className="mt-3 text-xs text-faint">
+                  {notes.by === "claude" ? "Analyst agent" : "Rule-based notes"}
+                  {notes.toolsUsed.length ? `, pulled ${notes.toolsUsed.join(", ")}` : ""}. Every figure links to its source.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </article>
+  );
 }
 
 export function ReportView({ report }: { report: ExitReport }) {
   const [open, setOpen] = useState<string | null>(report.holdings[0]?.mint ?? null);
   const [summary, setSummary] = useState<{ text: string; by: string } | null>(null);
   const [summaryBusy, setSummaryBusy] = useState(false);
-  const [notes, setNotes] = useState<Record<string, { notes: Note[]; evidence: Sourced<unknown>[]; by: string; toolsUsed: string[]; busy?: boolean; error?: string }>>({});
+  const [copied, setCopied] = useState(false);
+  const [notes, setNotes] = useState<Record<string, Notes>>({});
   const allValues: Sourced<unknown>[] = [report.totals.marked, report.totals.realisable, ...report.holdings.flatMap((h) => h.evidence)];
 
   async function writeSummary() {
@@ -99,191 +272,134 @@ export function ReportView({ report }: { report: ExitReport }) {
     }
   }
 
+  async function copyWallet() {
+    try {
+      await navigator.clipboard.writeText(report.wallet);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // ignore
+    }
+  }
+
   const t = report.totals;
-  const gapPct = t.marked.value > 0 ? (1 - t.realisable.value / t.marked.value) * 100 : 0;
+  // Selling can beat the mark when the chart price lags the pool; that is no loss.
+  const lostPct = t.marked.value > 0 ? Math.max(0, (1 - t.realisable.value / t.marked.value) * 100) : 0;
+  const isHard = (h: HoldingReport) => exitVerdict(h.values.daysToExit.value as number | null, h.values.haircut.value as number | null).tone === "bad";
+  const hard = report.holdings.filter(isHard).length;
+  const alarms = report.holdings.filter((h) => h.holderAlarm).length;
+  const attention = report.holdings.filter((h) => h.holderAlarm || isHard(h)).length;
+  const keptPct = t.marked.value > 0 ? Math.max(0, Math.min(100, (100 * t.realisable.value) / t.marked.value)) : 0;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold">Exit report</h1>
-          <p className="font-mono text-xs text-muted">
-            {report.wallet} · {new Date(report.builtAt).toLocaleString()} · balances from {report.balanceSource === "coingecko" ? "Coingecko" : "Solana RPC"}
-          </p>
-        </div>
-        <div className="text-sm text-muted">
-          Limits: {formatValue(report.params.maxImpactBps, "bps")} impact, {formatValue(report.params.maxParticipationPct, "pct")} of hourly volume
+    <div className="space-y-6">
+      <div className="space-y-4">
+        <Stepper step={2} />
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Exit report</h1>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+              <button onClick={copyWallet} className="inline-flex items-center gap-1.5 rounded-md bg-panel-2 px-2 py-1 font-mono hover:text-text" title="Copy wallet address">
+                {shortAddr(report.wallet)} <Copy size={11} /> {copied ? <span className="font-sans text-good">copied</span> : null}
+              </button>
+              <span>Built {new Date(report.builtAt).toLocaleString()}</span>
+              <span>
+                Limits {formatValue(report.params.maxImpactBps / 100, "pct")} impact · {formatValue(report.params.maxParticipationPct, "pct")} of volume
+              </span>
+            </div>
+          </div>
+          <Link href="/" className="btn">
+            <RefreshCw size={14} /> Check another wallet
+          </Link>
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="card p-4">
-          <div className="text-xs text-muted">Marked value</div>
-          <div className="mt-1 text-2xl font-semibold">
-            <Val v={t.marked} />
-          </div>
-        </div>
-        <div className="card p-4">
-          <div className="text-xs text-muted">Realisable if sold at once</div>
-          <div className="mt-1 text-2xl font-semibold">
-            <Val v={t.realisable} />
-          </div>
-        </div>
-        <div className="card p-4">
-          <div className="text-xs text-muted">Lost to impact selling everything now</div>
-          <div className={`mt-1 text-2xl font-semibold num ${haircutTone(gapPct * 100)}`}>{formatValue(gapPct, "pct")}</div>
-        </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Kpi label="Marked value" hint="What the chart price says">
+          <Val v={t.marked} />
+        </Kpi>
+        <Kpi label="Sells for today" hint="Selling each token in one go on Jupiter">
+          <Val v={t.realisable} />
+        </Kpi>
+        <Kpi label="Lost to price impact" tone={lostPct > 5 ? "bad" : lostPct > 1 ? "warn" : "good"} hint={<span className="block pt-1"><span className="block h-1.5 overflow-hidden rounded-full bg-panel-3"><span className="block h-full rounded-full bg-good" style={{ width: `${keptPct}%` }} /></span></span>}>
+          {formatValue(lostPct, "pct")}
+        </Kpi>
+        <Kpi label="Need attention" tone={attention > 0 ? "warn" : "good"} hint={attention > 0 ? `${hard} hard to exit · ${alarms} with holders leaving` : "Every token can be exited cleanly"}>
+          {attention > 0 ? `${attention} of ${report.holdings.length}` : "None"}
+        </Kpi>
       </div>
 
-      <div className="card p-4">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold">Summary</h2>
-          <button className="btn" onClick={writeSummary} disabled={summaryBusy}>
-            {summaryBusy ? "Writing…" : summary ? "Rewrite" : "Write summary"}
+      <div className="card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            <Sparkles size={16} className="text-accent" /> Summary
+          </h2>
+          <button className="btn btn-sm" onClick={writeSummary} disabled={summaryBusy}>
+            {summaryBusy ? <Spinner size={13} /> : <Wand2 size={13} />} {summaryBusy ? "Writing" : summary ? "Rewrite" : "Write summary"}
           </button>
         </div>
         {summary ? (
-          <p className="mt-2 text-sm leading-relaxed">
+          <p className="rise mt-3 text-[0.95rem] leading-relaxed">
             <Grounded text={summary.text} values={allValues} />
-            <span className="ml-2 chip bg-panel-2 text-muted">{summary.by === "claude" ? "Narrator agent, grounding checked" : summary.by === "template" ? "Template" : summary.by}</span>
+            <Badge className="ml-2 align-middle">{summary.by === "claude" ? "Narrator agent, checked" : summary.by === "template" ? "Template" : summary.by}</Badge>
           </p>
         ) : (
-          <p className="mt-2 text-sm text-muted">The narrator writes text with value placeholders only; every figure is filled in from the report.</p>
+          <p className="mt-2 text-sm text-muted">A plain-English read of this wallet. The writer can only use figures from the report, so every number links back to its source.</p>
         )}
       </div>
 
-      <div className="card overflow-x-auto">
-        <table className="w-full min-w-[860px] text-sm">
-          <thead className="border-b border-line text-left text-xs text-muted">
-            <tr>
-              <th className="p-3 font-medium">Token</th>
-              <th className="p-3 text-right font-medium">Marked</th>
-              <th className="p-3 text-right font-medium">Realisable</th>
-              <th className="p-3 text-right font-medium">Haircut</th>
-              <th className="p-3 text-right font-medium">Days to exit</th>
-              <th className="p-3 font-medium">Holder race (7d)</th>
-              <th className="p-3 text-right font-medium">PnL real. / unreal.</th>
-              <th className="p-3 font-medium">Flags</th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.holdings.map((h) => {
-              const v = h.values;
-              const isOpen = open === h.mint;
-              const n = notes[h.mint];
-              return (
-                <Fragment key={h.mint}>
-                  <tr className={`cursor-pointer border-b border-line hover:bg-panel-2 ${isOpen ? "bg-panel-2" : ""}`} onClick={() => setOpen(isOpen ? null : h.mint)}>
-                    <td className="p-3">
-                      <div className="font-semibold">{h.symbol}</div>
-                      <div className="text-xs text-muted">{h.name}</div>
-                    </td>
-                    <td className="p-3 text-right"><Val v={v.marked} /></td>
-                    <td className="p-3 text-right"><Val v={v.realisable} /></td>
-                    <td className={`p-3 text-right ${haircutTone(v.haircut.value as number | null)}`}><Val v={v.haircut} /></td>
-                    <td className="p-3 text-right"><Val v={v.daysToExit} fallback="no clean exit" /></td>
-                    <td className="p-3">
-                      {v.holderDelta ? (
-                        <span className={h.holderAlarm ? "text-bad" : "text-muted"}>
-                          <Val v={v.holderDelta} /> {h.holderAlarm ? <span className="chip ml-1 bg-bad-soft text-bad">leaving</span> : null}
-                        </span>
-                      ) : (
-                        <span className="text-muted">n/a</span>
-                      )}
-                    </td>
-                    <td className="p-3 text-right text-xs">
-                      <Val v={v.realizedPnl} /> / <Val v={v.unrealizedPnl} />
-                    </td>
-                    <td className="p-3">
-                      <div className="flex flex-wrap gap-1">
-                        {h.flags.map((f) => (
-                          <span key={f.code} title={f.text} className={`chip ${f.code === "holder_race" || f.code === "honeypot" ? "bg-bad-soft text-bad" : "bg-warn-soft text-warn"}`}>
-                            {f.code.replace("_", " ")}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                  </tr>
-                  {isOpen ? (
-                    <tr className="border-b border-line">
-                      <td colSpan={8} className="bg-panel-2 p-4">
-                        <div className="grid gap-5 lg:grid-cols-3">
-                          <div>
-                            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Jupiter impact curve</h4>
-                            <Curve h={h} />
-                            <p className="mt-2 text-xs text-muted">
-                              Largest sale under the impact limit: <Val v={v.impactCapUsd} />. Liquidity: <Val v={v.reserve} />.
-                            </p>
-                          </div>
-                          <div>
-                            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Volume by hour (7 day average)</h4>
-                            {h.profile ? <HourBars hourly={h.profile.hourlyUsd} busiest={h.profile.busiestHours} /> : <p className="text-sm text-muted">No candles.</p>}
-                            <p className="mt-2 text-xs text-muted">
-                              24h volume <Val v={v.volume24h} />, last hour <Val v={v.volume1h} />. Sellable per day under both caps <Val v={v.dailyCapacityUsd} />.
-                            </p>
-                          </div>
-                          <div className="space-y-2">
-                            <h4 className="text-xs font-semibold uppercase tracking-wide text-muted">Holders and risk</h4>
-                            <p className="text-xs text-muted">
-                              Top holders now hold <Val v={v.holderShareNow} />, <Val v={v.holderSellers} /> of them net selling this week.
-                            </p>
-                            {h.errors.length ? <p className="text-xs text-warn">{h.errors.join(". ")}</p> : null}
-                            <div className="flex flex-wrap gap-2 pt-1">
-                              <Link className="btn btn-primary" href={`/plan/${report.scanId}/${h.mint}`}>
-                                Plan exit
-                              </Link>
-                              <button className="btn" onClick={() => runAnalyst(h.mint)} disabled={n?.busy}>
-                                {n?.busy ? "Analysing…" : "Analyst notes"}
-                              </button>
-                              <Link className="btn" href={`/backtest?mint=${h.mint}&positionUsd=${Math.round(v.marked.value)}`}>
-                                Backtest
-                              </Link>
-                            </div>
-                          </div>
-                        </div>
-                        {n && !n.busy ? (
-                          <div className="mt-4 rounded-lg border border-line bg-panel p-3">
-                            {n.error ? <p className="text-sm text-bad">{n.error}</p> : null}
-                            <ul className="space-y-1.5 text-sm">
-                              {n.notes.map((note, i) => (
-                                <li key={i} className="flex gap-2">
-                                  <span className={`chip mt-0.5 ${note.severity === "risk" ? "bg-bad-soft text-bad" : note.severity === "warn" ? "bg-warn-soft text-warn" : "bg-panel-2 text-muted"}`}>{note.severity}</span>
-                                  <span>
-                                    <Grounded text={note.text} values={n.evidence} />
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                            {n.by ? (
-                              <p className="mt-2 text-xs text-muted">
-                                {n.by === "claude" ? "Analyst agent" : "Rule-based notes"}
-                                {n.toolsUsed.length ? `, pulled: ${n.toolsUsed.join(", ")}` : ""}. Every note cites values in this holding's evidence set.
-                              </p>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </td>
-                    </tr>
-                  ) : null}
-                </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
-        {report.holdings.length === 0 ? <p className="p-4 text-sm text-muted">No holdings could be checked.</p> : null}
-      </div>
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight">Your tokens</h2>
+            <p className="text-sm text-muted">Largest positions first. Pick one and press Plan exit.</p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-xs text-faint">
+            <Info size={13} /> Dotted figures show their source on hover
+          </span>
+        </div>
+        {report.holdings.length === 0 ? (
+          <div className="card">
+            <EmptyState icon={<BarChart3 size={20} />} title="No tokens could be checked">
+              The wallet has no long-tail tokens with a DEX pool on Coingecko, or every lookup failed. See the list below.
+            </EmptyState>
+          </div>
+        ) : (
+          report.holdings.map((h) => (
+            <HoldingCard
+              key={h.mint}
+              h={h}
+              scanId={report.scanId}
+              open={open === h.mint}
+              onToggle={() => setOpen(open === h.mint ? null : h.mint)}
+              notes={notes[h.mint]}
+              onAnalyst={() => runAnalyst(h.mint)}
+            />
+          ))
+        )}
+      </section>
 
       {report.skipped.length ? (
-        <details className="card p-4 text-sm">
-          <summary className="cursor-pointer text-muted">{report.skipped.length} tokens not checked</summary>
-          <ul className="mt-2 space-y-1 text-xs text-muted">
+        <details className="card group p-4 text-sm">
+          <summary className="flex cursor-pointer list-none items-center justify-between text-muted hover:text-text">
+            <span>{report.skipped.length} tokens were not checked</span>
+            <ChevronDown size={16} className="transition-transform group-open:rotate-180" />
+          </summary>
+          <ul className="mt-3 divide-y divide-line text-xs">
             {report.skipped.map((s) => (
-              <li key={s.mint}>
-                <span className="font-mono">{s.symbol || s.mint.slice(0, 6)}</span>: {s.reason}
+              <li key={s.mint} className="flex justify-between gap-3 py-2">
+                <span className="font-mono">{s.symbol || shortAddr(s.mint)}</span>
+                <span className="text-right text-muted">{s.reason}</span>
               </li>
             ))}
           </ul>
         </details>
+      ) : null}
+
+      {report.holdings.some((h) => h.holderAlarm) ? (
+        <Banner tone="warn" title="Top holders are selling some of these tokens">
+          When the biggest holders cut their share, the price can fall while you wait. Steward pauses a run on those tokens until you confirm.
+        </Banner>
       ) : null}
     </div>
   );

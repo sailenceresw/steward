@@ -4,6 +4,7 @@ import { loadConfig } from "@steward/adapters";
 import { PlanView } from "@/components/plan-view";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Plan exit" };
 
 export default async function PlanPage({ params }: { params: Promise<{ scanId: string; mint: string }> }) {
   const { scanId, mint } = await params;

@@ -4,6 +4,18 @@ Steward is an exit desk for long-tail Solana tokens. For each token in a wallet 
 
 Built for the Long Tail hackathon (Coingecko x Superteam), Trading & Financial Markets track.
 
+Live demo: https://steward-sigma-lemon.vercel.app (paper mode).
+
+![Home: paste a wallet and build the exit report](docs/screenshots/home.png)
+
+| Exit report | Plan builder |
+| --- | --- |
+| ![Exit report with a verdict per token](docs/screenshots/report.png) | ![Plan builder with sliders and a live plan summary](docs/screenshots/plan.png) |
+
+The app follows the system light or dark setting:
+
+![Exit report in dark mode](docs/screenshots/report-dark.png)
+
 ## What it does
 
 1. **Exit report.** For every holding: marked value next to realisable value from live Jupiter quotes, days to exit at your impact limit, a holder race signal (did the top ten holders cut their share in the last seven days), security flags, and realised and unrealised PnL. Hover any underlined figure to see the endpoint and fetch time behind it.

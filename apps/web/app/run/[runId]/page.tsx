@@ -4,6 +4,7 @@ import { loadConfig } from "@steward/adapters";
 import { RunView } from "@/components/run-view";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Exit run" };
 
 export default async function RunPage({ params }: { params: Promise<{ runId: string }> }) {
   const { runId } = await params;

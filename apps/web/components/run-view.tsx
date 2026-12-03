@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, BrainCircuit, CircleStop, FastForward, FileText, ListOrdered, OctagonX, Play, PenLine, ShieldCheck, ShieldOff, Sparkles, Users, Wand2 } from "lucide-react";
 import { formatValue, type RunState, type Sourced } from "@steward/core";
 import { loadRunToken } from "@/lib/run-token";
 import { Timeline } from "./timeline";
+import { Badge, Banner, EmptyState, ProgressBar, Spinner, Stepper, TokenAvatar, utc, type Tone } from "./ui";
 import { Grounded, Val } from "./val";
 import { WalletButton } from "./wallet-button";
 
@@ -16,13 +19,27 @@ const bytesToB64 = (bytes: Uint8Array) => {
   return btoa(s);
 };
 
-const STATUS_CHIP: Record<string, string> = {
-  pending: "bg-panel-2 text-muted",
-  blocked: "bg-warn-soft text-warn",
-  awaiting_signature: "bg-warn-soft text-warn",
-  filled: "bg-good-soft text-good",
-  skipped: "bg-bad-soft text-bad",
+const STATUS: Record<string, { tone: Tone; label: string }> = {
+  pending: { tone: "neutral", label: "Scheduled" },
+  blocked: { tone: "warn", label: "Held back" },
+  awaiting_signature: { tone: "warn", label: "Needs signature" },
+  filled: { tone: "good", label: "Sold" },
+  skipped: { tone: "bad", label: "Skipped" },
 };
+
+const GUARD_NAMES: Record<string, string> = {
+  killSwitch: "Kill switch",
+  deadline: "Deadline",
+  priceGap: "Price check",
+  minPrice: "Price floor",
+  impactCap: "Impact limit",
+  participationCap: "Volume share",
+  holderAlarm: "Holder alarm",
+};
+
+const ACTIONS: Record<string, string> = { continue: "Continue", slow: "Slow down", speed_up: "Speed up", pause: "Pause", abort: "Abort" };
+
+type TabKey = "sales" | "checks" | "supervisor" | "report";
 
 function byLabel(values: Sourced<unknown>[] | undefined, label: string) {
   return values?.find((v) => v.label === label) ?? null;
@@ -34,6 +51,7 @@ export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabl
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [auto, setAuto] = useState(false);
+  const [tab, setTab] = useState<TabKey>("sales");
   const [summary, setSummary] = useState<{ text: string; by: string; values: Sourced<unknown>[] } | null>(null);
   const wallet = useWallet();
   const id = s.runId;
@@ -113,240 +131,367 @@ export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabl
   const ctx = s.context;
   if (!m || !ctx || !s.plan) return <p className="text-muted">This run has no plan.</p>;
   const pct = s.plan.targetTokens > 0 ? (100 * s.soldTokens) / s.plan.targetTokens : 0;
-  const status = s.finished ? `Finished: ${s.finished.reason}` : s.killSwitch ? "Kill switch on" : s.pendingSignature ? "Waiting for signature" : s.paused ? "Paused" : "Running";
+  const status: { tone: Tone; label: string; live: boolean } = s.finished
+    ? { tone: "neutral", label: "Finished", live: false }
+    : s.killSwitch
+      ? { tone: "bad", label: "Stopped by kill switch", live: false }
+      : s.pendingSignature
+        ? { tone: "warn", label: "Waiting for your signature", live: true }
+        : s.paused
+          ? { tone: "warn", label: "Paused", live: false }
+          : { tone: "good", label: "Running", live: true };
   const alarmPause = s.paused && s.guardLog.some((g) => !g.result.pass && g.result.guard === "holderAlarm");
   const blocks = [...s.guardLog].reverse();
+  const blockCount = s.guardLog.filter((g) => !g.result.pass).length;
   const evidence = [...(ctx.evidence ?? []), ...s.fills.flatMap((f) => f.values ?? []), ...s.proposals.flatMap((p: any) => p.values ?? [])];
+  const benchmarked = s.fills.filter((f) => f.benchmark);
+  const avgBench = benchmarked.length ? benchmarked.reduce((x, f) => x + f.benchmark!.bps, 0) / benchmarked.length : null;
+  const next = s.tranches.filter((t) => t.status === "pending" || t.status === "blocked").sort((a, b) => a.at.localeCompare(b.at))[0];
+  const avgPrice = s.soldTokens > 0 ? s.proceedsUsd / s.soldTokens : null;
+
+  const TABS: Array<{ key: TabKey; label: string; Icon: typeof ListOrdered; count?: number }> = [
+    { key: "sales", label: "Sales", Icon: ListOrdered, count: s.tranches.length },
+    { key: "checks", label: "Safety checks", Icon: ShieldCheck, count: s.guardLog.length },
+    { key: "supervisor", label: "Supervisor", Icon: BrainCircuit, count: s.proposals.length },
+    { key: "report", label: "Fill report", Icon: FileText },
+  ];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold">
-            {ctx.symbol} exit <span className={`chip ml-2 align-middle ${m.mode === "live" ? "bg-warn-soft text-warn" : "bg-accent-soft text-accent"}`}>{m.mode}</span>
-          </h1>
-          <p className="text-sm text-muted">“{s.ruleText}”</p>
-          <p className="mt-1 text-xs text-muted">
-            Sell {formatValue(m.sellFraction * 100, "pct")} within {m.deadlineHours} h · impact cap {formatValue(m.maxImpactBps, "bps")} · {formatValue(m.maxParticipationPct, "pct")} of volume
-            {m.minPriceUsd ? ` · floor ${formatValue(m.minPriceUsd, "price")}` : ""} · deadline {s.plan.deadline.slice(0, 16).replace("T", " ")} UTC
-          </p>
+    <div className="space-y-6">
+      <div className="space-y-4">
+        <Stepper step={3} />
+        <Link href="/runs" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-text">
+          <ArrowLeft size={14} /> All runs
+        </Link>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <TokenAvatar symbol={ctx.symbol} mint={m.tokenMint} size={48} />
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{ctx.symbol} exit</h1>
+                <Badge tone={m.mode === "live" ? "warn" : "accent"}>{m.mode === "live" ? "Live" : "Paper"}</Badge>
+              </div>
+              <p className="mt-1 text-sm text-muted">“{s.ruleText}”</p>
+            </div>
+          </div>
+          <span className={`inline-flex items-center gap-2 rounded-full border border-line bg-panel px-3 py-1.5 text-sm font-medium`}>
+            <span className={`h-2 w-2 rounded-full ${status.tone === "good" ? "bg-good" : status.tone === "warn" ? "bg-warn" : status.tone === "bad" ? "bg-bad" : "bg-faint"} ${status.live ? "pulse" : ""}`} />
+            {status.label}
+          </span>
         </div>
-        <span className={`chip text-sm ${s.finished ? "bg-panel-2 text-muted" : s.killSwitch || s.paused ? "bg-warn-soft text-warn" : "bg-good-soft text-good"}`}>{status}</span>
+        <div className="flex flex-wrap gap-2 text-xs">
+          <Badge>Sell {formatValue(m.sellFraction * 100, "pct")}</Badge>
+          <Badge>Deadline {utc(s.plan.deadline)}</Badge>
+          <Badge>Max impact {formatValue(m.maxImpactBps / 100, "pct")}</Badge>
+          <Badge>Max {formatValue(m.maxParticipationPct, "pct")} of volume</Badge>
+          {m.minPriceUsd ? <Badge>Floor {formatValue(m.minPriceUsd, "price")}</Badge> : null}
+        </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-4">
-        <div className="card p-4">
-          <div className="text-xs text-muted">Sold</div>
-          <div className="mt-1 text-xl font-semibold num">{formatValue(s.soldTokens, "tokens")}</div>
-          <div className="mt-2 h-1.5 rounded bg-panel-2">
-            <div className="h-1.5 rounded bg-good" style={{ width: `${Math.min(100, pct)}%` }} />
+      <section className="card p-5 sm:p-6">
+        <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+          <div>
+            <div className="text-xs font-medium text-muted">Sold so far</div>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="text-3xl font-semibold tracking-tight num">{formatValue(pct, "pct")}</span>
+              <span className="text-sm text-muted num">
+                {formatValue(s.soldTokens, "tokens")} of {formatValue(s.plan.targetTokens, "tokens")} {ctx.symbol}
+              </span>
+            </div>
+            <ProgressBar value={pct} className="mt-3" />
+            <div className="mt-2 text-xs text-muted">
+              {s.finished ? `Finished: ${s.finished.reason}` : next ? `Next sale ${utc(next.at)}` : "No sales left"}
+            </div>
           </div>
-          <div className="mt-1 text-xs text-muted num">{formatValue(pct, "pct")} of {formatValue(s.plan.targetTokens, "tokens")}</div>
-        </div>
-        <div className="card p-4">
-          <div className="text-xs text-muted">Proceeds</div>
-          <div className="mt-1 text-xl font-semibold num">{formatValue(s.proceedsUsd, "usd")}</div>
-          <div className="text-xs text-muted">{s.fills.length} fills</div>
-        </div>
-        <div className="card p-4">
-          <div className="text-xs text-muted">Avg fill vs market</div>
-          <div className="mt-1 text-xl font-semibold num">
-            {(() => {
-              const b = s.fills.filter((f) => f.benchmark);
-              return b.length ? formatValue(b.reduce((x, f) => x + f.benchmark!.bps, 0) / b.length, "bps") : "n/a";
-            })()}
+          <div>
+            <div className="text-xs font-medium text-muted">Proceeds</div>
+            <div className="mt-1 text-2xl font-semibold tracking-tight num">{formatValue(s.proceedsUsd, "usd")}</div>
+            <div className="text-xs text-muted">{s.fills.length} sales{avgPrice ? ` · avg ${formatValue(avgPrice, "price")}` : ""}</div>
           </div>
-          <div className="text-xs text-muted">against same-minute pool VWAP</div>
+          <div>
+            <div className="text-xs font-medium text-muted">Vs market price</div>
+            <div className={`mt-1 text-2xl font-semibold tracking-tight num ${avgBench === null ? "text-faint" : avgBench >= 0 ? "text-good" : "text-warn"}`}>
+              {avgBench === null ? "n/a" : `${avgBench >= 0 ? "+" : ""}${formatValue(avgBench / 100, "pct")}`}
+            </div>
+            <div className="text-xs text-muted">average, against pool trades that minute</div>
+          </div>
+          <div>
+            <div className="text-xs font-medium text-muted">Held back by checks</div>
+            <div className="mt-1 text-2xl font-semibold tracking-tight num">{blockCount}</div>
+            <div className="text-xs text-muted">{s.tranches.filter((t) => t.status === "skipped").length} skipped, size carried forward</div>
+          </div>
         </div>
-        <div className="card p-4">
-          <div className="text-xs text-muted">Guard blocks</div>
-          <div className="mt-1 text-xl font-semibold num">{s.guardLog.filter((g) => !g.result.pass).length}</div>
-          <div className="text-xs text-muted">{s.tranches.filter((t) => t.status === "skipped").length} skipped</div>
-        </div>
-      </div>
+      </section>
 
       {!canControl ? (
-        <div className="card p-4 text-sm text-muted">
-          This run was started in another browser. You can follow it here, but only that browser can run tranches, sign, or use the kill switch.
-        </div>
-      ) : (
-      <div className="card flex flex-wrap items-center gap-2 p-4">
-        <button className="btn btn-primary" disabled={!!busy || !!s.finished} onClick={() => post("/tick", { force: false }, "tick")}>
-          {busy === "tick" ? "Ticking…" : "Run due tranches"}
-        </button>
-        <button className="btn" disabled={!!busy || !!s.finished || !!s.pendingSignature} onClick={() => post("/tick", { force: true }, "force")} title="Runs the next tranche now instead of waiting for its hour">
-          {busy === "force" ? "Running…" : "Run next tranche now"}
-        </button>
-        {s.killSwitch ? (
-          <button className="btn" disabled={!!busy} onClick={() => post("/control", { action: "resume" }, "resume")}>Release kill switch</button>
-        ) : (
-          <button className="btn btn-danger" disabled={!!busy || !!s.finished} onClick={() => post("/control", { action: "kill" }, "kill")}>Kill switch</button>
-        )}
-        {alarmPause && !s.alarmAcknowledged ? (
-          <button className="btn" disabled={!!busy} onClick={() => post("/control", { action: "ack_alarm" }, "ack")}>Acknowledge holder alarm</button>
-        ) : null}
-        {!s.finished ? (
-          <button className="btn" disabled={!!busy} onClick={() => post("/control", { action: "finish" }, "finish")}>End run</button>
-        ) : null}
-        <label className="ml-auto flex items-center gap-2 text-sm text-muted">
-          <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Tick every minute while open
-        </label>
-      </div>
-      )}
-
-      {canControl && m.mode === "live" && s.pendingSignature ? (
-        <div className="card space-y-3 border-warn p-4">
-          <p className="text-sm">
-            Tranche {s.pendingSignature.trancheIndex + 1} passed every guard. Sign it in Phantom to sell {formatValue(s.pendingSignature.sizeTokens, "tokens")} {ctx.symbol}. The transaction comes from Jupiter and
-            Steward never holds your key.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <WalletButton />
-            <button className="btn btn-primary" disabled={!!busy || !liveEnabled} onClick={signLive}>
-              {busy === "prepare" ? "Checking guards…" : busy === "sign" ? "Waiting for Phantom…" : busy === "send" ? "Landing swap…" : "Sign and send"}
+        <Banner tone="info" title="View only">
+          This run was started in another browser. You can follow it here, but only that browser can run sales, sign, or stop it.
+        </Banner>
+      ) : !s.finished ? (
+        <section className="card flex flex-wrap items-center gap-2 p-3 sm:p-4">
+          <button className="btn btn-primary" disabled={!!busy || !!s.pendingSignature} onClick={() => post("/tick", { force: true }, "force")} title="Runs the next sale now instead of waiting for its hour">
+            {busy === "force" ? <Spinner size={15} /> : <FastForward size={15} />} {busy === "force" ? "Selling" : "Run next sale now"}
+          </button>
+          <button className="btn" disabled={!!busy} onClick={() => post("/tick", { force: false }, "tick")} title="Runs only sales whose hour has come">
+            {busy === "tick" ? <Spinner size={15} /> : <Play size={15} />} Run due sales
+          </button>
+          <label className="ml-1 inline-flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-muted hover:text-text">
+            <span className={`relative inline-block h-5 w-9 rounded-full transition-colors ${auto ? "bg-accent" : "bg-panel-3"}`}>
+              <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${auto ? "left-[18px]" : "left-0.5"}`} />
+            </span>
+            <input type="checkbox" className="sr-only" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
+            Auto-run while this page is open
+          </label>
+          <div className="ml-auto flex flex-wrap gap-2">
+            {s.killSwitch ? (
+              <button className="btn" disabled={!!busy} onClick={() => post("/control", { action: "resume" }, "resume")}>
+                <ShieldCheck size={15} /> Release kill switch
+              </button>
+            ) : (
+              <button className="btn btn-danger" disabled={!!busy} onClick={() => post("/control", { action: "kill" }, "kill")}>
+                <OctagonX size={15} /> Kill switch
+              </button>
+            )}
+            <button className="btn btn-ghost" disabled={!!busy} onClick={() => confirm("End this run? Nothing more will be sold.") && post("/control", { action: "finish" }, "finish")}>
+              <CircleStop size={15} /> End run
             </button>
-            <button className="btn" disabled={!!busy} onClick={() => post("/control", { action: "cancel_signature" }, "cancel")}>Skip for now</button>
           </div>
-        </div>
+        </section>
       ) : null}
 
-      {note ? <div className="rounded-lg bg-panel-2 p-3 text-sm text-muted">{note}</div> : null}
-      {error ? <div className="rounded-lg bg-bad-soft p-3 text-sm text-bad">{error}</div> : null}
+      {canControl && alarmPause && !s.alarmAcknowledged ? (
+        <Banner
+          tone="warn"
+          title="Paused: top holders are cutting their share"
+          action={
+            <button className="btn btn-sm" disabled={!!busy} onClick={() => post("/control", { action: "ack_alarm" }, "ack")}>
+              <Users size={13} /> I understand, continue
+            </button>
+          }
+        >
+          Big holders selling can push the price down while you wait. Continue only if you still want to sell on this schedule.
+        </Banner>
+      ) : null}
 
-      <div className="card p-4">
+      {canControl && m.mode === "live" && s.pendingSignature ? (
+        <section className="card overflow-hidden border-[color-mix(in_srgb,var(--warn)_45%,var(--line))]">
+          <div className="flex flex-wrap items-center gap-4 bg-warn-soft p-4 sm:p-5">
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-warn text-white">
+              <PenLine size={18} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold">
+                Sale {s.pendingSignature.trancheIndex + 1} passed every check. Sign to sell {formatValue(s.pendingSignature.sizeTokens, "tokens")} {ctx.symbol}.
+              </div>
+              <p className="text-sm text-muted">Steward rechecks the market and gets a fresh Jupiter transaction, then Phantom asks you to sign. Your key never leaves Phantom.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <WalletButton />
+              <button className="btn btn-primary" disabled={!!busy || !liveEnabled} onClick={signLive}>
+                {busy === "prepare" || busy === "sign" || busy === "send" ? <Spinner size={15} /> : <PenLine size={15} />}
+                {busy === "prepare" ? "Checking the market" : busy === "sign" ? "Waiting for Phantom" : busy === "send" ? "Landing the swap" : "Sign and sell"}
+              </button>
+              <button className="btn btn-ghost" disabled={!!busy} onClick={() => post("/control", { action: "cancel_signature" }, "cancel")}>
+                Skip for now
+              </button>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {note ? <Banner tone="info">{note}</Banner> : null}
+      {error ? <Banner tone="bad">{error}</Banner> : null}
+
+      <section className="card p-4 sm:p-5">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Schedule</h2>
+          <div className="flex flex-wrap gap-3 text-[0.7rem] text-muted">
+            {[
+              ["var(--accent)", "Scheduled"],
+              ["var(--good)", "Sold"],
+              ["var(--warn)", "Held back"],
+              ["var(--bad)", "Skipped"],
+            ].map(([c, l]) => (
+              <span key={l} className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-sm" style={{ background: c }} /> {l}
+              </span>
+            ))}
+          </div>
+        </div>
         <Timeline tranches={s.tranches} start={s.createdAt ?? s.tranches[0]?.at} deadline={s.plan.deadline} profile={ctx.profileHourlyUsd} />
-      </div>
+      </section>
 
-      <div className="card overflow-x-auto">
-        <table className="w-full min-w-[820px] text-sm">
-          <thead className="border-b border-line text-left text-xs text-muted">
-            <tr>
-              <th className="p-3 font-medium">#</th>
-              <th className="p-3 font-medium">Scheduled (UTC)</th>
-              <th className="p-3 text-right font-medium">Planned</th>
-              <th className="p-3 font-medium">Status</th>
-              <th className="p-3 text-right font-medium">Sold</th>
-              <th className="p-3 text-right font-medium">Received</th>
-              <th className="p-3 text-right font-medium">Fill vs market</th>
-              <th className="p-3 text-right font-medium">Impact est. / actual</th>
-            </tr>
-          </thead>
-          <tbody className="num">
-            {s.tranches.map((t) => {
-              const f = t.fill;
-              return (
-                <tr key={t.index} className="border-b border-line">
-                  <td className="p-3">{t.index + 1}</td>
-                  <td className="p-3">
-                    {t.at.slice(0, 16).replace("T", " ")}
-                    {t.early ? <span className="chip ml-2 bg-panel-2 text-muted">run early</span> : null}
-                  </td>
-                  <td className="p-3 text-right">{formatValue(t.plannedTokens, "tokens")}</td>
-                  <td className="p-3">
-                    <span className={`chip ${STATUS_CHIP[t.status]}`}>{t.status.replace("_", " ")}</span>
-                    {t.retries ? <span className="ml-1 text-xs text-muted">{t.retries} tries</span> : null}
-                  </td>
-                  <td className="p-3 text-right">{f ? <Val v={byLabel(f.values, "Tokens sold")} /> : ""}</td>
-                  <td className="p-3 text-right">{f ? <Val v={byLabel(f.values, "USD received")} /> : ""}</td>
-                  <td className={`p-3 text-right ${f?.benchmark ? (f.benchmark.bps >= 0 ? "text-good" : "text-warn") : ""}`}>
-                    {f ? (
-                      f.benchmark ? (
-                        <>
-                          <Val v={f.values?.find((x) => x.label?.startsWith("Fill vs market")) ?? null} />
-                          <span className="ml-1 text-[0.65rem] text-muted">
-                            {f.benchmark.windowSeconds <= 120 ? "1m" : `${Math.round(f.benchmark.windowSeconds / 60)}m`}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-xs text-muted">no trades in window</span>
-                      )
-                    ) : (
-                      ""
-                    )}
-                  </td>
-                  <td className="p-3 text-right">
-                    {f ? (
-                      <>
-                        <Val v={byLabel(f.values, "Planned impact")} /> / <Val v={byLabel(f.values, "Realised impact")} />
-                      </>
-                    ) : (
-                      formatValue(t.expectedImpactBps, "bps")
-                    )}
-                  </td>
+      <section className="card overflow-hidden">
+        <div className="flex gap-5 overflow-x-auto border-b border-line px-5" role="tablist">
+          {TABS.map(({ key, label, Icon, count }) => (
+            <button key={key} role="tab" aria-selected={tab === key} data-active={tab === key} className="tab inline-flex items-center gap-1.5" onClick={() => setTab(key)}>
+              <Icon size={15} /> {label}
+              {count !== undefined ? <span className="rounded-full bg-panel-2 px-1.5 text-[0.68rem] text-muted num">{count}</span> : null}
+            </button>
+          ))}
+        </div>
+
+        {tab === "sales" ? (
+          <div className="overflow-x-auto">
+            <table className="table min-w-[760px] num">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Scheduled</th>
+                  <th className="!text-right">Planned</th>
+                  <th>Status</th>
+                  <th className="!text-right">Sold</th>
+                  <th className="!text-right">Received</th>
+                  <th className="!text-right">Vs market</th>
+                  <th className="!text-right">Impact est. / actual</th>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              </thead>
+              <tbody>
+                {s.tranches.map((t) => {
+                  const f = t.fill;
+                  const st = STATUS[t.status] ?? STATUS.pending;
+                  return (
+                    <tr key={t.index}>
+                      <td className="text-faint">{t.index + 1}</td>
+                      <td>
+                        {utc(t.at)}
+                        {t.early ? <Badge className="ml-2">run early</Badge> : null}
+                      </td>
+                      <td className="text-right">{formatValue(t.plannedTokens, "tokens")}</td>
+                      <td>
+                        <Badge tone={st.tone}>{st.label}</Badge>
+                        {t.retries ? <span className="ml-1.5 text-xs text-faint">{t.retries}×</span> : null}
+                      </td>
+                      <td className="text-right">{f ? <Val v={byLabel(f.values, "Tokens sold")} /> : <span className="text-faint">·</span>}</td>
+                      <td className="text-right">{f ? <Val v={byLabel(f.values, "USD received")} /> : <span className="text-faint">·</span>}</td>
+                      <td className={`text-right ${f?.benchmark ? (f.benchmark.bps >= 0 ? "text-good" : "text-warn") : ""}`}>
+                        {f ? (
+                          f.benchmark ? (
+                            <>
+                              <Val v={f.values?.find((x) => x.label?.startsWith("Fill vs market")) ?? null} />
+                              <span className="ml-1 text-[0.65rem] text-faint">{f.benchmark.windowSeconds <= 120 ? "1m" : `${Math.round(f.benchmark.windowSeconds / 60)}m`}</span>
+                            </>
+                          ) : (
+                            <span className="text-xs text-faint">no trades nearby</span>
+                          )
+                        ) : (
+                          <span className="text-faint">·</span>
+                        )}
+                      </td>
+                      <td className="text-right">
+                        {f ? (
+                          <>
+                            <Val v={byLabel(f.values, "Planned impact")} /> / <Val v={byLabel(f.values, "Realised impact")} />
+                          </>
+                        ) : (
+                          formatValue(t.expectedImpactBps / 100, "pct")
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="card p-4">
-          <h2 className="text-sm font-semibold">Guard chain decisions</h2>
-          <p className="text-xs text-muted">killSwitch → deadline → priceGap (Jupiter vs Coingecko, 200 bps) → minPrice → impactCap → participationCap → holderAlarm</p>
-          <ul className="mt-3 max-h-96 space-y-3 overflow-auto text-sm">
-            {blocks.length === 0 ? <li className="text-muted">No tranche has been checked yet.</li> : null}
-            {blocks.map((g, i) => (
-              <li key={i} className="border-t border-line pt-2">
-                <div className="flex items-center gap-2">
-                  <span className={`chip ${g.result.pass ? "bg-good-soft text-good" : "bg-bad-soft text-bad"}`}>{g.result.pass ? "passed" : `blocked: ${(g.result as any).guard}`}</span>
-                  <span className="text-xs text-muted">tranche {g.trancheIndex + 1} · {g.at.slice(11, 19)} UTC{g.skipped ? " · skipped, size carried forward" : ""}</span>
-                </div>
-                {!g.result.pass ? <p className="mt-1 text-xs">{(g.result as any).reason}</p> : null}
-                <div className="mt-1 flex flex-wrap gap-1">
-                  {g.trail.map((x) => (
-                    <span key={x.guard} title={x.detail} className={`chip ${x.pass ? "bg-panel-2 text-muted" : "bg-bad-soft text-bad"}`}>
-                      {x.guard}
-                    </span>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="card p-4">
-          <h2 className="text-sm font-semibold">Supervisor proposals</h2>
-          <p className="text-xs text-muted">A proposal can only tighten limits or shrink a tranche. The guard chain runs after it.</p>
-          <ul className="mt-3 max-h-96 space-y-3 overflow-auto text-sm">
-            {s.proposals.length === 0 ? <li className="text-muted">No ticks yet.</li> : null}
-            {[...s.proposals].reverse().map((p: any, i) => (
-              <li key={i} className="border-t border-line pt-2">
-                <div className="flex items-center gap-2">
-                  <span className="chip bg-accent-soft text-accent">{p.proposal.action}</span>
-                  <span className="text-xs text-muted">
-                    {p.by === "claude" ? "supervisor agent" : "rules"} · tranche {p.trancheIndex + 1} · {p.at.slice(11, 19)} UTC
-                  </span>
-                </div>
-                <p className="mt-1 text-xs">
-                  <Grounded text={p.proposal.reason} values={evidence} />
-                </p>
-                <p className="text-xs text-muted">
-                  Applied size {formatValue(p.applied.sizeTokens, "tokens")}, impact cap {formatValue(p.applied.effectiveMaxImpactBps, "bps")}
-                  {p.applied.notes.length ? ` · ${p.applied.notes.join("; ")}` : ""}
-                  {p.rejected ? ` · model output rejected: ${p.rejected}` : ""}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
+        {tab === "checks" ? (
+          <div className="p-5">
+            <p className="text-sm text-muted">Before every sale, seven checks run in order. The first one that fails holds the sale back.</p>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+              {Object.values(GUARD_NAMES).map((g, i, a) => (
+                <span key={g} className="inline-flex items-center gap-1.5">
+                  <Badge>{g}</Badge>
+                  {i < a.length - 1 ? <span className="text-faint">→</span> : null}
+                </span>
+              ))}
+            </div>
+            {blocks.length === 0 ? (
+              <EmptyState icon={<ShieldOff size={18} />} title="No sale has been checked yet">
+                Press Run next sale now, or wait for the first scheduled hour.
+              </EmptyState>
+            ) : (
+              <ul className="mt-4 space-y-2">
+                {blocks.map((g, i) => (
+                  <li key={i} className="card-quiet p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone={g.result.pass ? "good" : "bad"}>{g.result.pass ? "All checks passed" : `Held back: ${GUARD_NAMES[(g.result as any).guard] ?? (g.result as any).guard}`}</Badge>
+                      <span className="text-xs text-muted">
+                        Sale {g.trancheIndex + 1} · {g.at.slice(11, 19)} UTC{g.skipped ? " · skipped, size moved to the next sale" : ""}
+                      </span>
+                    </div>
+                    {!g.result.pass ? <p className="mt-1.5 text-sm">{(g.result as any).reason}</p> : null}
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {g.trail.map((x) => (
+                        <span key={x.guard} title={x.detail} className={`chip ${x.pass ? "bg-panel text-muted" : "bg-bad-soft text-bad"}`}>
+                          {x.pass ? "✓" : "✕"} {GUARD_NAMES[x.guard] ?? x.guard}
+                        </span>
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : null}
 
-      <div className="card p-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Fill report</h2>
-          <button className="btn" onClick={writeSummary} disabled={!!busy}>
-            {busy === "narrate" ? "Writing…" : "Write summary"}
-          </button>
-        </div>
-        {summary ? (
-          <p className="mt-2 text-sm leading-relaxed">
-            <Grounded text={summary.text} values={summary.values} />
-            <span className="ml-2 chip bg-panel-2 text-muted">{summary.by === "claude" ? "Narrator agent, grounding checked" : "Template"}</span>
-          </p>
-        ) : (
-          <p className="mt-2 text-sm text-muted">Paper fills use the live Jupiter quote at the moment the tranche runs. Each fill is scored in bps against the volume-weighted price of pool trades in the same minute.</p>
-        )}
-      </div>
+        {tab === "supervisor" ? (
+          <div className="p-5">
+            <p className="text-sm text-muted">Each tick the supervisor suggests continuing, slowing down, speeding up, pausing or stopping. It can only make the plan more careful, never looser.</p>
+            {s.proposals.length === 0 ? (
+              <EmptyState icon={<BrainCircuit size={18} />} title="No suggestions yet">
+                The supervisor speaks up the first time a sale is due.
+              </EmptyState>
+            ) : (
+              <ul className="mt-4 space-y-2">
+                {[...s.proposals].reverse().map((p: any, i) => (
+                  <li key={i} className="card-quiet p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone="accent">{ACTIONS[p.proposal.action] ?? p.proposal.action}</Badge>
+                      <span className="text-xs text-muted">
+                        {p.by === "claude" ? "Supervisor agent" : "Rules"} · sale {p.trancheIndex + 1} · {p.at.slice(11, 19)} UTC
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-sm leading-relaxed">
+                      <Grounded text={p.proposal.reason} values={evidence} />
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      Sale size {formatValue(p.applied.sizeTokens, "tokens")}, impact limit {formatValue(p.applied.effectiveMaxImpactBps / 100, "pct")}
+                      {p.applied.notes.length ? ` · ${p.applied.notes.join("; ")}` : ""}
+                      {p.rejected ? ` · model output rejected: ${p.rejected}` : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : null}
+
+        {tab === "report" ? (
+          <div className="p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-muted">A plain-English account of this exit. Every figure links to the event it came from.</p>
+              <button className="btn btn-sm" onClick={writeSummary} disabled={!!busy}>
+                {busy === "narrate" ? <Spinner size={13} /> : <Wand2 size={13} />} {summary ? "Rewrite" : "Write fill report"}
+              </button>
+            </div>
+            {summary ? (
+              <div className="rise mt-4 rounded-xl border border-line bg-panel-2 p-4">
+                <p className="text-[0.95rem] leading-relaxed">
+                  <Grounded text={summary.text} values={summary.values} />
+                </p>
+                <p className="mt-2 flex items-center gap-1.5 text-xs text-faint">
+                  <Sparkles size={12} /> {summary.by === "claude" ? "Narrator agent, grounding checked" : "Template"}
+                </p>
+              </div>
+            ) : (
+              <p className="mt-3 text-xs text-faint">
+                Paper sales use the live Jupiter quote at the moment the sale runs. Each sale is scored against the volume-weighted price of pool trades in the same minute.
+              </p>
+            )}
+          </div>
+        ) : null}
+      </section>
     </div>
   );
 }

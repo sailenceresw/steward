@@ -1,34 +1,61 @@
+import { Bot, Calculator, Clock, FlaskConical, Gauge, LineChart, ListOrdered, ShieldCheck, Target, Users } from "lucide-react";
+import type { ReactNode } from "react";
+
+export const metadata = { title: "Method" };
+
+const ROWS: Array<{ Icon: typeof Gauge; title: string; text: ReactNode }> = [
+  { Icon: LineChart, title: "Marked value", text: "Coingecko wallet balances: your balance times the Coingecko onchain price. This is what a portfolio tracker shows." },
+  { Icon: Gauge, title: "Sells for today", text: "A live Jupiter quote for selling the whole position into USDC, right now. This is what you would actually get." },
+  { Icon: Calculator, title: "Price impact", text: "Jupiter quotes at a small probe size, a quarter, half and all of the position. Impact at each size is how far the average fill falls below the probe price." },
+  { Icon: Clock, title: "Days to a clean exit", text: "Each hour can take the smaller of the impact-limited size and your share of that hour's usual volume. Usual volume per hour comes from seven days of hourly pool candles on Coingecko." },
+  { Icon: Users, title: "Holder race", text: "Coingecko top holders, minus pool accounts. For the top ten, their token transfers over seven days (swaps and moves to exchanges) rebuild their holding a week ago. The flag trips when their combined share fell by more than two percentage points." },
+  { Icon: ListOrdered, title: "Exit plan", text: "The planner fills the busiest hours before the deadline first, keeps every sale under both limits, and tells you if anything would be left over." },
+  { Icon: ShieldCheck, title: "Safety checks", text: "Before every sale: kill switch, deadline, a price check between Jupiter and Coingecko (holds back above 2%), your price floor, a fresh impact quote, share of last hour's volume, and the holder alarm, which pauses the run." },
+  { Icon: Target, title: "Fill score", text: "Each fill price against the volume-weighted price of pool trades in the same minute, from Coingecko trades by time range." },
+  { Icon: FlaskConical, title: "Backtest", text: "Today's Jupiter impact curve, scaled by pool depth rebuilt from Coingecko liquidity events, replayed against past hourly volume and trades. Always labelled as an estimate." },
+];
+
 export default function About() {
-  const rows: Array<[string, string]> = [
-    ["Marked value", "Coingecko wallet balances (/onchain/wallets/{address}/balances): balance times Coingecko onchain price."],
-    ["Realisable value", "Jupiter Swap API V2 quote for selling the full position into USDC, right now."],
-    ["Impact curve", "Jupiter quotes at a small probe size, a quarter, half and all of the position. Impact at each size is the shortfall of the average fill price against the probe price."],
-    ["Days to exit", "Each hour can take the smaller of the impact-capped size and your share of that hour's usual volume. Usual volume per hour comes from seven days of hourly pool candles (Coingecko pool OHLCV), scaled to the token's volume across all its pools."],
-    ["Holder race", "Coingecko top holders, minus pool and LP accounts. For each of the top ten, their token transfers in and out over seven days (Coingecko wallet transfers, which include swaps and moves to exchanges) rebuild their holding a week ago. The flag trips when their combined share fell by more than two percentage points."],
-    ["Exit plan", "The planner fills the busiest hours before the deadline first, each tranche under both caps, and reports any shortfall."],
-    ["Guard chain", "Before every tranche: kill switch, deadline, price gap between Jupiter and Coingecko (blocks above 200 bps), price floor, fresh-quote impact, share of last hour's volume, holder alarm (pauses)."],
-    ["Fill score", "Fill price against the volume-weighted price of pool trades in the same minute (Coingecko trades by time range), in signed bps."],
-    ["Backtest", "Today's Jupiter impact curve, scaled by pool depth rebuilt from Coingecko liquidity events, replayed against historical hourly volume and trades. Always labelled as an estimate."],
-  ];
   return (
-    <div className="max-w-3xl space-y-5">
-      <h1 className="text-xl font-semibold">Where every number comes from</h1>
-      <p className="text-sm text-muted">
-        All maths runs in a deterministic core with unit tests. The four Claude agents only translate your rule, choose extra data, propose a step, and write
-        text. None of them types a number: text uses placeholders that are filled from the event log, and a check rejects any digit outside one.
-      </p>
-      <div className="card divide-y divide-line">
-        {rows.map(([k, v]) => (
-          <div key={k} className="grid gap-1 p-4 sm:grid-cols-[180px_1fr]">
-            <div className="text-sm font-semibold">{k}</div>
-            <div className="text-sm text-muted">{v}</div>
+    <div className="mx-auto max-w-4xl space-y-8">
+      <div className="space-y-3">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Where every number comes from</h1>
+        <p className="max-w-2xl text-base leading-relaxed text-muted">
+          All the maths runs in a deterministic core with unit tests. Hover any dotted figure in the app to see the exact endpoint and the time it was fetched.
+        </p>
+      </div>
+
+      <div className="card flex gap-4 p-5">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
+          <Bot size={20} />
+        </span>
+        <div>
+          <h2 className="font-semibold">The AI never types a number</h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
+            Four Claude agents translate your rule, choose extra data, suggest the next step and write text. Their text uses placeholders that are filled from the event log, and a
+            check rejects any digit outside one. If a model's answer fails its check, Steward falls back to rules and templates.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        {ROWS.map(({ Icon, title, text }) => (
+          <div key={title} className="card p-5">
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-panel-2 text-accent">
+                <Icon size={16} />
+              </span>
+              <h3 className="font-semibold">{title}</h3>
+            </div>
+            <p className="mt-2.5 text-sm leading-relaxed text-muted">{text}</p>
           </div>
         ))}
       </div>
-      <p className="text-sm text-muted">
-        Paper mode is the default: live Jupiter quotes, simulated fills, no keys. Live mode asks Phantom to sign each tranche; Jupiter lands the swap and the fill is read back from
-        the chain.
-      </p>
+
+      <div className="card-quiet p-5 text-sm leading-relaxed text-muted">
+        <b className="text-text">Paper mode</b> is the default: live Jupiter quotes, simulated fills, no keys and no funds. <b className="text-text">Live mode</b> asks Phantom to sign each
+        sale. Jupiter lands the swap and Steward reads the fill back from the chain. Steward never holds a private key.
+      </div>
     </div>
   );
 }

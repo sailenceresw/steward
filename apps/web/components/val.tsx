@@ -37,7 +37,7 @@ export function Val({ v, className = "", fallback = "n/a" }: { v: Sourced<unknow
       <span
         id={tipId}
         role="tooltip"
-        className="pointer-events-none invisible absolute bottom-full left-1/2 z-50 mb-2 w-72 -translate-x-1/2 rounded-lg border border-line bg-panel p-3 text-left text-xs font-normal leading-relaxed text-text opacity-0 shadow-xl transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+        className="pointer-events-none invisible absolute bottom-full left-1/2 z-50 mb-2 w-72 -translate-x-1/2 rounded-xl border border-line bg-panel p-3 text-left text-xs font-normal leading-relaxed text-text opacity-0 shadow-[var(--shadow-lg)] transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
       >
         <span className="block font-semibold">{v.label ?? "Value"}</span>
         <span className="block text-muted">{PROVIDER[s.provider] ?? s.provider}</span>
