@@ -72,6 +72,22 @@ export type HoldingReport = {
   profile: { hourlyUsd: number[]; busiestHours: number[] } | null;
   evidence: Sourced<unknown>[];
   errors: string[];
+  /** Launchpad record when the token came from one Steward reads (StonkFun). Absent on older reports. */
+  launch?: LaunchInfo | null;
+};
+
+export type LaunchInfo = {
+  launchpad: "stonkfun";
+  status: string;
+  onBondingCurve: boolean;
+  graduationProgress: number | null;
+  createdAt: string | null;
+  graduatedAt: string | null;
+  quoteSymbol: string | null;
+  feeModel: string | null;
+  transferFeeBps: number | null;
+  /** Id of the sourced launch record in the evidence list. */
+  sourceId: string;
 };
 
 /** Turns sourced inputs for one holding into the exit report row. Every output names its inputs. */

@@ -6,6 +6,7 @@ export * from "./jupiter";
 export * from "./solana";
 export * from "./store";
 export * from "./telegram";
+export * from "./stonkfun";
 export * from "./ratelimit";
 
 import { CoingeckoGateway } from "./coingecko";
@@ -14,6 +15,7 @@ import { JupiterClient } from "./jupiter";
 import { SolanaRpc } from "./solana";
 import { createRateStore, type RateStore } from "./ratelimit";
 import { createStore, type EventStore } from "./store";
+import { StonkFunClient } from "./stonkfun";
 import { TelegramClient } from "./telegram";
 
 export type Adapters = {
@@ -24,6 +26,8 @@ export type Adapters = {
   store: EventStore;
   /** Null unless the Telegram bot is configured. */
   telegram: TelegramClient | null;
+  /** Launch records from StonkFun. Null when turned off. */
+  stonkfun: StonkFunClient | null;
 };
 
 const g = globalThis as unknown as { __stewardAdapters?: Adapters };
@@ -40,6 +44,7 @@ export function getAdapters(): Adapters {
     solana: new SolanaRpc(config.solanaRpcUrl),
     store: createStore(config),
     telegram: config.telegramBotToken ? new TelegramClient(config.telegramBotToken) : null,
+    stonkfun: config.stonkfunBaseUrl ? new StonkFunClient(config.stonkfunBaseUrl) : null,
   };
   return g.__stewardAdapters;
 }

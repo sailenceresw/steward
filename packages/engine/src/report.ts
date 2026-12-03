@@ -14,7 +14,7 @@ import {
   type Sourced,
   type StewardEvent,
 } from "@steward/core";
-import { getAdapters, mapLimit, pickMainPool, NATIVE_SOL, STABLE_MINTS, WSOL_MINT, type Adapters, type PoolInfo } from "@steward/adapters";
+import { getAdapters, isOnBondingCurve, mapLimit, pickMainPool, NATIVE_SOL, STABLE_MINTS, WSOL_MINT, type Adapters, type PoolInfo } from "@steward/adapters";
 
 export const DEFAULT_PARAMS: ReportParams = { maxImpactBps: 200, maxParticipationPct: 10, holderThresholdPp: 2 };
 
@@ -86,9 +86,19 @@ async function buildOne(a: Adapters, c: Candidate, pnl: Map<string, any>, params
   } catch (e) {
     errors.push(`token info unavailable: ${(e as Error).message.slice(0, 120)}`);
   }
-  const pools = await a.coingecko.tokenPools(c.mint).catch(() => [] as PoolInfo[]);
+  const [pools, launch] = await Promise.all([
+    a.coingecko.tokenPools(c.mint).catch(() => [] as PoolInfo[]),
+    // Only a launch record: life stage and launch terms. Prices and pools stay with Coingecko.
+    a.stonkfun ? a.stonkfun.token(c.mint).catch(() => null) : Promise.resolve(null),
+  ]);
   const main = pickMainPool(pools);
-  if (!main) return { skip: "no DEX pool on Coingecko" };
+  if (!main) {
+    if (launch && isOnBondingCurve(launch.value)) {
+      const pct = launch.value.graduationProgress;
+      return { skip: `still on StonkFun's bonding curve${pct !== null ? ` (${Math.round(pct)}% of the way to a pool)` : ""}, so there is no DEX pool to sell into yet` };
+    }
+    return { skip: "no DEX pool on Coingecko" };
+  }
 
   const price = c.priceUsd ?? main.tokenPriceUsd;
   const marked =
@@ -153,6 +163,22 @@ async function buildOne(a: Adapters, c: Candidate, pnl: Map<string, any>, params
   };
   const report = buildHoldingReport(inputs, params, at);
   if (flows) report.evidence.push(...flows.perHolder);
+  if (launch) {
+    const l = launch.value;
+    report.launch = {
+      launchpad: "stonkfun",
+      status: l.status,
+      onBondingCurve: isOnBondingCurve(l),
+      graduationProgress: l.graduationProgress,
+      createdAt: l.createdAt,
+      graduatedAt: l.graduatedAt,
+      quoteSymbol: l.quote?.symbol ?? null,
+      feeModel: l.feeModel,
+      transferFeeBps: l.transferFeeBps,
+      sourceId: launch.id,
+    };
+    report.evidence.push(launch);
+  }
   return report;
 }
 
