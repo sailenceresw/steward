@@ -8,6 +8,7 @@ import { ArrowLeft, BrainCircuit, SquareTerminal, CircleStop, FastForward, FileT
 import { formatValue, type RunState, type Sourced } from "@steward/core";
 import { loadRunToken } from "@/lib/run-token";
 import { ACTIONS, blockName, GUARD_NAMES } from "./labels";
+import { BlinkShare } from "./blink-share";
 import { RunLog } from "./run-log";
 import { Timeline } from "./timeline";
 import { Badge, Banner, EmptyState, ProgressBar, Spinner, Stepper, TokenAvatar, utc, type Tone } from "./ui";
@@ -292,6 +293,8 @@ export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabl
 
       {note ? <Banner tone="info">{note}</Banner> : null}
       {error ? <Banner tone="bad">{error}</Banner> : null}
+
+      {!s.finished ? <BlinkShare runId={id} live={m.mode === "live"} /> : null}
 
       <section className="card p-4 sm:p-5">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
