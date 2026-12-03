@@ -37,7 +37,7 @@ function stub(replies: Array<{ status?: number; body: unknown }>) {
 describe("StonkFun token rows", () => {
   it("reads stage, quote pair, fee model, tax and market caps", () => {
     const t = parseStonkToken(ZCAT)!;
-    expect(t).toMatchObject({ symbol: "ZCAT", status: "graduated", transferFeeBps: 300, feeModel: "holder-rewards", marketCapUsd: 20_400_000, peakMarketCapUsd: 172_600_000 });
+    expect(t).toMatchObject({ symbol: "ZCAT", status: "graduated", priceUsd: 0.0212, transferFeeBps: 300, feeModel: "holder-rewards", marketCapUsd: 20_400_000, peakMarketCapUsd: 172_600_000 });
     expect(t.quote).toEqual({ mint: "ZecMint", symbol: "ZEC", category: "custom" });
     expect(isOnBondingCurve(t)).toBe(false);
   });
