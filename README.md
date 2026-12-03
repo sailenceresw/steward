@@ -6,6 +6,16 @@ Built for the Long Tail hackathon (Coingecko x Superteam), Trading & Financial M
 
 Live demo: https://steward-sigma-lemon.vercel.app (paper mode).
 
+## For judges: three minutes
+
+1. Open the demo and press **Open a sample report**. It loads instantly from the event log.
+2. Read the **exit ladder**: every token with its rank by Jupiter impact alone next to its Steward rank. A ▼ marks a token that is harder to sell than its quote says.
+3. Press **Plan exit** on a token, type a rule in plain English and start a paper exit. Press **Run next sale now** and open the **Desk log**: the supervisor call, all seven checks and the fill, in order.
+4. On the run page, **Share as a Blink** gives a card that renders in any Blink client. On a live run the same card lets the run's wallet sign the next sale.
+5. Open **Results**. In our backtest of 14 long-tail tokens, selling a $10,000 bag in one swap would have lost more than half of it in 6. Where the pool was deep enough to finish, the plan landed close to one swap. Steward's edge is refusing to dump, not a better price.
+
+Other entries in this track measure the haircut. Steward works it down: it plans the exit, guards every sale and records each one in an append-only log.
+
 ![Desk home: status bar, order ticket, kill-test finding, activity feed and the agent desk](docs/screenshots/home.png)
 
 | Exit report | Plan builder |
@@ -22,6 +32,8 @@ The desk opens dark. The sun button in the header switches to a light desk, and 
 2. **Exit plan.** Write a rule such as "get out of WIF within 3 days, never lose more than 2% to impact". The intent agent turns it into a structured mandate, you confirm it, and the planner sizes each tranche as the smaller of the impact cap and a share of that hour's usual volume, placed in the pool's busiest hours before the deadline.
 3. **Guarded execution and fill report.** Each tranche passes the guard chain (kill switch, deadline, Jupiter vs Coingecko price gap, price floor, fresh-quote impact, share of last hour's volume, holder alarm). Paper mode fills at the live Jupiter quote. Live mode asks Phantom to sign every tranche. Each fill is scored in basis points against the volume-weighted pool price in the same minute.
 4. **Backtest.** Replays a plan on past pool data and compares selling all at once, the Steward plan and holding. Every output is labelled as an estimate and the method is shown next to the result.
+5. **Results.** `pnpm results` backtests a fixed sample of long-tail tokens (by market cap band, plus tokens that fell 70% in 30 days) at a $10,000 position and writes `apps/web/data/results.json`, which the Results page shows row by row. When the plan does not finish, its total counts the unsold tokens at the last price, the same way holding is valued, so a thin pool shows up as "refused to dump" and not as a gain.
+6. **Blinks.** Every run is a Solana Action (`/api/actions/run/<id>`, mapped from `/run/*` in `/actions.json`). The card shows progress. On a live run, the run's own wallet can sign the next tranche from any Blink client. The server builds the tranche with the same guards, refuses orders that would need a Jupiter co-signature, records the handout before returning it, and confirms the fill from chain through the action callback. If the callback never arrives, the next attempt scans the wallet's recent transactions for the sale before it builds anything new.
 
 ## Quick start
 
@@ -61,6 +73,7 @@ pnpm evals        # agent evals; uses Claude when ANTHROPIC_API_KEY is set
 pnpm kill-test    # day 2 go or pivot test on 20 tokens picked with megafilter
 pnpm backtest --mint <mint> [--usd 5000 --days 7 --hours 72]
 pnpm backtest --sample          # bands plus at least 10 collapsed tokens
+pnpm results                    # the sample behind the Results page, written to apps/web/data/results.json
 pnpm ticker [--every 300]       # local stand-in for the hourly cron
 pnpm typecheck
 pnpm build
@@ -93,7 +106,8 @@ Coingecko owns timing: days to exit, the busiest hours to sell, the holder race 
 
 - Phantom through the Solana wallet adapter, to read the address and to sign each live tranche.
 - Jupiter Swap API V2: `/order` quotes at several sizes give the real impact curve; in live mode `/order` with the wallet as taker returns the transaction that Phantom signs, and `/execute` lands it.
-- Solana RPC: `getTransaction` reads the confirmed fill back from chain (token and USDC balance changes for the wallet), and `getParsedTokenAccountsByOwner` is the fallback for balances.
+- Solana RPC: `getTransaction` reads the confirmed fill back from chain (token and USDC balance changes for the wallet), `getSignaturesForAddress` finds a Blink sale whose callback never arrived, and `getParsedTokenAccountsByOwner` is the fallback for balances.
+- Solana Actions and Blinks: each run is an action. A live tranche is a transaction the wallet signs and sends itself, followed by an action-chaining callback that records the fill.
 - No custom program. The server never holds a private key.
 
 ## Architecture

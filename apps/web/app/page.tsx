@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, FileSearch, FlaskConical, ListChecks, Scale } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, FileSearch, FlaskConical, ListChecks, Scale, Zap } from "lucide-react";
+import results from "@/data/results.json";
 import { listRuns, recentActivity, recentReports } from "@steward/engine";
 import { loadConfig } from "@steward/adapters";
 import { ActivityFeed } from "@/components/activity-feed";
@@ -21,9 +22,13 @@ const REPO = "https://github.com/sailenceresw/steward#kill-test";
 
 export default async function Home() {
   const cfg = loadConfig();
-  const [reports, runs, activity] = cfg.coingeckoApiKey
-    ? await Promise.all([recentReports(6).catch(() => []), listRuns(6).catch(() => []), recentActivity(12).catch(() => [])])
+  const [allReports, runs, activity] = cfg.coingeckoApiKey
+    ? await Promise.all([recentReports(30).catch(() => []), listRuns(6).catch(() => []), recentActivity(12).catch(() => [])])
     : [[], [], []];
+  const reports = allReports.slice(0, 6);
+  // A stored report with a few tokens opens instantly, so a first visit does not wait on quotes.
+  const sample = allReports.find((r) => (r.holdings ?? 0) >= 3);
+  const crushed = results.rows.filter((r) => r.sellAll.totalUsd < results.params.positionUsd / 2).length;
   return (
     <div className="space-y-6">
       <section className="grid items-start gap-6 lg:grid-cols-[1.15fr_1fr] lg:gap-10">
@@ -41,8 +46,8 @@ export default async function Home() {
             <span className="text-gradient">The pool pays another.</span>
           </h1>
           <p className="max-w-xl text-base leading-relaxed text-muted">
-            Steward reads every long-tail token in a wallet, shows what it would really sell for and how long a clean exit takes, then works the exit in guarded tranches
-            while you watch.
+            Other tools tell you the haircut. Steward works it down: it reads every long-tail token in a wallet, shows what it would really sell for and how long a clean
+            exit takes, then sells in guarded tranches while you watch, or signs each one from a Blink.
           </p>
           <ol className="grid gap-px overflow-hidden rounded-[10px] border border-line bg-line sm:grid-cols-2">
             {FLOW.map((s) => (
@@ -63,6 +68,23 @@ export default async function Home() {
             </Banner>
           ) : null}
           <ConnectForm />
+          {sample ? (
+            <Link href={`/report/${sample.scanId}`} className="card card-hover group flex items-center justify-between gap-3 px-4 py-3">
+              <span className="flex items-center gap-3">
+                <span className="grid h-8 w-8 place-items-center rounded-md border border-line bg-panel-2 text-warn">
+                  <Zap size={15} />
+                </span>
+                <span>
+                  <span className="block text-sm font-semibold">No wallet handy? Open a sample report</span>
+                  <span className="block text-xs text-muted">
+                    Instant. A stored report for {shortAddr(sample.wallet)}
+                    {sample.holdings !== null ? <> with {plural(sample.holdings, "token")}</> : null}.
+                  </span>
+                </span>
+              </span>
+              <ArrowRight size={15} className="text-muted transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          ) : null}
         </div>
       </section>
 
@@ -173,6 +195,21 @@ export default async function Home() {
         </Panel>
       </section>
 
+      <section className="grid gap-4 md:grid-cols-2">
+      <Link href="/results" className="card card-hover group flex items-center justify-between gap-4 p-4 sm:p-5">
+        <span className="flex items-center gap-3">
+          <span className="grid h-9 w-9 place-items-center rounded-md border border-line bg-panel-2 text-bad">
+            <BarChart3 size={16} />
+          </span>
+          <span>
+            <span className="block text-sm font-semibold">
+              One swap would have lost over half in {crushed} of {results.rows.length} tokens
+            </span>
+            <span className="block text-xs text-muted">Backtest of a ${Math.round(results.params.positionUsd).toLocaleString("en-US")} bag: one swap vs the Steward plan vs holding.</span>
+          </span>
+        </span>
+        <ArrowRight size={16} className="text-muted transition-transform group-hover:translate-x-0.5" />
+      </Link>
       <Link href="/backtest" className="card card-hover group flex items-center justify-between gap-4 p-4 sm:p-5">
         <span className="flex items-center gap-3">
           <span className="grid h-9 w-9 place-items-center rounded-md border border-line bg-panel-2 text-accent">
@@ -185,6 +222,7 @@ export default async function Home() {
         </span>
         <ArrowRight size={16} className="text-muted transition-transform group-hover:translate-x-0.5" />
       </Link>
+      </section>
     </div>
   );
 }
