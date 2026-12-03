@@ -3,6 +3,7 @@ import {
   curveFromReport,
   derive,
   fillBenchmarkBps,
+  formatValue,
   guardChain,
   isRunComplete,
   MAX_RETRIES,
@@ -18,6 +19,7 @@ import {
 } from "@steward/core";
 import { ConflictError, getAdapters, pickMainPool, signatureOfSignedTransaction, USDC_MINT, type Adapters, type EventStore, type PoolInfo } from "@steward/adapters";
 import { supervise } from "@steward/agents";
+import { finishedRunIds } from "./plan";
 
 export async function loadRun(runId: string): Promise<RunState> {
   const events = await getAdapters().store.listRun(runId);
@@ -207,7 +209,26 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
 
   // 2. Fresh quote at the size we would actually sell.
   const size = applied.sizeTokens;
-  const quote = size * ctx.priceUsd >= MIN_TRANCHE_USD ? await a.jupiter.quoteSell(m.tokenMint, size, ctx.decimals, "Jupiter quote, this tranche") : null;
+  const hasLater = s.tranches.some((x) => x.index > t.index && (x.status === "pending" || x.status === "blocked"));
+  // A sale under the minimum is never quoted, so retrying it would only repeat the block until the
+  // deadline. Skip it and carry its size forward; when it is the last one, the run can finish.
+  if (size * ctx.priceUsd < MIN_TRANCHE_USD) {
+    const reason = `sale worth ${formatValue(size * ctx.priceUsd, "usd")} is under the ${formatValue(MIN_TRANCHE_USD, "usd")} minimum`;
+    await w.append("guard_blocked", {
+      at: now,
+      trancheIndex: t.index,
+      result: { pass: false, guard: "minSize", reason, action: "block" },
+      trail: [{ guard: "minSize", pass: false, detail: reason }],
+      skipped: true,
+      retries: t.retries + 1,
+      sizeTokens: size,
+      values: [],
+    });
+    s = await loadRun(runId);
+    if (isRunComplete(s)) await w.append("run_finished", { at: now, reason: "all tranches done", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd });
+    return done(`${reason}; skipped${hasLater ? " and carried forward" : ""}`);
+  }
+  const quote = await a.jupiter.quoteSell(m.tokenMint, size, ctx.decimals, "Jupiter quote, this tranche");
   const freshPrice = quote ? quote.value.outUsd / quote.value.inTokens : null;
   const freshImpact = quote && snap.probePrice ? (1 - freshPrice! / snap.probePrice.value) * 10_000 : null;
 
@@ -233,7 +254,6 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
   if (!result.pass) {
     // After a few blocks the size moves to the next open tranche. The last tranche has nowhere to
     // carry to, so it keeps retrying each hour until the deadline.
-    const hasLater = s.tranches.some((x) => x.index > t.index && (x.status === "pending" || x.status === "blocked"));
     const skipped = result.action !== "pause" && t.retries + 1 >= MAX_RETRIES && hasLater;
     await w.append("guard_blocked", {
       at: now,
@@ -255,7 +275,22 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
     if (!a.config.enableLive) return done("live mode is turned off on this server");
     const raw = BigInt(Math.floor(size * 10 ** ctx.decimals)).toString();
     const { order } = await a.jupiter.order({ inputMint: m.tokenMint, outputMint: USDC_MINT, amount: raw, taker: s.wallet });
-    if (!order.transaction) return done(`Jupiter could not build the transaction: ${order.errorMessage ?? order.error ?? "unknown error"}`);
+    if (!order.transaction) {
+      // Logged like a guard block so it shows in the run and moves on after the usual retries.
+      const reason = `Jupiter could not build the transaction: ${order.errorMessage ?? order.error ?? "unknown error"}`;
+      const skipped = t.retries + 1 >= MAX_RETRIES && hasLater;
+      await w.append("guard_blocked", {
+        at: now,
+        trancheIndex: t.index,
+        result: { pass: false, guard: "jupiterOrder", reason, action: "block" },
+        trail: [...trail, { guard: "jupiterOrder", pass: false, detail: reason }],
+        skipped,
+        retries: t.retries + 1,
+        sizeTokens: size,
+        values: [snap.market, snap.probePrice, quote].filter(Boolean),
+      });
+      return done(`${reason}${skipped ? "; tranche skipped and carried forward" : "; will retry next tick"}`);
+    }
     await w.append("tranche_sent", {
       at: now,
       trancheIndex: t.index,
@@ -417,11 +452,10 @@ export async function control(runId: string, action: "kill" | "resume" | "ack_al
   return appendLatest(runId, "run_control", () => ({ at: now, action }));
 }
 
-/** Hourly job: ticks every run that is not finished. */
+/** Hourly job: ticks every run that is not finished, however old. */
 export async function tickAll(): Promise<Array<{ runId: string; note: string }>> {
   const store = getAdapters().store;
-  const created = await store.listByType("plan_created", 500);
-  const finished = new Set((await store.listByType("run_finished", 5000)).map((e) => e.run_id));
+  const [created, finished] = await Promise.all([store.listSummaries("plan_created", 20_000, {}), finishedRunIds()]);
   const out: Array<{ runId: string; note: string }> = [];
   for (const e of created) {
     if (finished.has(e.run_id)) continue;

@@ -20,13 +20,27 @@ export class ConflictError extends Error {
   }
 }
 
+/** Fields to read from each event's payload, as alias to JSON path. */
+export type SummaryFields = Record<string, string[]>;
+export type EventSummary = { run_id: string; created_at: string } & Record<string, unknown>;
+
 /** Append-only event log. Nothing is ever updated or deleted. */
 export interface EventStore {
   readonly kind: "file" | "supabase";
   append(e: NewEvent): Promise<StewardEvent>;
   listRun(runId: string): Promise<StewardEvent[]>;
   listByType(type: EventType, limit?: number): Promise<StewardEvent[]>;
+  /** Newest first, only the named payload fields. For lists that do not need whole payloads. */
+  listSummaries(type: EventType, limit: number, fields: SummaryFields): Promise<EventSummary[]>;
 }
+
+function pick(payload: unknown, path: string[]): unknown {
+  let v: any = payload;
+  for (const k of path) v = v?.[k];
+  return v ?? null;
+}
+
+const SAFE_KEY = /^[A-Za-z0-9_]+$/;
 
 let lastTs = 0;
 /** Strictly increasing timestamps within one process. */
@@ -104,6 +118,14 @@ export class FileEventStore implements EventStore {
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .slice(0, limit);
   }
+
+  async listSummaries(type: EventType, limit: number, fields: SummaryFields): Promise<EventSummary[]> {
+    return (await this.listByType(type, limit)).map((e) => {
+      const out: EventSummary = { run_id: e.run_id, created_at: e.created_at };
+      for (const [alias, path] of Object.entries(fields)) out[alias] = pick(e.payload, path);
+      return out;
+    });
+  }
 }
 
 /** Supabase returns at most this many rows per request, so longer reads are paged. */
@@ -152,6 +174,24 @@ export class SupabaseEventStore implements EventStore {
       const { data, error } = await this.db.from("events").select("*").eq("type", type).order("created_at", { ascending: false }).range(from, to);
       if (error) throw new Error(`Supabase select failed: ${error.message}`);
       out.push(...((data ?? []) as StewardEvent[]));
+      if (!data || data.length < to - from + 1) break;
+    }
+    return out;
+  }
+
+  async listSummaries(type: EventType, limit: number, fields: SummaryFields): Promise<EventSummary[]> {
+    // PostgREST reads JSON paths in the database, so only these fields cross the network.
+    const cols = Object.entries(fields).map(([alias, path]) => {
+      if (!SAFE_KEY.test(alias) || !path.every((k) => SAFE_KEY.test(k))) throw new Error(`Unsafe summary field ${alias}`);
+      return `${alias}:payload->${path.join("->")}`;
+    });
+    const select = ["run_id", "created_at", ...cols].join(",");
+    const out: EventSummary[] = [];
+    for (let from = 0; from < limit; from += PAGE) {
+      const to = Math.min(from + PAGE, limit) - 1;
+      const { data, error } = await this.db.from("events").select(select).eq("type", type).order("created_at", { ascending: false }).range(from, to);
+      if (error) throw new Error(`Supabase select failed: ${error.message}`);
+      out.push(...((data ?? []) as unknown as EventSummary[]));
       if (!data || data.length < to - from + 1) break;
     }
     return out;

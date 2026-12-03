@@ -216,7 +216,8 @@ export async function buildExitReport(wallet: string, opts: BuildReportOptions =
     else holdings.push(r);
   }
   const report: ExitReport = { scanId, wallet, builtAt: at, params, holdings, skipped, totals: reportTotals(holdings, at), balanceSource: source };
-  await a.store.append({ run_id: scanId, type: "report_built", payload: report });
+  // holdingCount lets the report list read one number instead of every holding.
+  await a.store.append({ run_id: scanId, type: "report_built", payload: { ...report, holdingCount: holdings.length } });
   progress("Done");
   return report;
 }
@@ -227,9 +228,15 @@ export async function getReport(scanId: string): Promise<ExitReport | null> {
   return (ev?.payload as ExitReport) ?? null;
 }
 
-export async function recentReports(limit = 20): Promise<Array<{ scanId: string; wallet: string; builtAt: string; holdings: number }>> {
-  const events = await getAdapters().store.listByType("report_built", limit);
-  return events.map((e) => ({ scanId: e.run_id, wallet: e.payload.wallet, builtAt: e.payload.builtAt, holdings: e.payload.holdings?.length ?? 0 }));
+export async function recentReports(limit = 20): Promise<Array<{ scanId: string; wallet: string; builtAt: string; holdings: number | null }>> {
+  const rows = await getAdapters().store.listSummaries("report_built", limit, { wallet: ["wallet"], builtAt: ["builtAt"], holdingCount: ["holdingCount"] });
+  return rows.map((r) => ({
+    scanId: r.run_id,
+    wallet: String(r.wallet ?? ""),
+    builtAt: String(r.builtAt ?? r.created_at),
+    // Reports saved before holdingCount existed have no count.
+    holdings: typeof r.holdingCount === "number" ? r.holdingCount : null,
+  }));
 }
 
 export { makeSource };

@@ -36,6 +36,9 @@ const GUARD_NAMES: Record<string, string> = {
   participationCap: "Volume share",
   holderAlarm: "Holder alarm",
 };
+/** Reasons a sale can be held back outside the seven checks. */
+const OTHER_BLOCKS: Record<string, string> = { minSize: "Under $1", jupiterOrder: "Jupiter order failed" };
+const blockName = (g: string) => GUARD_NAMES[g] ?? OTHER_BLOCKS[g] ?? g;
 
 const ACTIONS: Record<string, string> = { continue: "Continue", slow: "Slow down", speed_up: "Speed up", pause: "Pause", abort: "Abort" };
 
@@ -415,7 +418,7 @@ export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabl
                 {blocks.map((g, i) => (
                   <li key={i} className="card-quiet p-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={g.result.pass ? "good" : "bad"}>{g.result.pass ? "All checks passed" : `Held back: ${GUARD_NAMES[(g.result as any).guard] ?? (g.result as any).guard}`}</Badge>
+                      <Badge tone={g.result.pass ? "good" : "bad"}>{g.result.pass ? "All checks passed" : `Held back: ${blockName((g.result as any).guard)}`}</Badge>
                       <span className="text-xs text-muted">
                         Sale {g.trancheIndex + 1} · {g.at.slice(11, 19)} UTC{g.skipped ? " · skipped, size moved to the next sale" : ""}
                       </span>
@@ -424,7 +427,7 @@ export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabl
                     <div className="mt-2 flex flex-wrap gap-1">
                       {g.trail.map((x) => (
                         <span key={x.guard} title={x.detail} className={`chip ${x.pass ? "bg-panel text-muted" : "bg-bad-soft text-bad"}`}>
-                          {x.pass ? "✓" : "✕"} {GUARD_NAMES[x.guard] ?? x.guard}
+                          {x.pass ? "✓" : "✕"} {blockName(x.guard)}
                         </span>
                       ))}
                     </div>
