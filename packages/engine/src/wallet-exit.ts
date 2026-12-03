@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { HoldingReport, Mandate, RunState } from "@steward/core";
+import { effectiveTaxBps, type HoldingReport, type Mandate, type RunState } from "@steward/core";
 import { getAdapters } from "@steward/adapters";
 import { createRun, newOwnerToken, previewPlan } from "./plan";
 import { getReport } from "./report";
@@ -106,7 +106,8 @@ export async function previewWalletExit(req: WalletExitRequest): Promise<WalletE
         targetTokens: plan.targetTokens,
         plannedTokens: plan.plannedTokens,
         coveragePct: plan.targetTokens > 0 ? (100 * plan.plannedTokens) / plan.targetTokens : 0,
-        expectedProceedsUsd: plan.tranches.reduce((a, t) => a + t.sizeTokens * context.priceUsd * (1 - t.expectedImpactBps / 10_000), 0),
+        // Priced at the market price less impact, so every sale also loses its transfer tax.
+        expectedProceedsUsd: plan.tranches.reduce((a, t) => a + t.sizeTokens * context.priceUsd * (1 - t.expectedImpactBps / 10_000) * (1 - effectiveTaxBps(t.sizeTokens, context.tax) / 10_000), 0),
         markedUsd: h.values.marked.value * req.sellFraction,
         firstSaleAt: plan.tranches[0]?.at ?? null,
       });

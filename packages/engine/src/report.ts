@@ -178,6 +178,13 @@ async function buildOne(a: Adapters, c: Candidate, pnl: Map<string, any>, params
       sourceId: launch.id,
     };
     report.evidence.push(launch);
+    // StonkFun knows the launch tax. If the mint read failed, say so rather than stay silent.
+    if (!report.tax && l.transferFeeBps && l.transferFeeBps > 0)
+      report.flags.push({
+        code: "transfer_tax",
+        text: `StonkFun lists a ${l.transferFeeBps / 100}% transfer tax that could not be confirmed on chain; realisable value does not include it`,
+        valueId: launch.id,
+      });
   }
   return report;
 }

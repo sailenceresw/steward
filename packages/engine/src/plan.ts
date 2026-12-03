@@ -49,6 +49,7 @@ export async function previewPlan(scanId: string, mandate: Mandate, now = new Da
     profileHourlyUsd: holding.profile?.hourlyUsd ?? new Array(24).fill(0),
     scanId,
     evidence: holding.evidence,
+    tax: holding.tax ?? null,
   };
   return { plan, context, holding };
 }

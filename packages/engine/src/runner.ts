@@ -2,6 +2,7 @@ import {
   applyProposal,
   curveFromReport,
   derive,
+  effectiveTaxBps,
   fillBenchmarkBps,
   formatValue,
   guardChain,
@@ -9,6 +10,7 @@ import {
   isRunComplete,
   MAX_RETRIES,
   nextDueTranche,
+  quoteNetFactor,
   realizedImpactBps,
   reduceRun,
   remainingTokens,
@@ -92,12 +94,12 @@ async function snapshot(a: Adapters, s: RunState) {
   return { main, h1, priceChangeH1, probe, probePrice, market: main?.tokenPriceUsd ?? null };
 }
 
-async function benchmark(a: Adapters, pool: string, mint: string, fill: { tokensSold: number; usdReceived: number }, atMs: number) {
+async function benchmark(a: Adapters, pool: string, mint: string, fill: { tokensSold: number; usdReceived: number }, atMs: number, taxBps = 0) {
   for (const windowSeconds of [120, 900]) {
     try {
       // The range end cannot be in the future, and Coingecko indexes trades a minute or two late.
       const trades = await a.coingecko.poolTradesRange(pool, mint, atMs - windowSeconds * 1000, Math.min(atMs + 60_000, Date.now()));
-      const b = fillBenchmarkBps(fill, trades.value);
+      const b = fillBenchmarkBps(fill, trades.value, taxBps);
       if (b) return { benchmark: { ...b, windowSeconds }, trades };
     } catch {
       // try the wider window
@@ -115,6 +117,11 @@ function fillValues(f: Omit<FillRecord, "values">, inputs: Array<Sourced<unknown
     derive("fill.expectedImpact", f.expectedImpactBps, inputs, at, { unit: "bps", label: "Planned impact", key: k }),
   ];
   if (f.realizedImpactBps !== null) out.push(derive("fill.realizedImpact", f.realizedImpactBps, inputs, at, { unit: "bps", label: "Realised impact", key: k }));
+  if (f.benchmark?.taxBps)
+    out.push(
+      derive("fill.transferTax", f.benchmark.taxBps, inputs, at, { unit: "bps", label: "Transfer tax paid on this sale", key: k }),
+      derive("fillBenchmarkExTaxBps", f.benchmark.exTaxBps ?? f.benchmark.bps, inputs, at, { unit: "bps", label: "Fill vs market VWAP, tax added back", key: k }),
+    );
   if (f.benchmark)
     out.push(
       derive("fillBenchmarkBps", f.benchmark.bps, inputs, at, {
@@ -358,8 +365,9 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
   // 4b. Paper mode: the live quote is the simulated fill.
   const q = quote!;
   await w.append("tranche_sent", { at: now, trancheIndex: t.index, mode: "paper", status: "filled", sizeTokens: size, early, guardTrail: trail, quote: q });
-  const fillBase = { tokensSold: q.value.inTokens, usdReceived: q.value.outUsd };
-  const { benchmark: bm, trades } = await benchmark(a, ctx.poolAddress, m.tokenMint, fillBase, Date.parse(now));
+  // A quote that leaves out the transfer tax would make the simulated fill look better than a real one.
+  const fillBase = { tokensSold: q.value.inTokens, usdReceived: q.value.outUsd * quoteNetFactor(q.value.inTokens, ctx.tax) };
+  const { benchmark: bm, trades } = await benchmark(a, ctx.poolAddress, m.tokenMint, fillBase, Date.parse(now), effectiveTaxBps(fillBase.tokensSold, ctx.tax));
   const fillPriceUsd = fillBase.usdReceived / fillBase.tokensSold;
   const rec: Omit<FillRecord, "values"> = {
     at: now,
@@ -384,7 +392,9 @@ async function recordLiveFill(runId: string, trancheIndex: number, signature: st
   const p = s0.pendingSignature;
   const now = new Date().toISOString();
   const fillPriceUsd = amounts.tokensSold > 0 ? amounts.usdReceived / amounts.tokensSold : 0;
-  const { benchmark: bm, trades } = await benchmark(a, s0.context!.poolAddress, s0.mandate!.tokenMint, amounts, Date.parse(now));
+  const tax = s0.context?.tax ?? null;
+  const taxBps = effectiveTaxBps(amounts.tokensSold, tax);
+  const { benchmark: bm, trades } = await benchmark(a, s0.context!.poolAddress, s0.mandate!.tokenMint, amounts, Date.parse(now), taxBps);
   const rec: Omit<FillRecord, "values"> = {
     at: now,
     trancheIndex,
@@ -393,7 +403,8 @@ async function recordLiveFill(runId: string, trancheIndex: number, signature: st
     usdReceived: amounts.usdReceived,
     fillPriceUsd,
     expectedImpactBps: p?.expectedImpactBps ?? 0,
-    realizedImpactBps: realizedImpactBps(fillPriceUsd, p?.probePriceUsd ?? null),
+    // A probe quote that left the tax out would count the tax the swap paid as impact.
+    realizedImpactBps: ((r) => (r === null || !tax || tax.inQuote ? r : r - taxBps))(realizedImpactBps(fillPriceUsd, p?.probePriceUsd ?? null)),
     benchmark: bm,
     signature,
   };
