@@ -34,7 +34,7 @@ Paste any public Solana address on the home page (or connect Phantom) and build 
 | `STEWARD_MODEL` | Claude agents | defaults to `claude-opus-5-5`, one model for all four agents |
 | `JUPITER_API_KEY` | faster quotes | optional; keyless works at 0.5 requests per second |
 | `SOLANA_RPC_URL` | balances fallback, reading live fills | defaults to the public mainnet RPC |
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | shared event log | optional; otherwise events go to `.data/events.jsonl` |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | shared event log | optional; otherwise events go to `.data/events.jsonl`. Server side only |
 | `CRON_SECRET` | hourly tick endpoint | any long random string |
 | `STEWARD_ENABLE_LIVE` | live mode | off unless set to `true` |
 
@@ -113,7 +113,11 @@ No agent types a number a user sees. Text carries placeholders, a check rejects 
 
 ## Event log and scheduling
 
-Without Supabase, events are appended to `.data/events.jsonl`. To use Supabase, run `supabase/migrations/0001_events.sql` (row-level security allows insert and select only), set `SUPABASE_URL` and `SUPABASE_ANON_KEY`, and optionally run `0002_hourly_tick.sql` after filling in your app URL and `CRON_SECRET` so Supabase cron calls `/api/cron/tick` every hour. Locally, `pnpm ticker` does the same job.
+Without Supabase, events are appended to `.data/events.jsonl`. To use Supabase, run `supabase/migrations/0001_events.sql` and `0003_positions_and_access.sql`, then set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. The table grants nothing to the anon and authenticated roles, and even the service role can only insert and select, so the log stays append-only. Optionally run `0002_hourly_tick.sql` after filling in your app URL and `CRON_SECRET` so Supabase cron calls `/api/cron/tick` every hour. Locally, `pnpm ticker` does the same job.
+
+Every event in a run has a position, and the store refuses a second event at a position that is already taken. A tick, a control or a live submission that read the run before someone else wrote to it is refused instead of acting on old state, so the hourly cron, the per-minute toggle and a manual "run now" can never fill the same tranche twice. A repeated fill record for the same tranche or signature is ignored when the run is rebuilt.
+
+In live mode, pressing "Sign and send" first reruns the guards and asks Jupiter for a new transaction, because a transaction prepared by the hourly tick may have expired by the time you sign. The signature is logged before the transaction is sent. If sending times out, Steward checks the chain before it builds another transaction for that tranche, and it will not build one or let you skip the tranche until two minutes have passed, so one tranche cannot be sold twice.
 
 On Vercel without Supabase the file log lives in `/tmp` and does not persist between invocations, so use Supabase for any deployed demo.
 

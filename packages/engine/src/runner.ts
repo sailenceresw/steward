@@ -10,13 +10,13 @@ import {
   realizedImpactBps,
   reduceRun,
   remainingTokens,
-  sourced,
+  type EventType,
   type FillRecord,
   type GuardContext,
   type RunState,
   type Sourced,
 } from "@steward/core";
-import { getAdapters, pickMainPool, type Adapters, type PoolInfo } from "@steward/adapters";
+import { ConflictError, getAdapters, pickMainPool, signatureOfSignedTransaction, USDC_MINT, type Adapters, type EventStore, type PoolInfo } from "@steward/adapters";
 import { supervise } from "@steward/agents";
 
 export async function loadRun(runId: string): Promise<RunState> {
@@ -25,9 +25,48 @@ export async function loadRun(runId: string): Promise<RunState> {
   return reduceRun(runId, events);
 }
 
+/**
+ * Writes the events of one decision. Each event takes the next position after the state the
+ * decision was based on, so if anything else wrote to the run meanwhile (another tick, the kill
+ * switch) the store refuses the write and the decision is dropped instead of acting on old state.
+ */
+class RunWriter {
+  private next: number;
+  constructor(
+    private readonly store: EventStore,
+    private readonly runId: string,
+    version: number,
+  ) {
+    this.next = version;
+  }
+  async append(type: EventType, payload: unknown) {
+    const e = await this.store.append({ run_id: this.runId, type, payload, position: this.next });
+    this.next++;
+    return e;
+  }
+}
+
+/** For writes that must not be lost (a user action, a confirmed fill): reload and retry on conflict. */
+async function appendLatest(runId: string, type: EventType, payload: (s: RunState) => unknown | null, tries = 5): Promise<RunState> {
+  const a = getAdapters();
+  for (let i = 0; ; i++) {
+    const s = await loadRun(runId);
+    const p = payload(s);
+    if (p === null) return s;
+    try {
+      await a.store.append({ run_id: runId, type, payload: p, position: s.version });
+      return loadRun(runId);
+    } catch (err) {
+      if (!(err instanceof ConflictError) || i >= tries - 1) throw err;
+    }
+  }
+}
+
 export type TickOutcome = { state: RunState; note: string };
 
 const MIN_TRANCHE_USD = 1;
+/** A Jupiter transaction can land for about a minute after it is signed. Wait longer than that before building another. */
+const SUBMISSION_SETTLE_MS = 120_000;
 
 /** Market snapshot for one tick: pool price and volume from Coingecko, a probe quote from Jupiter. */
 async function snapshot(a: Adapters, s: RunState) {
@@ -87,8 +126,18 @@ function fillValues(f: Omit<FillRecord, "values">, inputs: Array<Sourced<unknown
  * for the user to sign in live mode. Every decision is written to the event log.
  */
 export async function tick(runId: string, opts: { force?: boolean } = {}): Promise<TickOutcome> {
+  try {
+    return await tickOnce(runId, opts);
+  } catch (err) {
+    if (err instanceof ConflictError) return { state: await loadRun(runId), note: "the run changed while this tick was running (another tick or a control), so this tick stopped without acting" };
+    throw err;
+  }
+}
+
+async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickOutcome> {
   const a = getAdapters();
   let s = await loadRun(runId);
+  const w = new RunWriter(a.store, runId, s.version);
   const now = new Date().toISOString();
   const done = async (note: string) => ({ state: await loadRun(runId), note });
   if (!s.plan || !s.mandate || !s.context) return { state: s, note: "run has no plan" };
@@ -98,20 +147,20 @@ export async function tick(runId: string, opts: { force?: boolean } = {}): Promi
   if (s.paused && !opts.force) return { state: s, note: "run is paused" };
 
   if (Date.parse(now) > Date.parse(s.plan.deadline)) {
-    await a.store.append({ run_id: runId, type: "run_finished", payload: { at: now, reason: "deadline reached", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd } });
+    await w.append("run_finished", { at: now, reason: "deadline reached", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd });
     return done("deadline reached");
   }
   const t = nextDueTranche(s, now, opts.force);
   if (!t) {
     if (isRunComplete(s)) {
-      await a.store.append({ run_id: runId, type: "run_finished", payload: { at: now, reason: "all tranches done", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd } });
+      await w.append("run_finished", { at: now, reason: "all tranches done", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd });
       return done("all tranches done");
     }
-    await a.store.append({ run_id: runId, type: "tick", payload: { at: now, note: "nothing due" } });
-    return done("nothing due yet");
+    return { state: s, note: "nothing due yet" };
   }
   const early = Date.parse(t.at) > Date.parse(now);
-  await a.store.append({ run_id: runId, type: "tick", payload: { at: now, trancheIndex: t.index, early } });
+  // The first write claims this state. A second tick that read the same state fails here.
+  await w.append("tick", { at: now, trancheIndex: t.index, early });
 
   const m = s.mandate;
   const ctx = s.context;
@@ -149,13 +198,9 @@ export async function tick(runId: string, opts: { force?: boolean } = {}): Promi
     maxTokensForImpact: (cap) => curve.maxTokensForImpact(cap),
   });
   const supValues = [snap.h1, typical, snap.priceChangeH1, snap.market, snap.probePrice, remainingV, holderDelta].filter(Boolean);
-  await a.store.append({
-    run_id: runId,
-    type: "proposal",
-    payload: { at: now, trancheIndex: t.index, proposal: sup.proposal, applied, by: sup.by, rejected: sup.rejected ?? null, values: supValues },
-  });
+  await w.append("proposal", { at: now, trancheIndex: t.index, proposal: sup.proposal, applied, by: sup.by, rejected: sup.rejected ?? null, values: supValues });
   if (applied.action === "abort") {
-    await a.store.append({ run_id: runId, type: "run_finished", payload: { at: now, reason: "aborted by supervisor", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd } });
+    await w.append("run_finished", { at: now, reason: "aborted by supervisor", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd });
     return done("supervisor aborted the run");
   }
   if (applied.action === "pause") return done("supervisor paused this tick");
@@ -190,14 +235,18 @@ export async function tick(runId: string, opts: { force?: boolean } = {}): Promi
     // carry to, so it keeps retrying each hour until the deadline.
     const hasLater = s.tranches.some((x) => x.index > t.index && (x.status === "pending" || x.status === "blocked"));
     const skipped = result.action !== "pause" && t.retries + 1 >= MAX_RETRIES && hasLater;
-    await a.store.append({
-      run_id: runId,
-      type: "guard_blocked",
-      payload: { at: now, trancheIndex: t.index, result, trail, skipped, retries: t.retries + 1, sizeTokens: size, values: [snap.market, snap.probePrice, quote, snap.h1].filter(Boolean) },
+    await w.append("guard_blocked", {
+      at: now,
+      trancheIndex: t.index,
+      result,
+      trail,
+      skipped,
+      retries: t.retries + 1,
+      sizeTokens: size,
+      values: [snap.market, snap.probePrice, quote, snap.h1].filter(Boolean),
     });
     s = await loadRun(runId);
-    if (isRunComplete(s))
-      await a.store.append({ run_id: runId, type: "run_finished", payload: { at: now, reason: "all tranches done", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd } });
+    if (isRunComplete(s)) await w.append("run_finished", { at: now, reason: "all tranches done", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd });
     return done(`blocked by ${result.guard}${skipped ? "; tranche skipped and carried forward" : "; will retry next tick"}`);
   }
 
@@ -205,31 +254,27 @@ export async function tick(runId: string, opts: { force?: boolean } = {}): Promi
   if (m.mode === "live") {
     if (!a.config.enableLive) return done("live mode is turned off on this server");
     const raw = BigInt(Math.floor(size * 10 ** ctx.decimals)).toString();
-    const { order } = await a.jupiter.order({ inputMint: m.tokenMint, outputMint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", amount: raw, taker: s.wallet });
+    const { order } = await a.jupiter.order({ inputMint: m.tokenMint, outputMint: USDC_MINT, amount: raw, taker: s.wallet });
     if (!order.transaction) return done(`Jupiter could not build the transaction: ${order.errorMessage ?? order.error ?? "unknown error"}`);
-    await a.store.append({
-      run_id: runId,
-      type: "tranche_sent",
-      payload: {
-        at: now,
-        trancheIndex: t.index,
-        mode: "live",
-        status: "awaiting_signature",
-        sizeTokens: size,
-        requestId: order.requestId,
-        transaction: order.transaction,
-        expectedImpactBps: curve.impactAt(size),
-        probePriceUsd: snap.probePrice?.value ?? null,
-        early,
-        guardTrail: trail,
-      },
+    await w.append("tranche_sent", {
+      at: now,
+      trancheIndex: t.index,
+      mode: "live",
+      status: "awaiting_signature",
+      sizeTokens: size,
+      requestId: order.requestId,
+      transaction: order.transaction,
+      expectedImpactBps: curve.impactAt(size),
+      probePriceUsd: snap.probePrice?.value ?? null,
+      early,
+      guardTrail: trail,
     });
     return done("transaction ready for your wallet to sign");
   }
 
   // 4b. Paper mode: the live quote is the simulated fill.
   const q = quote!;
-  await a.store.append({ run_id: runId, type: "tranche_sent", payload: { at: now, trancheIndex: t.index, mode: "paper", status: "filled", sizeTokens: size, early, guardTrail: trail, quote: q } });
+  await w.append("tranche_sent", { at: now, trancheIndex: t.index, mode: "paper", status: "filled", sizeTokens: size, early, guardTrail: trail, quote: q });
   const fillBase = { tokensSold: q.value.inTokens, usdReceived: q.value.outUsd };
   const { benchmark: bm, trades } = await benchmark(a, ctx.poolAddress, m.tokenMint, fillBase, Date.parse(now));
   const fillPriceUsd = fillBase.usdReceived / fillBase.tokensSold;
@@ -243,67 +288,133 @@ export async function tick(runId: string, opts: { force?: boolean } = {}): Promi
     realizedImpactBps: realizedImpactBps(fillPriceUsd, snap.probePrice?.value ?? null),
     benchmark: bm,
   };
-  await a.store.append({ run_id: runId, type: "fill_recorded", payload: { ...rec, values: fillValues(rec, [q, snap.probePrice, trades], now) } });
+  await w.append("fill_recorded", { ...rec, values: fillValues(rec, [q, snap.probePrice, trades], now) });
   s = await loadRun(runId);
-  if (isRunComplete(s))
-    await a.store.append({ run_id: runId, type: "run_finished", payload: { at: now, reason: "all tranches done", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd } });
+  if (isRunComplete(s)) await w.append("run_finished", { at: now, reason: "all tranches done", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd });
   return done(`paper fill recorded for tranche ${t.index + 1}`);
 }
 
-/** Live mode: takes the transaction signed in the user's wallet, lands it through Jupiter, reads the fill from chain. */
+/** Records a confirmed live fill. Retries on conflict, because a swap that landed must never go unrecorded. */
+async function recordLiveFill(runId: string, trancheIndex: number, signature: string, amounts: { tokensSold: number; usdReceived: number; source: string; values: Sourced<unknown>[] }) {
+  const a = getAdapters();
+  const s0 = await loadRun(runId);
+  const p = s0.pendingSignature;
+  const now = new Date().toISOString();
+  const fillPriceUsd = amounts.tokensSold > 0 ? amounts.usdReceived / amounts.tokensSold : 0;
+  const { benchmark: bm, trades } = await benchmark(a, s0.context!.poolAddress, s0.mandate!.tokenMint, amounts, Date.parse(now));
+  const rec: Omit<FillRecord, "values"> = {
+    at: now,
+    trancheIndex,
+    mode: "live",
+    tokensSold: amounts.tokensSold,
+    usdReceived: amounts.usdReceived,
+    fillPriceUsd,
+    expectedImpactBps: p?.expectedImpactBps ?? 0,
+    realizedImpactBps: realizedImpactBps(fillPriceUsd, p?.probePriceUsd ?? null),
+    benchmark: bm,
+    signature,
+  };
+  const payload = { ...rec, source: amounts.source, values: [...fillValues(rec, [trades, ...amounts.values], now), ...amounts.values] };
+  await appendLatest(runId, "fill_recorded", (s) => (s.fills.some((f) => f.signature === signature) ? null : payload));
+  await appendLatest(runId, "run_finished", (s) =>
+    !s.finished && isRunComplete(s) ? { at: now, reason: "all tranches done", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd } : null,
+  );
+  return loadRun(runId);
+}
+
+async function readFillFromChain(a: Adapters, signature: string, owner: string, mint: string, attempts: number) {
+  for (let i = 0; i < attempts; i++) {
+    const chain = await a.solana.readFill(signature, owner, mint).catch(() => null);
+    if (chain) return chain;
+    if (i < attempts - 1) await new Promise((r) => setTimeout(r, 2000));
+  }
+  return null;
+}
+
+/**
+ * Live mode, step 1: rebuilds the waiting tranche right before the user signs. Jupiter
+ * transactions expire within a minute or two, and the guards should judge the market as it is
+ * now, not when the cron prepared the tranche.
+ */
+export async function prepareLive(runId: string): Promise<TickOutcome> {
+  const a = getAdapters();
+  if (!a.config.enableLive) throw new Error("Live mode is turned off on this server");
+  const s = await loadRun(runId);
+  if (s.mandate?.mode !== "live") throw new Error("This is a paper run");
+  if (s.finished) throw new Error("This run has finished");
+  if (s.killSwitch) throw new Error("The kill switch is on. Resume the run first.");
+  const sub = s.lastSubmission;
+  if (s.pendingSignature && sub && sub.trancheIndex === s.pendingSignature.trancheIndex) {
+    // The last signed transaction for this tranche was never confirmed. Check the chain first.
+    const chain = await readFillFromChain(a, sub.signature, s.wallet, s.mandate.tokenMint, 1);
+    if (chain?.ok && chain.tokensSold > 0) {
+      const state = await recordLiveFill(runId, sub.trancheIndex, sub.signature, { tokensSold: chain.tokensSold, usdReceived: chain.usdcReceived, source: "solana getTransaction", values: chain.values });
+      return { state, note: `the earlier swap did land (${sub.signature}); it is now recorded` };
+    }
+    const wait = SUBMISSION_SETTLE_MS - (Date.now() - Date.parse(sub.at));
+    if (wait > 0) throw new Error(`The last swap was sent ${Math.round((Date.now() - Date.parse(sub.at)) / 1000)} seconds ago and could still land. Try again in ${Math.ceil(wait / 1000)} seconds.`);
+  }
+  if (s.pendingSignature) await appendLatest(runId, "run_control", (x) => (x.pendingSignature ? { at: new Date().toISOString(), action: "cancel_signature", reason: "rebuilt before signing" } : null));
+  return tick(runId, { force: true });
+}
+
+/** Live mode, step 2: takes the transaction signed in the user's wallet, lands it through Jupiter, reads the fill from chain. */
 export async function confirmLive(runId: string, signedTransaction: string): Promise<TickOutcome> {
   const a = getAdapters();
   const s = await loadRun(runId);
   const p = s.pendingSignature;
   if (!p || !s.mandate || !s.context) throw new Error("No tranche is waiting for a signature");
+  const signature = signatureOfSignedTransaction(signedTransaction);
   const now = new Date().toISOString();
-  const ex = await a.jupiter.execute(signedTransaction, p.requestId);
-  if (ex.status !== "Success" || !ex.signature) {
-    await a.store.append({ run_id: runId, type: "run_control", payload: { at: now, action: "cancel_signature", reason: `Jupiter execute failed: ${ex.error ?? ex.code}` } });
-    return { state: await loadRun(runId), note: `swap failed: ${ex.error ?? ex.code}` };
+  // Record the submission before sending it. A second submit of the same state fails here, and
+  // if the request below times out the signature is known and can be checked on chain later.
+  try {
+    await a.store.append({ run_id: runId, type: "tick", payload: { at: now, trancheIndex: p.trancheIndex, submitting: true, signature, requestId: p.requestId }, position: s.version });
+  } catch (err) {
+    if (err instanceof ConflictError) throw new Error("This tranche is already being sent. Refresh the page to see the result.");
+    throw err;
   }
-  let chain = null;
-  for (let i = 0; i < 6 && !chain; i++) {
-    chain = await a.solana.readFill(ex.signature, s.wallet, s.mandate.tokenMint).catch(() => null);
-    if (!chain) await new Promise((r) => setTimeout(r, 2000));
+
+  let ex: Awaited<ReturnType<typeof a.jupiter.execute>> | null = null;
+  let sendError: string | null = null;
+  try {
+    ex = await a.jupiter.execute(signedTransaction, p.requestId);
+  } catch (err) {
+    sendError = (err as Error).message;
   }
-  const tokensSold = chain?.tokensSold ?? Number(ex.inputAmountResult ?? 0) / 10 ** s.context.decimals;
-  const usdReceived = chain?.usdcReceived ?? Number(ex.outputAmountResult ?? 0) / 1e6;
-  const fillPriceUsd = tokensSold > 0 ? usdReceived / tokensSold : 0;
-  const { benchmark: bm, trades } = await benchmark(a, s.context.poolAddress, s.mandate.tokenMint, { tokensSold, usdReceived }, Date.parse(now));
-  const rec: Omit<FillRecord, "values"> = {
-    at: now,
-    trancheIndex: p.trancheIndex,
-    mode: "live",
-    tokensSold,
-    usdReceived,
-    fillPriceUsd,
-    expectedImpactBps: p.expectedImpactBps,
-    realizedImpactBps: realizedImpactBps(fillPriceUsd, p.probePriceUsd),
-    benchmark: bm,
-    signature: ex.signature,
-  };
-  await a.store.append({
-    run_id: runId,
-    type: "fill_recorded",
-    payload: { ...rec, source: chain ? "solana getTransaction" : "jupiter execute", values: [...fillValues(rec, [trades, ...(chain?.values ?? [])], now), ...(chain?.values ?? [])] },
-  });
-  const after = await loadRun(runId);
-  if (isRunComplete(after))
-    await a.store.append({ run_id: runId, type: "run_finished", payload: { at: now, reason: "all tranches done", soldTokens: after.soldTokens, proceedsUsd: after.proceedsUsd } });
-  return { state: await loadRun(runId), note: `live fill confirmed: ${ex.signature}` };
+
+  const landedSig = ex?.signature ?? signature;
+  const chain = ex?.status === "Failed" ? null : await readFillFromChain(a, landedSig, s.wallet, s.mandate.tokenMint, 6);
+  if (chain?.ok && chain.tokensSold > 0) {
+    const state = await recordLiveFill(runId, p.trancheIndex, landedSig, { tokensSold: chain.tokensSold, usdReceived: chain.usdcReceived, source: "solana getTransaction", values: chain.values });
+    return { state, note: `live fill confirmed: ${landedSig}` };
+  }
+  if (ex?.status === "Success") {
+    const tokensSold = Number(ex.inputAmountResult ?? 0) / 10 ** s.context.decimals;
+    const usdReceived = Number(ex.outputAmountResult ?? 0) / 1e6;
+    const state = await recordLiveFill(runId, p.trancheIndex, landedSig, { tokensSold, usdReceived, source: "jupiter execute", values: [] });
+    return { state, note: `live fill confirmed by Jupiter: ${landedSig}` };
+  }
+  if (ex?.status === "Failed" || chain?.ok === false) {
+    const reason = `swap failed: ${ex?.error ?? ex?.code ?? "transaction error on chain"}`;
+    const state = await appendLatest(runId, "run_control", (x) => (x.pendingSignature ? { at: new Date().toISOString(), action: "cancel_signature", reason } : null));
+    return { state, note: reason };
+  }
+  // Unknown: the request failed and the chain does not show the swap yet. Keep the tranche
+  // waiting; the next attempt checks the chain again before building a new transaction.
+  return { state: await loadRun(runId), note: `could not confirm the swap yet (${sendError ?? "no answer from Jupiter"}). Steward will check the chain again before preparing another transaction.` };
 }
 
 export async function control(runId: string, action: "kill" | "resume" | "ack_alarm" | "cancel_signature" | "finish"): Promise<RunState> {
-  const a = getAdapters();
-  const s = await loadRun(runId);
   const now = new Date().toISOString();
-  if (action === "finish") {
-    if (!s.finished) await a.store.append({ run_id: runId, type: "run_finished", payload: { at: now, reason: "stopped by user", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd } });
-  } else {
-    await a.store.append({ run_id: runId, type: "run_control", payload: { at: now, action } });
+  if (action === "finish") return appendLatest(runId, "run_finished", (s) => (s.finished ? null : { at: now, reason: "stopped by user", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd }));
+  if (action === "cancel_signature") {
+    const s = await loadRun(runId);
+    const sub = s.lastSubmission;
+    if (s.pendingSignature && sub && sub.trancheIndex === s.pendingSignature.trancheIndex && Date.now() - Date.parse(sub.at) < SUBMISSION_SETTLE_MS)
+      throw new Error("A signed swap for this tranche was sent less than two minutes ago and could still land. Wait before skipping it.");
   }
-  return loadRun(runId);
+  return appendLatest(runId, "run_control", () => ({ at: now, action }));
 }
 
 /** Hourly job: ticks every run that is not finished. */

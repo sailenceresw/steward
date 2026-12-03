@@ -81,9 +81,13 @@ export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabl
     setError(null);
     if (!wallet.publicKey || !wallet.signTransaction) return setError("Connect Phantom first.");
     if (wallet.publicKey.toBase58() !== s.wallet) return setError(`Connect the wallet this run sells from (${s.wallet.slice(0, 4)}…${s.wallet.slice(-4)}).`);
+    // Rebuild the tranche now: the guards rerun on fresh data and the transaction will not have expired.
+    const prepared = await post("/prepare", {}, "prepare");
+    const fresh = prepared?.state?.pendingSignature as RunState["pendingSignature"] | undefined;
+    if (!fresh) return;
     setBusy("sign");
     try {
-      const tx = VersionedTransaction.deserialize(b64ToBytes(p.transaction));
+      const tx = VersionedTransaction.deserialize(b64ToBytes(fresh.transaction));
       const signed = await wallet.signTransaction(tx);
       setBusy(null);
       await post("/live", { signedTransaction: bytesToB64(signed.serialize()) }, "send");
@@ -186,7 +190,7 @@ export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabl
           <div className="flex flex-wrap gap-2">
             <WalletButton />
             <button className="btn btn-primary" disabled={!!busy || !liveEnabled} onClick={signLive}>
-              {busy === "sign" ? "Waiting for Phantom…" : busy === "send" ? "Landing swap…" : "Sign and send"}
+              {busy === "prepare" ? "Checking guards…" : busy === "sign" ? "Waiting for Phantom…" : busy === "send" ? "Landing swap…" : "Sign and send"}
             </button>
             <button className="btn" disabled={!!busy} onClick={() => post("/control", { action: "cancel_signature" }, "cancel")}>Skip for now</button>
           </div>

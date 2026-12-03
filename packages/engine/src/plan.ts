@@ -63,8 +63,9 @@ export async function createRun(args: { scanId: string; mandate: Mandate; ruleTe
     run_id: runId,
     type: "mandate_confirmed",
     payload: { mandate: args.mandate, wallet: preview.context.wallet, ruleText: args.ruleText, parsedBy: args.parsedBy, scanId: args.scanId },
+    position: 0,
   });
-  await a.store.append({ run_id: runId, type: "plan_created", payload: { plan: preview.plan, context: preview.context } });
+  await a.store.append({ run_id: runId, type: "plan_created", payload: { plan: preview.plan, context: preview.context }, position: 1 });
   return { runId, preview };
 }
 

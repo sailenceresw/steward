@@ -26,6 +26,8 @@ export type StewardEvent<P = any> = {
   type: EventType;
   payload: P;
   created_at: string;
+  /** Place of the event in its run, 0-based. The store rejects a second event at the same position. */
+  position?: number | null;
 };
 
 export type PlanContext = {
@@ -101,6 +103,12 @@ export type RunState = {
   proceedsUsd: number;
   lastTickAt: string | null;
   createdAt: string | null;
+  /** The last signed live transaction handed to Jupiter. Cleared once its fill is recorded. */
+  lastSubmission: { trancheIndex: number; signature: string; at: string } | null;
+  /** Number of events in the run. The next event written for this run goes at this position. */
+  version: number;
+  /** SHA-256 of the token that lets the creator's browser control the run. Null on older runs. */
+  ownerTokenHash: string | null;
 };
 
 export const MAX_RETRIES = 3;
@@ -127,6 +135,9 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
     proceedsUsd: 0,
     lastTickAt: null,
     createdAt: null,
+    lastSubmission: null,
+    version: events.length,
+    ownerTokenHash: null,
   };
   const sorted = [...events].sort((a, b) => a.created_at.localeCompare(b.created_at));
   for (const e of sorted) {
@@ -137,6 +148,7 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
         s.mandate = p.mandate;
         s.wallet = p.wallet;
         s.ruleText = p.ruleText ?? "";
+        s.ownerTokenHash = p.ownerTokenHash ?? null;
         break;
       case "plan_created":
         s.plan = p.plan;
@@ -150,6 +162,7 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
         break;
       case "tick":
         s.lastTickAt = p.at;
+        if (p.submitting && p.signature) s.lastSubmission = { trancheIndex: p.trancheIndex, signature: p.signature, at: p.at };
         break;
       case "proposal":
         s.proposals.push(p);
@@ -192,8 +205,10 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
       }
       case "fill_recorded": {
         const f = p as FillRecord;
-        s.fills.push(f);
         const t = s.tranches[f.trancheIndex];
+        // A tranche fills once. A repeated record (a retried request, a double submit) changes nothing.
+        if (t?.status === "filled" || (f.signature && s.fills.some((x) => x.signature === f.signature))) break;
+        s.fills.push(f);
         if (t) {
           t.status = "filled";
           t.fill = f;
@@ -201,6 +216,7 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
         s.soldTokens += f.tokensSold;
         s.proceedsUsd += f.usdReceived;
         if (s.pendingSignature?.trancheIndex === f.trancheIndex) s.pendingSignature = null;
+        if (s.lastSubmission?.trancheIndex === f.trancheIndex) s.lastSubmission = null;
         break;
       }
       case "run_control":
@@ -217,6 +233,8 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
           const t = s.tranches[s.pendingSignature.trancheIndex];
           if (t) t.status = "pending";
           s.pendingSignature = null;
+          // Cancelling is only allowed once the last submission can no longer land.
+          s.lastSubmission = null;
         }
         break;
       case "run_finished":

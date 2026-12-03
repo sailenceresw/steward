@@ -328,6 +328,39 @@ describe("run state from events", () => {
     expect(s.soldTokens).toBe(300);
     expect(s.proceedsUsd).toBe(290);
   });
+  it("counts a repeated fill for the same tranche once", () => {
+    const fill = { trancheIndex: 0, tokensSold: 100, usdReceived: 95, at: "x", signature: "S1" };
+    const s = reduceRun("r", [
+      ev("mandate_confirmed", { mandate, wallet: "W" }, 1),
+      ev("plan_created", { plan, context: {} }, 2),
+      ev("fill_recorded", fill, 3),
+      ev("fill_recorded", fill, 4),
+      ev("fill_recorded", { ...fill, trancheIndex: 1 }, 5),
+    ]);
+    expect(s.fills).toHaveLength(1);
+    expect(s.soldTokens).toBe(100);
+    expect(s.proceedsUsd).toBe(95);
+    expect(s.tranches[1].status).toBe("pending");
+    expect(s.version).toBe(5);
+  });
+  it("tracks a live submission until its fill or a cancel", () => {
+    const base = [
+      ev("mandate_confirmed", { mandate, wallet: "W", ownerTokenHash: "H" }, 1),
+      ev("plan_created", { plan, context: {} }, 2),
+      ev("tranche_sent", { trancheIndex: 0, status: "awaiting_signature", requestId: "R", transaction: "T", sizeTokens: 100, expectedImpactBps: 50 }, 3),
+      ev("tick", { at: "2026-12-01T01:00:05.000Z", trancheIndex: 0, submitting: true, signature: "S1" }, 4),
+    ];
+    const waiting = reduceRun("r", base);
+    expect(waiting.ownerTokenHash).toBe("H");
+    expect(waiting.lastSubmission?.signature).toBe("S1");
+    expect(waiting.pendingSignature?.trancheIndex).toBe(0);
+    const filled = reduceRun("r", [...base, ev("fill_recorded", { trancheIndex: 0, tokensSold: 100, usdReceived: 95, at: "x", signature: "S1" }, 5)]);
+    expect(filled.lastSubmission).toBeNull();
+    expect(filled.pendingSignature).toBeNull();
+    const cancelled = reduceRun("r", [...base, ev("run_control", { action: "cancel_signature" }, 5)]);
+    expect(cancelled.lastSubmission).toBeNull();
+    expect(cancelled.tranches[0].status).toBe("pending");
+  });
   it("finds the next due tranche", () => {
     const s = reduceRun("r", [ev("plan_created", { plan, context: {} }, 1)]);
     expect(nextDueTranche(s, "2026-12-01T00:30:00.000Z")).toBeNull();
