@@ -1,6 +1,7 @@
 import type { Mandate } from "@steward/core";
 
-export type HoldingRef = { symbol: string; mint: string };
+/** A token in the wallet. The price lets a take-profit written as a multiple ("2x") become a level. */
+export type HoldingRef = { symbol: string; mint: string; priceUsd?: number | null };
 export type IntentContext = { holdings: HoldingRef[]; selectedMint?: string | null };
 
 export type IntentFields = {
@@ -17,6 +18,12 @@ export type IntentFields = {
   triggerOnHolders?: boolean | null;
   /** How long to wait for a trigger, in hours. */
   watchHours?: number | null;
+  /** Take profit: start selling once the price rises above this. */
+  takeProfitUsd?: number | null;
+  /** Take profit written as a multiple of the current price, such as 2 for "2x" or "doubles". */
+  takeProfitMultiple?: number | null;
+  /** Trailing stop: start selling once the price falls this many percent from its high. */
+  trailingPct?: number | null;
 };
 
 export type IntentResult =
@@ -72,6 +79,9 @@ export function parseRuleFields(raw: string, ctx: IntentContext): IntentFields {
     triggerPriceUsd: null,
     triggerOnHolders: null,
     watchHours: null,
+    takeProfitUsd: null,
+    takeProfitMultiple: null,
+    trailingPct: null,
   };
   const cut = (m: RegExpMatchArray) => {
     t = t.replace(m[0], " ");
@@ -102,10 +112,45 @@ export function parseRuleFields(raw: string, ctx: IntentContext): IntentFields {
     cut(part);
   }
 
+  // Trailing stop: before the share to sell is read, so its percentage is not taken for one.
+  const trail =
+    t.match(/trailing\s*(?:stop(?:[- ]?loss)?)?\s*(?:of|at|@|is)?\s*(\d+(?:\.\d+)?)\s*(?:%|percent)/) ??
+    t.match(/(\d+(?:\.\d+)?)\s*(?:%|percent)\s*trailing/) ??
+    t.match(/(?:drops?|falls?|dips?|pulls? back|retraces?|comes? (?:back|down)|slides?)\s*(\d+(?:\.\d+)?)\s*(?:%|percent)\s*(?:from|off|below|under)\s*(?:the\s*|its\s*)?(?:high|top|peak|ath)/);
+  if (trail) {
+    f.trailingPct = Number(trail[1]);
+    cut(trail);
+  }
+
+  // Take profit: before the price floor, so "rises above $2" is not read as a floor.
+  const tpWhen = String.raw`\b(?:if|when|once|as soon as)\s+(?:the\s+)?(?:price\s+|it\s+|[a-z0-9$]+\s+)?(?:ever\s+)?`;
+  const tpHead = String.raw`take[- ]?profits?\s*(?:on\s+\S+\s+)?`;
+  const tpMultiple =
+    t.match(new RegExp(String.raw`${tpHead}(?:at|of|@|is)?\s*(\d+(?:\.\d+)?)\s*x\b`)) ??
+    t.match(new RegExp(String.raw`${tpWhen}(?:does\s+(?:a\s+)?|hits\s+|reaches\s+|goes\s+)?(\d+(?:\.\d+)?)\s*x\b`)) ??
+    t.match(/\b(?:at|on a)\s+(\d+(?:\.\d+)?)\s*x\b/);
+  const tpLevel =
+    t.match(new RegExp(String.raw`${tpHead}(?:at|of|@|is|above|over)?\s*\$?\s*(\d+(?:\.\d+)?)(?![\d.]|\s*(?:x\b|%|percent))`)) ??
+    t.match(new RegExp(String.raw`${tpWhen}(?:rises?|climbs?|pumps?|runs?|moons?|jumps?|goes|trades|breaks|gets)\s*(?:up\s*)?(?:above|over|past)\s*\$?\s*(\d+(?:\.\d+)?)`)) ??
+    t.match(new RegExp(String.raw`${tpWhen}(?:hits|reaches|touches|tags)\s*\$\s*(\d+(?:\.\d+)?)`)) ??
+    // The second half of "if it drops below $1 or rises above $2".
+    t.match(/\b(?:or|and)\s+(?:if\s+)?(?:it\s+)?(?:rises?|climbs?|pumps?|runs?|jumps?|goes|trades|breaks|gets)\s*(?:up\s*)?(?:above|over|past)\s*\$?\s*(\d+(?:\.\d+)?)/) ??
+    t.match(/\b(?:or|and)\s+(?:if\s+)?(?:it\s+)?(?:hits|reaches|touches|tags)\s*\$\s*(\d+(?:\.\d+)?)/);
+  if (tpMultiple) {
+    f.takeProfitMultiple = Number(tpMultiple[1]);
+    cut(tpMultiple);
+  } else if (tpLevel) {
+    f.takeProfitUsd = Number(tpLevel[1]);
+    cut(tpLevel);
+  } else if (new RegExp(String.raw`${tpWhen}(?:doubles|2xs)\b`).test(t)) f.takeProfitMultiple = 2;
+  else if (new RegExp(String.raw`${tpWhen}(?:triples|3xs)\b`).test(t)) f.takeProfitMultiple = 3;
+
   // Stop-loss trigger: wait, and start selling only when the price falls under a level.
   const trig =
     t.match(/stop[- ]?loss\s*(?:at|of|@|is)?\s*\$?\s*(\d+(?:\.\d+)?)/) ??
-    t.match(/(?:if|when|once|as soon as)\s+(?:the\s+)?(?:price\s+|it\s+|[a-z0-9$]+\s+)?(?:ever\s+)?(?:drops?|falls?|dips?|goes|trades|breaks|gets|crashes|slides)\s*(?:down\s*)?(?:below|under|beneath|to)\s*\$?\s*(\d+(?:\.\d+)?)/);
+    t.match(/\b(?:if|when|once|as soon as)\s+(?:the\s+)?(?:price\s+|it\s+|[a-z0-9$]+\s+)?(?:ever\s+)?(?:drops?|falls?|dips?|goes|trades|breaks|gets|crashes|slides)\s*(?:down\s*)?(?:below|under|beneath|to)\s*\$?\s*(\d+(?:\.\d+)?)/) ??
+    // The second half of "when it hits $2 or drops below $1".
+    t.match(/\b(?:or|and)\s+(?:if\s+)?(?:it\s+)?(?:drops?|falls?|dips?|goes|trades|breaks|crashes|slides)\s*(?:down\s*)?(?:below|under|beneath)\s*\$?\s*(\d+(?:\.\d+)?)/);
   if (trig) {
     f.triggerPriceUsd = Number(trig[1]);
     cut(trig);
@@ -156,9 +201,17 @@ export function parseRuleFields(raw: string, ctx: IntentContext): IntentFields {
 }
 
 /** Fills defaults, asks one question when a required field is missing. */
-export function finishIntent(f: IntentFields, by: "claude" | "rules"): IntentResult {
+export function finishIntent(f: IntentFields, by: "claude" | "rules", ctx?: IntentContext): IntentResult {
   if (!f.tokenMint) return { kind: "question", question: "Which token do you want to exit?", partial: f, by };
-  const armed = !!f.triggerPriceUsd || !!f.triggerOnHolders;
+  // A multiple becomes a level here, in code, from the price in the report.
+  let takeProfitUsd = f.takeProfitUsd && f.takeProfitUsd > 0 ? f.takeProfitUsd : null;
+  if (!takeProfitUsd && f.takeProfitMultiple && f.takeProfitMultiple > 1) {
+    const price = ctx?.holdings.find((h) => h.mint === f.tokenMint)?.priceUsd;
+    if (!price || !(price > 0)) return { kind: "question", question: "At what price in dollars should it take profit?", partial: f, by };
+    takeProfitUsd = Number((price * f.takeProfitMultiple).toPrecision(6));
+  }
+  const trailingPct = f.trailingPct && f.trailingPct > 0 ? f.trailingPct : null;
+  const armed = !!f.triggerPriceUsd || !!f.triggerOnHolders || !!takeProfitUsd || !!trailingPct;
   const defaultsUsed0: string[] = [];
   // An armed exit with no stated deadline gets one day to sell once the trigger fires.
   const deadlineHours = f.deadlineHours && f.deadlineHours > 0 ? f.deadlineHours : armed ? DEFAULTS.triggeredDeadlineHours : null;
@@ -181,6 +234,8 @@ export function finishIntent(f: IntentFields, by: "claude" | "rules"): IntentRes
       ? {
           trigger: {
             ...(f.triggerPriceUsd ? { priceBelowUsd: f.triggerPriceUsd } : {}),
+            ...(takeProfitUsd ? { priceAboveUsd: takeProfitUsd } : {}),
+            ...(trailingPct ? { trailingPct } : {}),
             ...(f.triggerOnHolders ? { onHolderAlarm: true } : {}),
             watchHours: Math.min(24 * 30, f.watchHours ?? DEFAULTS.watchHours),
           },
@@ -191,5 +246,5 @@ export function finishIntent(f: IntentFields, by: "claude" | "rules"): IntentRes
 }
 
 export function parseRule(text: string, ctx: IntentContext): IntentResult {
-  return finishIntent(parseRuleFields(text, ctx), "rules");
+  return finishIntent(parseRuleFields(text, ctx), "rules", ctx);
 }

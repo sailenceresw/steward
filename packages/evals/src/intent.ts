@@ -12,6 +12,8 @@ type Expect = Partial<{
   triggerPriceUsd: number;
   triggerOnHolders: boolean;
   watchHours: number;
+  takeProfitUsd: number;
+  trailingPct: number;
   question: boolean;
 }>;
 
@@ -44,6 +46,8 @@ export function scoreIntent(c: IntentCase, r: IntentResult): string[] {
   // Trigger prices can be tiny, so compare them relative to their size.
   const rel = (a: number | undefined, b: number) => a !== undefined && Math.abs(a - b) <= 1e-3 * Math.abs(b);
   if (e.triggerPriceUsd !== undefined ? !rel(tr?.priceBelowUsd, e.triggerPriceUsd) : tr?.priceBelowUsd !== undefined) errs.push(`trigger price ${tr?.priceBelowUsd} != ${e.triggerPriceUsd}`);
+  if (e.takeProfitUsd !== undefined ? !rel(tr?.priceAboveUsd, e.takeProfitUsd) : tr?.priceAboveUsd !== undefined) errs.push(`take profit ${tr?.priceAboveUsd} != ${e.takeProfitUsd}`);
+  if (e.trailingPct !== undefined ? !near(tr?.trailingPct, e.trailingPct) : tr?.trailingPct !== undefined) errs.push(`trailing ${tr?.trailingPct} != ${e.trailingPct}`);
   if (!!e.triggerOnHolders !== !!tr?.onHolderAlarm) errs.push(`holder trigger ${!!tr?.onHolderAlarm} != ${!!e.triggerOnHolders}`);
   if (e.watchHours !== undefined && !near(tr?.watchHours, e.watchHours)) errs.push(`watchHours ${tr?.watchHours} != ${e.watchHours}`);
   return errs;

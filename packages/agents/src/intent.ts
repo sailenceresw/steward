@@ -15,6 +15,9 @@ const IntentSchema = z.object({
   triggerPriceUsd: z.number().nullable(),
   triggerOnHolders: z.boolean().nullable(),
   watchHours: z.number().nullable(),
+  takeProfitUsd: z.number().nullable(),
+  takeProfitMultiple: z.number().nullable(),
+  trailingPct: z.number().nullable(),
 });
 
 const SYSTEM = `You translate a trader's plain-English exit rule for one Solana token into structured fields. You do not compute anything and you do not invent values.
@@ -29,7 +32,10 @@ Fields:
 - mode: "live" only if the trader explicitly asks for live or real execution, "paper" if they ask for paper or simulation, otherwise null.
 - triggerPriceUsd: a stop-loss level. Set it only when the trader wants to wait and start selling once the price falls under a level ("if it drops below $0.002", "stop loss at 1.5"). This is different from minPriceUsd, which forbids selling under a price. Null if not stated.
 - triggerOnHolders: true only when the trader wants to start selling once the top holders, whales, insiders or the team start selling. Null otherwise.
-- watchHours: how long to keep waiting for that trigger, in hours. Null if not stated.
+- takeProfitUsd: a take-profit level in USD. Set it when the trader wants to wait and start selling once the price rises above a level ("take profit at $2", "sell when it hits $1.80"). Null if not stated.
+- takeProfitMultiple: a take-profit written as a multiple of today's price, exactly as stated: "2x" or "when it doubles" is 2, "triples" is 3. Do not turn it into a price. Null if not stated.
+- trailingPct: a trailing stop in percent: start selling once the price falls this far from its highest point ("trailing stop 20%", "if it falls 15% from its high"). Null if not stated.
+- watchHours: how long to keep waiting for any of these triggers, in hours. Null if not stated.
 
 When a trigger is set, deadlineHours is the time allowed to sell after it fires; leave it null if not stated.
 
@@ -58,8 +64,12 @@ export async function parseIntent(text: string, ctx: IntentContext): Promise<Int
         triggerPriceUsd: out.triggerPriceUsd,
         triggerOnHolders: out.triggerOnHolders,
         watchHours: out.watchHours,
+        takeProfitUsd: out.takeProfitUsd,
+        takeProfitMultiple: out.takeProfitMultiple,
+        trailingPct: out.trailingPct,
       },
       "claude",
+      ctx,
     );
     if (res.kind === "mandate" && out.kind === "question" && out.question) {
       return { kind: "question", question: out.question, partial: { ...res.mandate, minPriceUsd: res.mandate.minPriceUsd ?? null }, by: "claude" };
