@@ -1,4 +1,4 @@
-import { checkWatches, tickAll, withRunAlerts } from "@steward/engine";
+import { checkWatches, sendWeeklyBriefs, tickAll, withRunAlerts } from "@steward/engine";
 import { originOf } from "@/lib/actions";
 import { getAdapters } from "@steward/adapters";
 import { handle, ok } from "@/lib/api";
@@ -16,7 +16,8 @@ async function run(req: Request) {
   const results = await tickAll((runId, fn) => withRunAlerts(runId, origin, fn));
   // A watch failure must not hide the tick results.
   const watch = await checkWatches(origin).catch((err) => ({ error: (err as Error).message }));
-  return ok({ results, watch });
+  const briefs = await sendWeeklyBriefs(origin).catch((err) => ({ error: (err as Error).message }));
+  return ok({ results, watch, briefs });
 }
 
 export const GET = handle(run);
