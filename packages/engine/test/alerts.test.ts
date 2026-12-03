@@ -4,7 +4,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { reduceRun, type StewardEvent } from "@steward/core";
 import { FileEventStore, loadConfig, type Adapters } from "@steward/adapters";
-import { activeSubscriptions, notifyRun, parseStartCode, runAlertMessages, startCode, subscribe, unsubscribe } from "../src/alerts";
+import { activeSubscriptions, dueBriefs, notifyRun, parseStartCode, runAlertMessages, startCode, subscribe, unsubscribe } from "../src/alerts";
 
 delete process.env.ANTHROPIC_API_KEY;
 
@@ -86,5 +86,26 @@ describe("telegram alerts", () => {
 
     await unsubscribe(1);
     expect((await activeSubscriptions()).map((s) => s.chatId).sort()).toEqual([2, 3]);
+  });
+});
+
+describe("weekly brief schedule", () => {
+  const W = WALLET;
+  const day = 86_400_000;
+  const t0 = Date.parse("2026-12-01T00:00:00.000Z");
+  const subs = [
+    { wallet: W, chatId: 1, at: "2026-12-01T00:00:00.000Z" },
+    { wallet: W, chatId: 2, at: "2026-12-05T00:00:00.000Z" },
+  ];
+
+  it("waits about a week from when a chat started watching", () => {
+    expect(dueBriefs(subs, [], t0 + 6 * day).size).toBe(0);
+    expect(dueBriefs(subs, [], t0 + 7 * day).get(W)).toEqual([1]);
+  });
+
+  it("restarts a chat's clock at each brief it was sent, and groups due chats by wallet", () => {
+    const sent = [{ run_id: "x", wallet: W, chatId: 1, created_at: "2026-12-08T00:00:00.000Z" }];
+    expect(dueBriefs(subs, sent, t0 + 12 * day).get(W)).toEqual([2]);
+    expect(dueBriefs(subs, sent, t0 + 15 * day).get(W)).toEqual([1, 2]);
   });
 });

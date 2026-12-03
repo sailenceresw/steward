@@ -1,4 +1,5 @@
-import { makeSource, sourced, type Sourced } from "@steward/core";
+import { makeSource, sourced, type Sourced, type TransferFee } from "@steward/core";
+import { TtlCache } from "./cache";
 import { USDC_MINT } from "./env";
 import { fetchJson, RateLimiter } from "./http";
 
@@ -68,6 +69,7 @@ export function requiredSigners(base64: string): number {
 
 export class SolanaRpc {
   private readonly limiter = new RateLimiter(8, 1_000);
+  private readonly cache = new TtlCache();
   private id = 0;
 
   constructor(readonly url: string) {}
@@ -81,6 +83,34 @@ export class SolanaRpc {
     });
     if (res.error) throw new Error(`RPC ${method}: ${res.error.message}`);
     return res.result as T;
+  }
+
+  /** The current epoch, which decides whether a scheduled transfer-fee change is in force. */
+  async currentEpoch(): Promise<number> {
+    const { value } = await this.cache.getOrLoad("epoch", 10 * 60_000, () => this.call<{ epoch: number }>("getEpochInfo", []));
+    return value.epoch;
+  }
+
+  /**
+   * The Token-2022 transfer fee in force for a mint, or null when the mint charges none
+   * (classic SPL mints, and Token-2022 mints without the extension or with a zero fee).
+   * A mint can schedule a new fee for a later epoch, so the newer one applies only from then.
+   */
+  async transferFee(mint: string): Promise<Sourced<TransferFee> | null> {
+    const fetchedAt = new Date().toISOString();
+    const { value: r } = await this.cache.getOrLoad(`mint:${mint}`, 60 * 60_000, () => this.call<any>("getAccountInfo", [mint, { encoding: "jsonParsed" }]));
+    const info = r?.value?.data?.parsed?.info;
+    const ext = (info?.extensions ?? []).find((e: any) => e?.extension === "transferFeeConfig");
+    if (!ext?.state) return null;
+    const { newerTransferFee: newer, olderTransferFee: older } = ext.state;
+    const cfg = newer && (await this.currentEpoch()) >= Number(newer.epoch) ? newer : older;
+    const bps = Number(cfg?.transferFeeBasisPoints ?? 0);
+    if (!(bps > 0)) return null;
+    const decimals = Number(info.decimals ?? 0);
+    const maxRaw = Number(cfg.maximumFee);
+    const fee: TransferFee = { bps, maxFeeTokens: Number.isFinite(maxRaw) ? maxRaw / 10 ** decimals : null };
+    const source = makeSource("solana", "getAccountInfo", { mint }, fetchedAt);
+    return sourced(fee, source, "extensions.transferFeeConfig", { label: "Transfer tax set on the token" });
   }
 
   /** Fallback when Coingecko wallet balances are thin: SPL balances straight from chain. */

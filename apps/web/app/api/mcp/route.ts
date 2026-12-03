@@ -46,7 +46,7 @@ async function dispatch(req: Request, m: Rpc) {
       const tool = TOOLS.find((t) => t.name === m.params?.name);
       if (!tool) return failure(m.id, -32602, `Unknown tool: ${m.params?.name}`);
       try {
-        if (tool.heavy) rateLimit(req, "mcp-heavy", 3, 10 * 60_000);
+        if (tool.heavy) await rateLimit(req, "mcp-heavy", 3, 10 * 60_000);
         const out = await tool.call((m.params?.arguments ?? {}) as Record<string, unknown>);
         return result(m.id, {
           content: [{ type: "text", text: JSON.stringify(out, null, 2) }],
@@ -68,7 +68,7 @@ async function dispatch(req: Request, m: Rpc) {
  */
 export async function POST(req: Request) {
   try {
-    rateLimit(req, "mcp", 120, 60_000);
+    await rateLimit(req, "mcp", 120, 60_000);
   } catch (err) {
     return Response.json(failure(null, -32000, (err as ApiError).message), { status: 429, headers: CORS });
   }
