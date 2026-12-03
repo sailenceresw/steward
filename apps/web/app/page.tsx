@@ -150,7 +150,7 @@ export default async function Home() {
           <code className="block overflow-x-auto whitespace-nowrap rounded-md border border-line bg-panel-2 px-3 py-2.5 font-mono text-[0.75rem] text-text">
             claude mcp add --transport http steward {MCP_URL}
           </code>
-          <p className="font-mono text-[0.65rem] text-faint">Tools: build_exit_report · get_exit_report · preview_exit_plan · run_status · list_recent · backtest_results</p>
+          <p className="font-mono text-[0.65rem] text-faint">Tools: build_exit_report · get_exit_report · preview_exit_plan · preview_wallet_exit · run_status · list_recent · backtest_results</p>
         </div>
       </Panel>
 

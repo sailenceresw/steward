@@ -102,6 +102,14 @@ All Coingecko calls go through one gateway (`packages/adapters/src/coingecko.ts`
 
 Coingecko owns timing: days to exit, the busiest hours to sell, the holder race and the fill benchmark. Jupiter is used only as the ground truth for price impact, because Coingecko pool reserves misread concentrated liquidity pools.
 
+## Whole-wallet exit
+
+A wallet with five bad positions should not need five trips through the plan page. On an exit report, **Exit the whole wallet** plans every chosen token with one deadline and one set of limits:
+
+- **Order.** Tokens whose top holders are selling, or with an active mint authority, freeze authority or honeypot flag, are urgent: they go first and get half the deadline (at least six hours). The rest follow, slowest exits first, because a token that needs days of volume has to start selling now to finish in time.
+- **Budget.** Each token sells only into its own pool, so its volume budget is that pool's hourly volume at your share limit. The preview shows sales, coverage by the deadline and expected proceeds per token and in total, and names any token that cannot be planned and why.
+- **Running it.** Starting creates one paper run per token, sharing a group id and one owner token. The wallet exit page shows combined progress in exit order and runs due sales, or the next sale, on every token at once. Each sale still passes all seven checks for its own token.
+
 ## Telegram alerts and wallet watch
 
 A desk that only works while the page is open is not much of a desk, and live mode needs a signature for every tranche. With a Telegram bot configured:
@@ -131,6 +139,7 @@ In Claude Desktop or claude.ai, add a custom connector with the same URL. In Cur
 | `get_exit_report` | a stored report by scan id |
 | `list_recent` | recent reports and runs |
 | `preview_exit_plan` | rule to mandate to tranche schedule for one token, nothing started |
+| `preview_wallet_exit` | exit order, deadlines, sales and expected proceeds across a whole wallet, nothing started |
 | `run_status` | tranches, fills with their market score, held-back sales, supervisor calls |
 | `backtest_results` | the sample behind the Results page |
 
