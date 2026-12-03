@@ -48,7 +48,7 @@ cp .env.example .env      # then put your Coingecko key in COINGECKO_API_KEY
 pnpm dev                  # http://localhost:3000
 ```
 
-Paper mode runs with `COINGECKO_API_KEY` alone. Add `ANTHROPIC_API_KEY` to turn on the four Claude agents; without it the app uses a deterministic rule parser, rule supervisor and templates, so every screen still works.
+Paper mode runs with `COINGECKO_API_KEY` alone. The four Claude agents switch on in one of three ways, checked in this order: an `ANTHROPIC_API_KEY` (direct to Anthropic), an `AI_GATEWAY_API_KEY` (through Vercel AI Gateway), or, on a Vercel deployment with neither, the project's own OIDC token through AI Gateway, which needs no key at all. AI Gateway gives each Vercel team $5 of free credit every 30 days, and the gateway route defaults to `anthropic/claude-sonnet-5` so that credit goes further. With none of these, the app uses a deterministic rule parser, rule supervisor and templates, so every screen still works. The status bar shows which route is live.
 
 Paste any public Solana address on the home page (or connect Phantom) and build the exit report. With keyless Jupiter access (about one quote every three seconds) a report on six holdings takes a minute or two. A free Jupiter key in `JUPITER_API_KEY` makes it faster.
 
@@ -57,7 +57,10 @@ Paste any public Solana address on the home page (or connect Phantom) and build 
 | Variable | Needed for | Notes |
 | --- | --- | --- |
 | `COINGECKO_API_KEY` | everything | Analyst plan or higher (Pro API) |
-| `ANTHROPIC_API_KEY` | Claude agents | optional; falls back to rules and templates |
+| `ANTHROPIC_API_KEY` | Claude agents, direct | optional |
+| `AI_GATEWAY_API_KEY` | Claude agents through Vercel AI Gateway | optional; on Vercel the project's OIDC token is used when no key is set |
+| `STEWARD_GATEWAY_MODEL` | model through the gateway | `anthropic/claude-sonnet-5` |
+| `STEWARD_AI_GATEWAY` | set to `off` to keep a Vercel deployment on the rule fallbacks | on |
 | `STEWARD_MODEL` | Claude agents | defaults to `claude-opus-5-5`, one model for all four agents |
 | `JUPITER_API_KEY` | faster quotes | optional; keyless works at 0.5 requests per second |
 | `SOLANA_RPC_URL` | balances fallback, reading live fills | defaults to the public mainnet RPC |
@@ -73,7 +76,7 @@ Never commit `.env`. Only `.env.example` with placeholders belongs in the repo.
 ```bash
 pnpm dev          # web app
 pnpm test         # unit tests for the core, plus the agent evals with deterministic agents
-pnpm evals        # agent evals; uses Claude when ANTHROPIC_API_KEY is set
+pnpm evals        # agent evals; uses Claude when ANTHROPIC_API_KEY or AI_GATEWAY_API_KEY is set
 pnpm kill-test    # day 2 go or pivot test on 20 tokens picked with megafilter
 pnpm backtest --mint <mint> [--usd 5000 --days 7 --hours 72]
 pnpm backtest --sample          # bands plus at least 10 collapsed tokens
