@@ -12,3 +12,4 @@ export * from "./grounding";
 export * from "./events";
 export * from "./backtest";
 export * from "./report";
+export * from "./charts";

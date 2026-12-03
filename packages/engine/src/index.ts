@@ -7,3 +7,4 @@ export * from "./narrate";
 export * from "./activity";
 export * from "./alerts";
 export * from "./wallet-exit";
+export * from "./charts";

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, BarChart3, BellRing, Layers, ChevronDown, Copy, FlaskConical, Info, RefreshCw, Sparkles, TriangleAlert, Users, Wand2 } from "lucide-react";
 import { exitScore, formatValue, type ExitReport, type HoldingReport, type Sourced } from "@steward/core";
+import { PoolPayChart } from "./charts";
 import { Panel } from "./desk";
 import { WalletExitPanel } from "./wallet-exit-panel";
 import { Badge, Banner, EmptyState, exitVerdict, Kpi, shortAddr, Spinner, Stepper, TokenAvatar } from "./ui";
@@ -164,6 +165,20 @@ function HoldingCard({ h, scanId, open, onToggle, notes, onAnalyst }: { h: Holdi
 
       {open ? (
         <div className="rise border-t border-line bg-[color-mix(in_srgb,var(--panel-2)_50%,var(--panel))] p-4 sm:p-5">
+          {h.curve ? (
+            <section className="mb-6">
+              <h4 className="eyebrow mb-1">Chart price against what the pool pays</h4>
+              <p className="mb-3 text-xs leading-relaxed text-muted">
+                Each dot is a Jupiter quote for one sale of that size. The shaded gap is what selling that much at once gives up against the Coingecko chart price of <Val v={v.price} />. Hover a dot for its numbers.
+              </p>
+              <PoolPayChart
+                points={h.curve.points}
+                chartPriceUsd={v.price.value}
+                positionTokens={v.balance.value}
+                capSharePct={v.impactCapUsd.value !== null && v.marked.value > 0 ? (100 * v.impactCapUsd.value) / v.marked.value : null}
+              />
+            </section>
+          ) : null}
           <div className="grid gap-6 lg:grid-cols-3">
             <section>
               <h4 className="eyebrow mb-3">Price impact by sale size</h4>
