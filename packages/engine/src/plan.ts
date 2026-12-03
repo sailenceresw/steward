@@ -54,6 +54,8 @@ export async function previewPlan(scanId: string, mandate: Mandate, now = new Da
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
+export const newOwnerToken = () => randomBytes(24).toString("base64url");
+
 /**
  * Checks the token that lets a browser control a run. Only its hash is stored, in the run's
  * first event. Runs created before tokens existed have no hash and stay open.
@@ -66,17 +68,35 @@ export function assertRunOwner(s: RunState, token: string | null | undefined): v
 }
 
 /** Confirms a mandate and records the plan. Returns the new run id and the owner token, which is shown once. */
-export async function createRun(args: { scanId: string; mandate: Mandate; ruleText: string; parsedBy: string }): Promise<{ runId: string; ownerToken: string; preview: PlanPreview }> {
+export async function createRun(args: {
+  scanId: string;
+  mandate: Mandate;
+  ruleText: string;
+  parsedBy: string;
+  /** Runs of one whole-wallet exit share a group id and one owner token. */
+  groupId?: string;
+  ownerToken?: string;
+  /** Why this token sits where it does in a whole-wallet exit. */
+  priority?: { rank: number; urgent: boolean; reason: string };
+}): Promise<{ runId: string; ownerToken: string; preview: PlanPreview }> {
   const a = getAdapters();
   if (args.mandate.mode === "live" && !a.config.enableLive) throw new Error("Live mode is turned off on this server. Set STEWARD_ENABLE_LIVE=true to allow it.");
   const preview = await previewPlan(args.scanId, args.mandate);
   if (preview.plan.tranches.length === 0) throw new Error("The plan has no tranches: volume is too thin for these limits. Loosen the limits or extend the deadline.");
   const runId = randomUUID();
-  const ownerToken = randomBytes(24).toString("base64url");
+  const ownerToken = args.ownerToken ?? newOwnerToken();
   await a.store.append({
     run_id: runId,
     type: "mandate_confirmed",
-    payload: { mandate: args.mandate, wallet: preview.context.wallet, ruleText: args.ruleText, parsedBy: args.parsedBy, scanId: args.scanId, ownerTokenHash: sha256(ownerToken) },
+    payload: {
+      mandate: args.mandate,
+      wallet: preview.context.wallet,
+      ruleText: args.ruleText,
+      parsedBy: args.parsedBy,
+      scanId: args.scanId,
+      ownerTokenHash: sha256(ownerToken),
+      ...(args.groupId ? { groupId: args.groupId, priority: args.priority ?? null } : {}),
+    },
     position: 0,
   });
   await a.store.append({ run_id: runId, type: "plan_created", payload: { plan: preview.plan, context: preview.context }, position: 1 });

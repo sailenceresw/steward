@@ -116,6 +116,8 @@ export type RunState = {
   version: number;
   /** SHA-256 of the token that lets the creator's browser control the run. Null on older runs. */
   ownerTokenHash: string | null;
+  /** Set when the run is one token of a whole-wallet exit. */
+  groupId: string | null;
 };
 
 export const MAX_RETRIES = 3;
@@ -145,6 +147,7 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
     lastSubmission: null,
     version: events.length,
     ownerTokenHash: null,
+    groupId: null,
   };
   const sorted = [...events].sort((a, b) => a.created_at.localeCompare(b.created_at));
   for (const e of sorted) {
@@ -156,6 +159,7 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
         s.wallet = p.wallet;
         s.ruleText = p.ruleText ?? "";
         s.ownerTokenHash = p.ownerTokenHash ?? null;
+        s.groupId = p.groupId ?? null;
         break;
       case "plan_created":
         s.plan = p.plan;

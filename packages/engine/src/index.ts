@@ -6,3 +6,4 @@ export * from "./killtest";
 export * from "./narrate";
 export * from "./activity";
 export * from "./alerts";
+export * from "./wallet-exit";
