@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { formatValue, type ExitPlan, type HoldingReport, type Mandate } from "@steward/core";
+import { saveRunToken } from "@/lib/run-token";
 import { Timeline } from "./timeline";
 import { Val } from "./val";
 
@@ -71,6 +72,7 @@ export function PlanView({ scanId, holding, liveEnabled }: { scanId: string; hol
     setError(null);
     try {
       const r = await call("/api/runs", { scanId, mandate, ruleText: rule, parsedBy: intent?.by ?? "user" });
+      saveRunToken(r.runId, r.ownerToken);
       router.push(`/run/${r.runId}`);
     } catch (e) {
       setError((e as Error).message);

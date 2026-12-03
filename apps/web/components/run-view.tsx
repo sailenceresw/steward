@@ -4,6 +4,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback, useEffect, useState } from "react";
 import { formatValue, type RunState, type Sourced } from "@steward/core";
+import { loadRunToken } from "@/lib/run-token";
 import { Timeline } from "./timeline";
 import { Grounded, Val } from "./val";
 import { WalletButton } from "./wallet-button";
@@ -36,6 +37,10 @@ export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabl
   const [summary, setSummary] = useState<{ text: string; by: string; values: Sourced<unknown>[] } | null>(null);
   const wallet = useWallet();
   const id = s.runId;
+  // Read after mount: localStorage does not exist during the server render.
+  const [token, setToken] = useState<string | null>(null);
+  useEffect(() => setToken(loadRunToken(id)), [id]);
+  const canControl = !s.ownerTokenHash || !!token;
 
   const refresh = useCallback(async () => {
     const r = await fetch(`/api/runs/${id}`).then((r) => r.json());
@@ -46,7 +51,9 @@ export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabl
     setBusy(label);
     setError(null);
     try {
-      const r = await fetch(`/api/runs/${id}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      if (token) headers["x-run-token"] = token;
+      const r = await fetch(`/api/runs/${id}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
       const j = await r.json();
       if (!r.ok || j.error) throw new Error(j.error ?? `HTTP ${r.status}`);
       if (j.state) setS(j.state);
@@ -158,6 +165,11 @@ export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabl
         </div>
       </div>
 
+      {!canControl ? (
+        <div className="card p-4 text-sm text-muted">
+          This run was started in another browser. You can follow it here, but only that browser can run tranches, sign, or use the kill switch.
+        </div>
+      ) : (
       <div className="card flex flex-wrap items-center gap-2 p-4">
         <button className="btn btn-primary" disabled={!!busy || !!s.finished} onClick={() => post("/tick", { force: false }, "tick")}>
           {busy === "tick" ? "Ticking…" : "Run due tranches"}
@@ -180,8 +192,9 @@ export function RunView({ initial, liveEnabled }: { initial: RunState; liveEnabl
           <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Tick every minute while open
         </label>
       </div>
+      )}
 
-      {m.mode === "live" && s.pendingSignature ? (
+      {canControl && m.mode === "live" && s.pendingSignature ? (
         <div className="card space-y-3 border-warn p-4">
           <p className="text-sm">
             Tranche {s.pendingSignature.trancheIndex + 1} passed every guard. Sign it in Phantom to sell {formatValue(s.pendingSignature.sizeTokens, "tokens")} {ctx.symbol}. The transaction comes from Jupiter and
