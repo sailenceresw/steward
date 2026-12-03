@@ -5,7 +5,8 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, BrainCircuit, SquareTerminal, CircleStop, FastForward, FileText, ListOrdered, OctagonX, Play, PenLine, ShieldCheck, ShieldOff, Sparkles, Users, Wand2 } from "lucide-react";
-import { formatValue, type RunState, type Sourced } from "@steward/core";
+import { formatValue, type Candle, type RunState, type Source, type Sourced } from "@steward/core";
+import { RunPriceChart } from "./charts";
 import { loadRunToken } from "@/lib/run-token";
 import { ACTIONS, blockName, GUARD_NAMES } from "./labels";
 import { BlinkShare } from "./blink-share";
@@ -36,7 +37,9 @@ function byLabel(values: Sourced<unknown>[] | undefined, label: string) {
   return values?.find((v) => v.label === label) ?? null;
 }
 
-export function RunView({ initial, liveEnabled, alertsLink = null }: { initial: RunState; liveEnabled: boolean; alertsLink?: string | null }) {
+type RunPrices = { candles: Candle[]; source: Source; startMs: number; endMs: number } | null;
+
+export function RunView({ initial, liveEnabled, alertsLink = null, prices = null }: { initial: RunState; liveEnabled: boolean; alertsLink?: string | null; prices?: RunPrices }) {
   const [s, setS] = useState<RunState>(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -295,6 +298,23 @@ export function RunView({ initial, liveEnabled, alertsLink = null }: { initial: 
       {error ? <Banner tone="bad">{error}</Banner> : null}
 
       {!s.finished ? <BlinkShare runId={id} live={m.mode === "live"} alertsLink={alertsLink} /> : null}
+
+      {prices ? (
+        <section className="card p-4 sm:p-5">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-semibold">Price and your sales</h2>
+            <span className="text-[0.7rem] text-faint">Hourly pool candles from Coingecko, fetched {formatValue(prices.source.fetchedAt, "time")}</span>
+          </div>
+          <RunPriceChart
+            candles={prices.candles}
+            fills={s.fills}
+            startMs={prices.startMs}
+            endMs={s.finished ? Date.parse(s.finished.at) : Math.max(prices.endMs, ...s.fills.map((f) => Date.parse(f.at)))}
+            startPriceUsd={ctx.priceUsd}
+            floorUsd={m.minPriceUsd ?? null}
+          />
+        </section>
+      ) : null}
 
       <section className="card p-4 sm:p-5">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
