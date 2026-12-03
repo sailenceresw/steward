@@ -15,6 +15,8 @@ export type StewardConfig = {
   telegramBotToken: string | null;
   telegramBotUsername: string | null;
   telegramWebhookSecret: string | null;
+  /** StonkFun public API base. Null turns the StonkFun lookups off (STONKFUN_ENABLED=false). */
+  stonkfunBaseUrl: string | null;
 };
 
 function opt(name: string): string | null {
@@ -38,6 +40,7 @@ export function loadConfig(): StewardConfig {
     telegramBotToken: opt("TELEGRAM_BOT_TOKEN"),
     telegramBotUsername: opt("TELEGRAM_BOT_USERNAME")?.replace(/^@/, "") ?? null,
     telegramWebhookSecret: opt("TELEGRAM_WEBHOOK_SECRET"),
+    stonkfunBaseUrl: opt("STONKFUN_ENABLED") === "false" ? null : (opt("STONKFUN_API_URL") ?? "https://www.stonkfun.xyz/api/public/v1"),
   };
 }
 

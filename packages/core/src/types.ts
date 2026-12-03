@@ -1,6 +1,6 @@
 // Shared types for the deterministic core. No I/O and no clock reads live in this package.
 
-export type Provider = "coingecko" | "jupiter" | "solana" | "steward";
+export type Provider = "coingecko" | "jupiter" | "solana" | "stonkfun" | "steward";
 
 export type Source = {
   provider: Provider;
