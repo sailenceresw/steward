@@ -102,6 +102,26 @@ All Coingecko calls go through one gateway (`packages/adapters/src/coingecko.ts`
 
 Coingecko owns timing: days to exit, the busiest hours to sell, the holder race and the fill benchmark. Jupiter is used only as the ground truth for price impact, because Coingecko pool reserves misread concentrated liquidity pools.
 
+## Use Steward from your own agent (MCP)
+
+The desk is also a remote MCP server at `/api/mcp` (Streamable HTTP, stateless, JSON responses). Claude, Cursor or any MCP client can build and read exit reports, preview a plan from a plain-English rule, follow a run and read the backtest results. Every figure comes back with its source endpoint and fetch time so the calling agent can cite it. All tools are read-only or preview-only: the public endpoint cannot start a run or move funds.
+
+```bash
+# Claude Code
+claude mcp add --transport http steward https://steward-sigma-lemon.vercel.app/api/mcp
+```
+
+In Claude Desktop or claude.ai, add a custom connector with the same URL. In Cursor, add `{"mcpServers": {"steward": {"url": "https://steward-sigma-lemon.vercel.app/api/mcp"}}}` to `mcp.json`.
+
+| Tool | What it does |
+| --- | --- |
+| `build_exit_report` | full exit report for a wallet (one to two minutes) |
+| `get_exit_report` | a stored report by scan id |
+| `list_recent` | recent reports and runs |
+| `preview_exit_plan` | rule to mandate to tranche schedule for one token, nothing started |
+| `run_status` | tranches, fills with their market score, held-back sales, supervisor calls |
+| `backtest_results` | the sample behind the Results page |
+
 ## How Solana is used
 
 - Phantom through the Solana wallet adapter, to read the address and to sign each live tranche.

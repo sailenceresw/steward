@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, BarChart3, FileSearch, FlaskConical, ListChecks, Scale, Zap } from "lucide-react";
+import { headers } from "next/headers";
+import { ArrowRight, ArrowUpRight, BarChart3, FileSearch, FlaskConical, ListChecks, Plug, Scale, Zap } from "lucide-react";
 import results from "@/data/results.json";
 import { listRuns, recentActivity, recentReports } from "@steward/engine";
 import { loadConfig } from "@steward/adapters";
@@ -22,6 +23,9 @@ const REPO = "https://github.com/sailenceresw/steward#kill-test";
 
 export default async function Home() {
   const cfg = loadConfig();
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const MCP_URL = `${host.startsWith("localhost") ? "http" : "https"}://${host}/api/mcp`;
   const [allReports, runs, activity] = cfg.coingeckoApiKey
     ? await Promise.all([recentReports(30).catch(() => []), listRuns(6).catch(() => []), recentActivity(12).catch(() => [])])
     : [[], [], []];
@@ -136,6 +140,19 @@ export default async function Home() {
       </section>
 
       <AgentPipeline claude={!!cfg.anthropicApiKey} model={cfg.model} />
+
+      <Panel title="Use the desk from your own agent" icon={<Plug size={13} />} right={<span className="font-mono text-[0.65rem] uppercase tracking-wider text-faint">MCP · read only</span>} bodyClass="grid gap-4 p-4 sm:p-5 lg:grid-cols-[1fr_1.2fr] lg:items-center">
+        <p className="text-sm leading-relaxed text-muted">
+          Steward is also an MCP server. Claude, Cursor or any MCP client can build exit reports, preview a plan from a sentence and follow a run, with every figure&apos;s
+          source attached. The public endpoint cannot start a run or move funds.
+        </p>
+        <div className="space-y-2">
+          <code className="block overflow-x-auto whitespace-nowrap rounded-md border border-line bg-panel-2 px-3 py-2.5 font-mono text-[0.75rem] text-text">
+            claude mcp add --transport http steward {MCP_URL}
+          </code>
+          <p className="font-mono text-[0.65rem] text-faint">Tools: build_exit_report · get_exit_report · preview_exit_plan · run_status · list_recent · backtest_results</p>
+        </div>
+      </Panel>
 
       <section className="grid gap-6 md:grid-cols-2">
         <Panel title="Recent exit reports" icon={<FileSearch size={13} />}>
