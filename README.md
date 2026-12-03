@@ -76,6 +76,7 @@ pnpm kill-test    # day 2 go or pivot test on 20 tokens picked with megafilter
 pnpm backtest --mint <mint> [--usd 5000 --days 7 --hours 72]
 pnpm backtest --sample          # bands plus at least 10 collapsed tokens
 pnpm results                    # the sample behind the Results page, written to apps/web/data/results.json
+pnpm launch-study               # how fast exits closed on new StonkFun launches, written to apps/web/data/launch-study.json
 pnpm ticker [--every 300]       # local stand-in for the hourly cron
 pnpm typecheck
 pnpm build
@@ -109,6 +110,10 @@ Coingecko owns timing: days to exit, the busiest hours to sell, the holder race 
 StonkFun is a Solana launchpad where every coin pairs with a quote asset of the creator's choice: SOL, a tokenised stock, or another coin. Many tokens are born and die there every day, which makes it a good place to watch exits close. For each holding Steward asks StonkFun's public API (`/api/public/v1/tokens/{mint}`, no key) whether StonkFun launched the token, and if so shows a chip with its stage (on the bonding curve, about to graduate, graduated), its quote pair and its launch tax. A token still on the bonding curve has no DEX pool to sell into, and the report now says that instead of a bare "no DEX pool".
 
 StonkFun supplies only the launch record. Prices, volume, holders and timing still come from Coingecko, and price impact from Jupiter. Calls queue under StonkFun's 60 a minute limit and are cached for five minutes. Set `STONKFUN_ENABLED=false` to turn the lookups off.
+
+### How fast exits close on new launches
+
+`pnpm launch-study` takes the StonkFun launches of the last 30 days that graduated to a pool, spreads a sample of up to 60 across the month, and follows each through its main pool's hourly candles on Coingecko. For every hour it asks whether a $1,000 position could be sold within 24 hours at 10% of the pool's volume. The exit "closes" at the last hour the answer was yes. It writes `apps/web/data/launch-study.json`, which the Results page shows: how many closed within a day and a week, how many never opened, the median time open and the median fall from peak. The core function (`exitWindow` in `packages/core/src/launch-study.ts`) is pure and tested. All flags are optional: `--days`, `--max`, `--usd`, `--share`, `--window`.
 
 ## Whole-wallet exit
 
