@@ -20,6 +20,7 @@ async function setup() {
   const report = fixtureReport();
   const prices = { pool: 0, quote: 0 };
   const candles: number[][] = [];
+  const dev = { wallet: "DevWa11et1111111111111111111111111111111111" as string | null, trades: [] as any[] };
   (globalThis as any).__stewardAdapters = {
     config: { ...loadConfig(), anthropicApiKey: null, enableLive: false },
     store,
@@ -30,6 +31,8 @@ async function setup() {
       ],
       poolTradesRange: async () => ({ value: [] }),
       poolOhlcvHourly: async () => sourced(candles, src, "ohlcv_list", { label: "Hourly pool candles" }),
+      tokenInfo: async () => ({ developerAddress: sourced(dev.wallet, src, "developer_address", { label: "Creator wallet" }) }),
+      walletTrades: async () => ({ ...sourced(dev.trades, src, "data", { label: "Wallet DEX trades" }), more: false }),
     },
     jupiter: {
       quoteSell: async (mint: string, tokens: number) =>
@@ -40,7 +43,7 @@ async function setup() {
     },
   } as unknown as Adapters;
   await store.append({ run_id: report.scanId, type: "report_built", payload: report });
-  return { report, prices, candles };
+  return { report, prices, candles, dev };
 }
 
 async function armedRun(scanId: string, holdings: ReturnType<typeof fixtureReport>["holdings"], level: (price: number) => number, make?: (price: number) => Mandate["trigger"]) {
@@ -136,6 +139,34 @@ describe("take profit and trailing stop", () => {
     prices.pool = price * 1.59;
     prices.quote = price * 1.58;
     expect((await tick(runId)).note).toMatch(/^trigger fired: price fell 20% from its high/);
+  });
+});
+
+describe("creator wallet trigger", () => {
+  beforeEach(() => {
+    delete (globalThis as any).__stewardAdapters;
+  });
+
+  it("waits while the creator has not sold, fires once it sells past the line, and names the transaction", async () => {
+    const { report, dev } = await setup();
+    const { runId } = await armedRun(report.scanId, report.holdings, () => 0, () => ({ onDevSell: true, watchHours: 48 }));
+    const mint = (await loadRun(runId)).mandate!.tokenMint;
+    const sell = (usd: number, tx: string) => ({ ts: Math.floor(Date.now() / 1000), txHash: tx, pool: "POOL", dex: "x", fromMint: mint, toMint: "USDC", fromAmount: 10, toAmount: usd, priceFromUsd: usd / 10, priceToUsd: 1, volumeUsd: usd });
+
+    expect((await tick(runId)).note).toBe("armed: the creator wallet has not sold since arming");
+    dev.trades.push(sell(30, "SMALL"));
+    expect((await tick(runId)).note).toBe("armed: the creator wallet sold $30.00 since arming, under the $100.00 line");
+    dev.trades.push({ ...sell(500, "BIGSALE1234"), ts: Math.floor(Date.now() / 1000) + 60 });
+    const out = await tick(runId);
+    const fired = "trigger fired: the creator wallet DevW…1111 sold $530.00 of it in 2 swaps since the run was armed, latest BIGSALE1…";
+    expect(out.note.slice(0, fired.length)).toBe(fired);
+  });
+
+  it("never fires when Coingecko names no creator wallet", async () => {
+    const { report, dev } = await setup();
+    dev.wallet = null;
+    const { runId } = await armedRun(report.scanId, report.holdings, () => 0, () => ({ onDevSell: true, watchHours: 48 }));
+    expect((await tick(runId)).note).toBe("armed: the creator wallet could not be checked");
   });
 });
 

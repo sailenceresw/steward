@@ -59,9 +59,13 @@ export type TokenInfo = {
   gtScore: Sourced<number | null>;
   holderCount: Sourced<number | null>;
   top10Pct: Sourced<number | null>;
+  /** The wallet Coingecko names as the token's creator, or null. */
+  developerAddress: Sourced<string | null>;
+  /** That wallet's share of supply, in percent. */
+  developerHoldingPct: Sourced<number | null>;
 };
 
-const num = (x: unknown): number => (x === null || x === undefined || x === "" ? NaN : Number(x));
+const num =(x: unknown): number => (x === null || x === undefined || x === "" ? NaN : Number(x));
 
 /** The pool that actually trades: highest 24h volume, then liquidity. Timing data comes from here. */
 export function pickMainPool(pools: PoolInfo[]): PoolInfo | undefined {
@@ -298,6 +302,12 @@ export class CoingeckoGateway {
         "holders.distribution_percentage.top_10",
         { unit: "pct", label: "Top 10 holders' share" },
       ),
+      developerAddress: sourced(typeof a.developer_address === "string" && a.developer_address ? a.developer_address : null, source, "developer_address", { label: "Creator wallet" }),
+      // A percent: 0.07 means 0.07% of supply (checked against chain balances).
+      developerHoldingPct: sourced(Number.isFinite(num(a.developer_holding_percentage)) ? num(a.developer_holding_percentage) : null, source, "developer_holding_percentage", {
+        unit: "pct",
+        label: "Creator wallet's share of supply",
+      }),
     };
   }
 

@@ -67,6 +67,8 @@ export type ExitTrigger = {
   priceAboveUsd?: number;
   /** Trailing stop: fires when both prices are this many percent under the highest price since arming. */
   trailingPct?: number;
+  /** Fires when the token's creator wallet, as Coingecko names it, has sold the token since arming. */
+  onDevSell?: boolean;
   /** Fires when the top holders cut their share past the holder alarm line. */
   onHolderAlarm?: boolean;
   /** How long to watch, counted from when the run is armed. */

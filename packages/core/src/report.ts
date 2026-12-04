@@ -76,6 +76,8 @@ export type HoldingReport = {
   launch?: LaunchInfo | null;
   /** Transfer tax in force and whether Jupiter's quotes already price it in. Absent on older reports. */
   tax?: TaxModel | null;
+  /** The creator wallet Coingecko names, and its share of supply. Absent on older reports. */
+  dev?: { address: string; holdingPct: Sourced<number | null> } | null;
 };
 
 export type TaxModel = { bps: number; maxFeeTokens: number | null; inQuote: boolean };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeTrigger, trailLevel, trailPeak, triggerDecision, validateMandate, type Mandate } from "../src";
+import { describeTrigger, devSales, trailLevel, trailPeak, triggerDecision, validateMandate, type Mandate } from "../src";
 
 const base: Mandate = { tokenMint: "9nXDunV8eNvYSVys7JSBkm2hz9Q79Q3EYeko19srVeMC", sellFraction: 1, deadlineHours: 6, maxImpactBps: 200, maxParticipationPct: 10, mode: "paper" };
 const obs = { marketPriceUsd: 0.9, probePriceUsd: 0.95, holderFlagged: false, holderDeltaPp: -0.5 };
@@ -61,3 +61,32 @@ describe("take profit and trailing stop", () => {
     );
   });
 });
+
+describe("creator wallet trigger", () => {
+  const dev = "6RKsroTt2NgJvyUyhUcKqANrpHwDw6eE52X9TMBsQ7WC";
+  const trade = (o: Partial<import("../src").WalletTrade>): import("../src").WalletTrade => ({
+    ts: 100, txHash: "TX", pool: "P", dex: "raydium", fromMint: "MINT", toMint: "USDC", fromAmount: 1000, toAmount: 50, priceFromUsd: 0.05, priceToUsd: 1, volumeUsd: 50, ...o,
+  });
+
+  it("counts only the creator's sells of this token, newest transaction first", () => {
+    const s = devSales([trade({ txHash: "OLD", ts: 1 }), trade({ txHash: "NEW", ts: 9, volumeUsd: 70 }), trade({ txHash: "BUY", fromMint: "USDC", toMint: "MINT" }), trade({ txHash: "OTHER", fromMint: "X" })], "MINT", dev);
+    expect(s).toEqual({ wallet: dev, usd: 120, tokens: 2000, trades: 2, lastTx: "NEW" });
+  });
+
+  it("fires once the creator sold past the line, and never when the wallet could not be checked", () => {
+    const t = { onDevSell: true, watchHours: 24 };
+    const base = { ...obs, marketPriceUsd: null, probePriceUsd: null };
+    expect(triggerDecision(t, { ...base, devSale: { wallet: dev, usd: 120, tokens: 2000, trades: 2, lastTx: "NEWTXHASH123" } })).toEqual({
+      fire: true,
+      reason: "the creator wallet 6RKs…Q7WC sold $120.00 of it in 2 swaps since the run was armed, latest NEWTXHAS…",
+    });
+    expect(triggerDecision(t, { ...base, devSale: { wallet: dev, usd: 40, tokens: 10, trades: 1, lastTx: "T" } }).fire).toBe(false);
+    expect(triggerDecision(t, { ...base, devSale: null }).reason).toBe("the creator wallet could not be checked");
+    expect(validateMandate({ ...base0(), trigger: t }).ok).toBe(true);
+    expect(describeTrigger(t)).toBe("when the token's creator sells");
+  });
+});
+
+function base0(): Mandate {
+  return { tokenMint: "9nXDunV8eNvYSVys7JSBkm2hz9Q79Q3EYeko19srVeMC", sellFraction: 1, deadlineHours: 6, maxImpactBps: 200, maxParticipationPct: 10, mode: "paper" };
+}
