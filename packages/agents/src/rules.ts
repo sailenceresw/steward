@@ -24,6 +24,8 @@ export type IntentFields = {
   takeProfitMultiple?: number | null;
   /** Trailing stop: start selling once the price falls this many percent from its high. */
   trailingPct?: number | null;
+  /** Start selling once the token's creator wallet sells. */
+  triggerOnDev?: boolean | null;
 };
 
 export type IntentResult =
@@ -82,6 +84,7 @@ export function parseRuleFields(raw: string, ctx: IntentContext): IntentFields {
     takeProfitUsd: null,
     takeProfitMultiple: null,
     trailingPct: null,
+    triggerOnDev: null,
   };
   const cut = (m: RegExpMatchArray) => {
     t = t.replace(m[0], " ");
@@ -155,7 +158,9 @@ export function parseRuleFields(raw: string, ctx: IntentContext): IntentFields {
     f.triggerPriceUsd = Number(trig[1]);
     cut(trig);
   }
-  if (/(?:if|when|once|as soon as)\s+(?:the\s+)?(?:whales?|top holders?|insiders?|devs?|big holders?|team)\s+(?:start\s+(?:to\s+)?)?(?:sell|dump|exit|leave|unload)/.test(t)) f.triggerOnHolders = true;
+  if (/\b(?:if|when|once|as soon as)\s+(?:the\s+)?(?:whales?|top holders?|insiders?|big holders?|team)\s+(?:start\s+(?:to\s+)?)?(?:sells?|dumps?|exits?|leaves?|unloads?)/.test(t)) f.triggerOnHolders = true;
+  // The creator wallet is its own trigger: it may not be a top-ten holder.
+  if (/\b(?:if|when|once|as soon as)\s+(?:the\s+)?(?:devs?|developers?|creators?|deployers?|dev wallet)\s+(?:wallet\s+)?(?:start\s+(?:to\s+)?)?(?:sells?|dumps?|exits?|unloads?|rugs?)/.test(t)) f.triggerOnDev = true;
   const watch = t.match(new RegExp(String.raw`(?:watch|wait|keep watching|arm(?:ed)?)\s*(?:it\s*)?(?:for|up to)\s*${NUM}\s*(hours?|hrs?|h|days?|d|weeks?|wks?|w)\b`));
   if (watch) {
     f.watchHours = toNum(watch[1]) * unitHours(watch[2]);
@@ -211,7 +216,7 @@ export function finishIntent(f: IntentFields, by: "claude" | "rules", ctx?: Inte
     takeProfitUsd = Number((price * f.takeProfitMultiple).toPrecision(6));
   }
   const trailingPct = f.trailingPct && f.trailingPct > 0 ? f.trailingPct : null;
-  const armed = !!f.triggerPriceUsd || !!f.triggerOnHolders || !!takeProfitUsd || !!trailingPct;
+  const armed = !!f.triggerPriceUsd || !!f.triggerOnHolders || !!f.triggerOnDev || !!takeProfitUsd || !!trailingPct;
   const defaultsUsed0: string[] = [];
   // An armed exit with no stated deadline gets one day to sell once the trigger fires.
   const deadlineHours = f.deadlineHours && f.deadlineHours > 0 ? f.deadlineHours : armed ? DEFAULTS.triggeredDeadlineHours : null;
@@ -236,6 +241,7 @@ export function finishIntent(f: IntentFields, by: "claude" | "rules", ctx?: Inte
             ...(f.triggerPriceUsd ? { priceBelowUsd: f.triggerPriceUsd } : {}),
             ...(takeProfitUsd ? { priceAboveUsd: takeProfitUsd } : {}),
             ...(trailingPct ? { trailingPct } : {}),
+            ...(f.triggerOnDev ? { onDevSell: true } : {}),
             ...(f.triggerOnHolders ? { onHolderAlarm: true } : {}),
             watchHours: Math.min(24 * 30, f.watchHours ?? DEFAULTS.watchHours),
           },

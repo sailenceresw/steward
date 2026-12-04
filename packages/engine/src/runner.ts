@@ -15,6 +15,7 @@ import {
   reduceRun,
   remainingTokens,
   trailPeak,
+  devSales,
   triggerDecision,
   watchesPrice,
   watchEndsAt,
@@ -158,15 +159,17 @@ async function watchTrigger(runId: string, s: RunState, w: RunWriter, now: strin
   const race = t.onHolderAlarm ? await holderAlarmNow(a, s.mandate!.tokenMint).catch(() => null) : null;
   const marketPriceUsd = snap?.market?.value ?? null;
   const peak = t.trailingPct ? await trailingHigh(a, s, marketPriceUsd) : null;
+  const dev = t.onDevSell ? await creatorSales(a, s).catch(() => null) : null;
   const obs = {
     marketPriceUsd,
     probePriceUsd: snap?.probePrice?.value ?? null,
     holderFlagged: t.onHolderAlarm ? (race ? race.flagged : null) : null,
     holderDeltaPp: race?.deltaPp ?? null,
     peakUsd: peak?.value ?? null,
+    devSale: dev?.sale ?? null,
   };
   const d = triggerDecision(t, obs);
-  const values = [snap?.market, snap?.probePrice, peak].filter(Boolean);
+  const values = [snap?.market, snap?.probePrice, peak, dev?.value].filter(Boolean);
   await w.append("tick", { at: now, watch: { ...obs, note: d.reason, values } });
   if (!d.fire) return done(`armed: ${d.reason}`);
 
@@ -207,6 +210,24 @@ async function trailingHigh(a: Adapters, s: RunState, nowUsd: number | null): Pr
   const v = trailPeak(s.lastWatch?.peakUsd ?? null, s.context?.priceUsd ?? null, closes, nowUsd);
   if (v === null) return null;
   return derive("trailPeak", v, candles ? [candles] : [], new Date().toISOString(), { unit: "price", label: "Highest price since armed" });
+}
+
+/**
+ * What the token's creator wallet sold since the run was armed. Coingecko names the wallet in its
+ * token info; its DEX trades since arming come from Coingecko wallet trades. Null when no creator
+ * wallet is known, so the trigger cannot fire on a guess.
+ */
+async function creatorSales(a: Adapters, s: RunState) {
+  const mint = s.mandate!.tokenMint;
+  const info = await a.coingecko.tokenInfo(mint);
+  const wallet = info.developerAddress.value;
+  const armedMs = Date.parse(s.createdAt ?? "");
+  if (!wallet || !Number.isFinite(armedMs)) return null;
+  const trades = await a.coingecko.walletTrades(wallet, armedMs, Date.now(), 2);
+  const sale = devSales(trades.value, mint, wallet);
+  const at = new Date().toISOString();
+  const value = derive("devSales", sale.usd, [info.developerAddress, trades], at, { unit: "usd", label: "Sold by the creator wallet since armed" });
+  return { sale, value };
 }
 
 export async function tick(runId: string, opts: { force?: boolean } = {}): Promise<TickOutcome> {

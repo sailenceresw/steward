@@ -35,10 +35,10 @@ export const mandateSpecs: Spec<Mandate>[] = [
       const t = m.trigger;
       if (!t) return true;
       const positive = (v: number | undefined) => v === undefined || (Number.isFinite(v) && v > 0);
-      const anyCondition = !!t.priceBelowUsd || !!t.priceAboveUsd || !!t.trailingPct || !!t.onHolderAlarm;
+      const anyCondition = !!t.priceBelowUsd || !!t.priceAboveUsd || !!t.trailingPct || !!t.onHolderAlarm || !!t.onDevSell;
       return positive(t.priceBelowUsd) && positive(t.priceAboveUsd) && anyCondition;
     },
-    () => "a trigger needs a positive price level, a trailing stop or the holder alarm",
+    () => "a trigger needs a positive price level, a trailing stop, the holder alarm or the creator wallet",
   ),
   spec(
     "trailing",

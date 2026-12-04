@@ -48,6 +48,8 @@
     { "text": "sell all POPCAT if it falls 15% from its high", "expect": { "token": "POPCAT", "deadlineHours": 24, "trailingPct": 15, "watchHours": 336 } },
     { "text": "sell half of BONK when it doubles", "expect": { "token": "BONK", "sellFraction": 0.5, "deadlineHours": 24, "takeProfitUsd": 0.00004, "watchHours": 336 } },
     { "text": "exit WIF if it drops below $1 or rises above $2", "expect": { "token": "WIF", "deadlineHours": 24, "triggerPriceUsd": 1, "takeProfitUsd": 2, "watchHours": 336 } },
-    { "text": "take profit on PIPPIN at 3x", "expect": { "question": true } }
+    { "text": "take profit on PIPPIN at 3x", "expect": { "question": true } },
+    { "text": "exit PIPPIN if the dev sells", "expect": { "token": "PIPPIN", "deadlineHours": 24, "triggerOnDev": true, "watchHours": 336 } },
+    { "text": "sell half my WIF within 12 hours when the creator wallet dumps, watch it for 3 days", "expect": { "token": "WIF", "sellFraction": 0.5, "deadlineHours": 12, "triggerOnDev": true, "watchHours": 72 } }
   ]
 }

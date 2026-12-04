@@ -173,6 +173,8 @@ async function buildOne(a: Adapters, c: Candidate, pnl: Map<string, any>, params
   };
   const report = buildHoldingReport(inputs, params, at);
   if (flows) report.evidence.push(...flows.perHolder);
+  const devAddress = info?.developerAddress?.value ?? null;
+  report.dev = devAddress ? { address: devAddress, holdingPct: info!.developerHoldingPct } : null;
   if (launch) {
     const l = launch.value;
     report.launch = {

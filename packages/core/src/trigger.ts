@@ -1,5 +1,23 @@
+import type { WalletTrade } from "./execution";
 import { formatValue } from "./format";
 import type { ExitTrigger } from "./types";
+
+/** Creator sales under this many dollars since arming do not start an exit, so dust and test swaps are ignored. */
+export const DEV_SELL_MIN_USD = 100;
+
+export type DevSale = { wallet: string; usd: number; tokens: number; trades: number; lastTx: string | null };
+
+/** What the creator wallet sold of this token in a set of its trades: sells only, newest transaction kept as evidence. */
+export function devSales(trades: WalletTrade[], mint: string, wallet: string): DevSale {
+  const sells = trades.filter((t) => t.fromMint === mint && t.fromAmount > 0).sort((a, b) => b.ts - a.ts);
+  return {
+    wallet,
+    usd: sells.reduce((s, t) => s + (Number.isFinite(t.volumeUsd) ? t.volumeUsd : 0), 0),
+    tokens: sells.reduce((s, t) => s + t.fromAmount, 0),
+    trades: sells.length,
+    lastTx: sells[0]?.txHash ?? null,
+  };
+}
 
 export type TriggerObservation = {
   /** Coingecko pool price for the token. */
@@ -11,6 +29,8 @@ export type TriggerObservation = {
   holderDeltaPp: number | null;
   /** Highest price since the run was armed, for a trailing stop. Null when unknown. */
   peakUsd?: number | null;
+  /** What the creator wallet sold since arming. Null when it could not be checked or no creator is known. */
+  devSale?: DevSale | null;
 };
 
 /** True when the trigger watches the price, so each check needs a pool price and a Jupiter quote. */
@@ -56,6 +76,14 @@ export function triggerDecision(t: ExitTrigger, o: TriggerObservation): { fire: 
   if (t.onHolderAlarm && o.holderFlagged) {
     return { fire: true, reason: `top holders cut their share by ${formatValue(Math.abs(o.holderDeltaPp ?? 0), "pp").replace("+", "")} in seven days` };
   }
+  const dev = o.devSale ?? null;
+  if (t.onDevSell && dev && dev.usd >= DEV_SELL_MIN_USD) {
+    const w = `${dev.wallet.slice(0, 4)}…${dev.wallet.slice(-4)}`;
+    return {
+      fire: true,
+      reason: `the creator wallet ${w} sold ${formatValue(dev.usd, "usd")} of it in ${dev.trades} ${dev.trades === 1 ? "swap" : "swaps"} since the run was armed${dev.lastTx ? `, latest ${dev.lastTx.slice(0, 8)}…` : ""}`,
+    };
+  }
   const parts: string[] = [];
   if (watchesPrice(t)) {
     if (!both) parts.push("price could not be read from both sources");
@@ -69,6 +97,14 @@ export function triggerDecision(t: ExitTrigger, o: TriggerObservation): { fire: 
     }
   }
   if (t.onHolderAlarm) parts.push(o.holderFlagged === null ? "holders could not be checked" : "top holders are not selling past the alarm line");
+  if (t.onDevSell)
+    parts.push(
+      !dev
+        ? "the creator wallet could not be checked"
+        : dev.usd > 0
+          ? `the creator wallet sold ${formatValue(dev.usd, "usd")} since arming, under the ${formatValue(DEV_SELL_MIN_USD, "usd")} line`
+          : "the creator wallet has not sold since arming",
+    );
   return { fire: false, reason: parts.join("; ") };
 }
 
@@ -79,5 +115,6 @@ export function describeTrigger(t: ExitTrigger): string {
   if (t.priceBelowUsd) c.push(`the price falls under ${formatValue(t.priceBelowUsd, "price")}`);
   if (t.trailingPct) c.push(`the price falls ${t.trailingPct}% from its high`);
   if (t.onHolderAlarm) c.push("the top holders start selling");
+  if (t.onDevSell) c.push("the token's creator sells");
   return `when ${c.join(" or ")}`;
 }

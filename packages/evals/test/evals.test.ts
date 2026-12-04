@@ -5,11 +5,11 @@ import { runSupervisorEval } from "../src/supervisor";
 import { runGroundingEval } from "../src/grounding";
 
 describe("intent eval (rule parser)", () => {
-  it("parses all 42 rule sentences", async () => {
+  it("parses all 44 rule sentences", async () => {
     const r = await runIntentEval(parseRule);
     const failures = r.results.filter((x) => x.errors.length).map((x) => `${x.text}: ${x.errors.join("; ")}`);
     expect(failures).toEqual([]);
-    expect(r.total).toBe(42);
+    expect(r.total).toBe(44);
   });
 });
 

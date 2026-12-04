@@ -18,6 +18,7 @@ const IntentSchema = z.object({
   takeProfitUsd: z.number().nullable(),
   takeProfitMultiple: z.number().nullable(),
   trailingPct: z.number().nullable(),
+  triggerOnDev: z.boolean().nullable(),
 });
 
 const SYSTEM = `You translate a trader's plain-English exit rule for one Solana token into structured fields. You do not compute anything and you do not invent values.
@@ -34,6 +35,7 @@ Fields:
 - triggerOnHolders: true only when the trader wants to start selling once the top holders, whales, insiders or the team start selling. Null otherwise.
 - takeProfitUsd: a take-profit level in USD. Set it when the trader wants to wait and start selling once the price rises above a level ("take profit at $2", "sell when it hits $1.80"). Null if not stated.
 - takeProfitMultiple: a take-profit written as a multiple of today's price, exactly as stated: "2x" or "when it doubles" is 2, "triples" is 3. Do not turn it into a price. Null if not stated.
+- triggerOnDev: true only when the trader wants to start selling once the token's developer, creator or deployer wallet sells ("if the dev sells", "when the creator dumps"). Whales, top holders, insiders and the team are triggerOnHolders instead. Null otherwise.
 - trailingPct: a trailing stop in percent: start selling once the price falls this far from its highest point ("trailing stop 20%", "if it falls 15% from its high"). Null if not stated.
 - watchHours: how long to keep waiting for any of these triggers, in hours. Null if not stated.
 
@@ -67,6 +69,7 @@ export async function parseIntent(text: string, ctx: IntentContext): Promise<Int
         takeProfitUsd: out.takeProfitUsd,
         takeProfitMultiple: out.takeProfitMultiple,
         trailingPct: out.trailingPct,
+        triggerOnDev: out.triggerOnDev,
       },
       "claude",
       ctx,
