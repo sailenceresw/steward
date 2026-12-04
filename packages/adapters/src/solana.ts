@@ -1,4 +1,4 @@
-import { makeSource, sourced, type Sourced, type TransferFee } from "@steward/core";
+import { makeSource, sourced, type Sourced, type TokenAccountRecord, type TransferFee } from "@steward/core";
 import { TtlCache } from "./cache";
 import { USDC_MINT } from "./env";
 import { fetchJson, RateLimiter } from "./http";
@@ -33,8 +33,8 @@ export function signatureOfSignedTransaction(base64: string): string {
   return base58(sig);
 }
 
-const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
-const TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+export const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+export const TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 
 export type RpcHolding = { mint: string; decimals: number; balance: Sourced<number> };
 
@@ -118,8 +118,8 @@ export class SolanaRpc {
     const fetchedAt = new Date().toISOString();
     const out = new Map<string, RpcHolding>();
     for (const programId of [TOKEN_PROGRAM, TOKEN_2022]) {
-      const r = await this.call<any>("getParsedTokenAccountsByOwner", [owner, { programId }, { encoding: "jsonParsed" }]);
-      const source = makeSource("solana", "getParsedTokenAccountsByOwner", { owner, programId }, fetchedAt);
+      const r = await this.call<any>("getTokenAccountsByOwner", [owner, { programId }, { encoding: "jsonParsed" }]);
+      const source = makeSource("solana", "getTokenAccountsByOwner", { owner, programId }, fetchedAt);
       for (const acc of r?.value ?? []) {
         const info = acc.account?.data?.parsed?.info;
         const amt = Number(info?.tokenAmount?.uiAmountString ?? 0);
@@ -134,6 +134,64 @@ export class SolanaRpc {
       }
     }
     return [...out.values()];
+  }
+
+  /**
+   * Every token account the owner has, for both token programs, with the lamports each holds and
+   * what the close rules need. Read fresh each time: a cleanup must see the chain as it is now.
+   */
+  async tokenAccounts(owner: string): Promise<Sourced<TokenAccountRecord[]>> {
+    const fetchedAt = new Date().toISOString();
+    const out: TokenAccountRecord[] = [];
+    for (const programId of [TOKEN_PROGRAM, TOKEN_2022]) {
+      const r = await this.call<any>("getTokenAccountsByOwner", [owner, { programId }, { encoding: "jsonParsed", commitment: "confirmed" }]);
+      for (const acc of r?.value ?? []) {
+        const info = acc.account?.data?.parsed?.info;
+        if (!info?.tokenAmount) continue;
+        const ext: any[] = Array.isArray(info.extensions) ? info.extensions : [];
+        const fee = ext.find((e) => e?.extension === "transferFeeAmount");
+        out.push({
+          address: acc.pubkey,
+          programId,
+          mint: info.mint,
+          owner: info.owner,
+          amountRaw: String(info.tokenAmount.amount ?? ""),
+          lamports: Number(acc.account.lamports ?? 0),
+          closeAuthority: info.closeAuthority ?? null,
+          isNative: !!info.isNative,
+          withheldRaw: fee ? String(fee.state?.withheldAmount ?? "") : null,
+          confidential: ext.some((e) => /^confidentialTransfer/.test(String(e?.extension ?? ""))),
+        });
+      }
+    }
+    const source = makeSource("solana", "getTokenAccountsByOwner", { owner }, fetchedAt);
+    return sourced(out, source, "value", { label: "Token accounts from chain" });
+  }
+
+  async latestBlockhash(): Promise<{ blockhash: string; lastValidBlockHeight: number }> {
+    const r = await this.call<{ value: { blockhash: string; lastValidBlockHeight: number } }>("getLatestBlockhash", [{ commitment: "confirmed" }]);
+    return r.value;
+  }
+
+  /** Runs an unsigned transaction against the current chain without sending it. */
+  async simulate(base64: string): Promise<{ err: unknown; logs: string[]; unitsConsumed: number | null }> {
+    const r = await this.call<{ value: { err: unknown; logs: string[] | null; unitsConsumed?: number } }>("simulateTransaction", [
+      base64,
+      { encoding: "base64", sigVerify: false, replaceRecentBlockhash: true, commitment: "confirmed" },
+    ]);
+    return { err: r.value.err, logs: r.value.logs ?? [], unitsConsumed: r.value.unitsConsumed ?? null };
+  }
+
+  /** Sends a transaction the wallet already signed. Returns its signature. */
+  async sendSigned(base64: string): Promise<string> {
+    return this.call<string>("sendTransaction", [base64, { encoding: "base64", preflightCommitment: "confirmed", maxRetries: 3 }]);
+  }
+
+  /** Confirmation state of a signature, or null when the chain has not seen it yet. */
+  async signatureStatus(signature: string): Promise<{ err: unknown; confirmationStatus: string | null } | null> {
+    const r = await this.call<{ value: Array<{ err: unknown; confirmationStatus?: string } | null> }>("getSignatureStatuses", [[signature], { searchTransactionHistory: false }]);
+    const v = r.value?.[0];
+    return v ? { err: v.err, confirmationStatus: v.confirmationStatus ?? null } : null;
   }
 
   /** Reads a confirmed swap and returns what the owner actually sold and received. */
