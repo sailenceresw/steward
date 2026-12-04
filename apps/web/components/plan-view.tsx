@@ -359,6 +359,28 @@ export function PlanView({ scanId, holding, liveEnabled }: { scanId: string; hol
                           <span className="block text-[0.7rem] text-faint">Their combined share drops past the holder alarm line over seven days.</span>
                         </span>
                       </label>
+                      <label className={`flex items-start gap-2 text-sm ${holding.dev ? "" : "opacity-50"}`}>
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          disabled={!holding.dev}
+                          checked={!!mandate.trigger.onDevSell}
+                          onChange={(e) => set({ trigger: { ...mandate.trigger!, onDevSell: e.target.checked || undefined } })}
+                        />
+                        <span>
+                          Or when the token&apos;s creator sells
+                          <span className="block text-[0.7rem] text-faint">
+                            {holding.dev ? (
+                              <>
+                                Coingecko names {holding.dev.address.slice(0, 4)}…{holding.dev.address.slice(-4)} as the creator wallet, holding <Val v={holding.dev.holdingPct} /> of supply. Fires once its swaps out of
+                                this token since you arm it pass $100.
+                              </>
+                            ) : (
+                              "Coingecko names no creator wallet for this token, so this cannot be watched."
+                            )}
+                          </span>
+                        </span>
+                      </label>
                       <label className="block">
                         <span className="label">Keep watching for</span>
                         <select className="input" value={mandate.trigger.watchHours} onChange={(e) => set({ trigger: { ...mandate.trigger!, watchHours: Number(e.target.value) } })}>
