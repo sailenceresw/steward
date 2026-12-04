@@ -36,7 +36,7 @@ export default async function Image({ params }: { params: Promise<{ scanId: stri
           <div style={{ display: "flex", fontSize: 44, fontWeight: 700, lineHeight: 1.15 }}>What this wallet would really get if it sold today</div>
           <div style={{ display: "flex", gap: 64 }}>
             <Stat label="Marked at" value={formatValue(marked, "usd")} />
-            <Stat label="Sells for, each token in one swap" value={formatValue(real, "usd")} tone={C.good} />
+            <Stat label="Sells for, one swap per token" value={formatValue(real, "usd")} tone={C.good} />
             <Stat label="Gap" value={formatValue(gapPct, "pct")} tone={gapPct >= 5 ? C.warn : C.text} />
           </div>
           {worst.length ? (
