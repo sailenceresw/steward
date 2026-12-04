@@ -9,6 +9,7 @@ import { UtcClock } from "@/components/clock";
 import { StatusBar } from "@/components/desk";
 import { Nav } from "@/components/nav";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { siteUrl } from "@/lib/og-card";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { Providers } from "@/components/providers";
 import { Logo } from "@/components/ui";
@@ -19,6 +20,10 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Steward · Exit desk for Solana tokens", template: "%s · Steward" },
   description: "What a long-tail Solana position really sells for, how long a clean exit takes, and a guarded plan to get out.",
+  // Link cards need absolute image URLs. X reads the Open Graph image once the card type is set.
+  metadataBase: siteUrl(),
+  openGraph: { siteName: "Steward", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {
