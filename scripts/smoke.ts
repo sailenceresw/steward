@@ -230,6 +230,27 @@ const CHECKS: Check[] = [
       assert(/<meta name="twitter:card" content="summary_large_image"/.test(text), "no twitter:card");
     },
   },
+  {
+    name: "GET /api/cleanup refuses an address that is not Solana",
+    run: async (base) => {
+      const { res, text } = await get(base, "/api/cleanup?wallet=nope");
+      assert(res.status === 400 && /Solana address/i.test(text), `status ${res.status}: ${text.slice(0, 120)}`);
+    },
+  },
+  {
+    name: "POST /api/cleanup/send refuses bytes that are not a cleanup transaction",
+    run: async (base) => {
+      const { res } = await get(base, "/api/cleanup/send", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: "9nXDunV8eNvYSVys7JSBkm2hz9Q79Q3EYeko19srVeMC", signedTransaction: "AQID" }) });
+      assert(res.status === 400, `status ${res.status}`);
+    },
+  },
+  {
+    name: "POST a cleanup action from a different wallet is refused",
+    run: async (base) => {
+      const { res, text } = await get(base, "/api/actions/cleanup/9nXDunV8eNvYSVys7JSBkm2hz9Q79Q3EYeko19srVeMC", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ account: "5g1mPDGwqaS4yNTEcjYzEXbRpyuHtcm2rSQHvXaLSHUC" }) });
+      assert(res.status === 403 && /Connect that wallet/.test(text), `status ${res.status}: ${text.slice(0, 120)}`);
+    },
+  },
 ];
 
 async function freePort(): Promise<number> {
