@@ -146,6 +146,13 @@ const CHECKS: Check[] = [
       assert(res.status === 400 && /Report not found/.test(text), `status ${res.status}: ${text.slice(0, 120)}`);
     },
   },
+  {
+    name: "POST /api/backtest refuses a mint that is not an address",
+    run: async (base) => {
+      const { res, text } = await get(base, "/api/backtest", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mint: "nope" }) });
+      assert(res.status === 400 && /Enter a token mint address/.test(text), `status ${res.status}: ${text.slice(0, 120)}`);
+    },
+  },
 ];
 
 async function freePort(): Promise<number> {

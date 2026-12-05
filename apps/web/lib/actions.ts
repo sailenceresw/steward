@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ApiError } from "./api";
+import { friendlyError } from "./errors";
 
 /** Solana mainnet, as the Actions spec names it. */
 const MAINNET = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
@@ -28,9 +29,9 @@ export function handleAction<A extends unknown[]>(fn: (...args: A) => Promise<Re
     try {
       return await fn(...args);
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      const status = err instanceof ApiError ? err.status : 400;
-      return actionJson({ message }, status);
+      const friendly = friendlyError(err instanceof Error ? err.message : String(err));
+      const status = err instanceof ApiError ? err.status : (friendly.status ?? 400);
+      return actionJson({ message: friendly.message }, status);
     }
   };
 }
