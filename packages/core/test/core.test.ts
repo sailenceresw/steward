@@ -216,6 +216,30 @@ describe("guard chain", () => {
   it("blocks under the price floor", () => {
     expect(run({ ...ctx, mandate: { ...mandate, minPriceUsd: 1.5 } }).result).toMatchObject({ guard: "minPrice" });
   });
+  it("blocks once the deadline has passed", () => {
+    const r = run({ ...ctx, now: "2026-12-01T04:00:00.000Z" });
+    expect(r.result).toMatchObject({ pass: false, guard: "deadline" });
+    expect((r.result as { reason: string }).reason).toContain("has passed");
+  });
+  it("gives every guard a plain reason when it stops a tranche, and records the trail up to it", () => {
+    const cases: Array<[string, Partial<typeof ctx>]> = [
+      ["killSwitch", { killSwitch: true }],
+      ["deadline", { now: "2026-12-01T04:00:00.000Z" }],
+      ["priceGap", { probePriceUsd: 1.03 }],
+      ["minPrice", { mandate: { ...mandate, minPriceUsd: 1.5 } }],
+      ["impactCap", { freshImpactBps: 250 }],
+      ["participationCap", { lastHourVolumeUsd: 500 }],
+      ["holderAlarm", { holderAlarm: true }],
+    ];
+    for (const [guard, patch] of cases) {
+      const r = run({ ...ctx, ...patch });
+      expect(r.result).toMatchObject({ pass: false, guard });
+      const reason = (r.result as { reason: string }).reason;
+      expect(reason.length).toBeGreaterThan(10);
+      expect(reason).not.toMatch(/undefined|NaN|null/);
+      expect(r.trail.at(-1)).toMatchObject({ guard, pass: false });
+    }
+  });
 });
 
 describe("fill benchmark", () => {
