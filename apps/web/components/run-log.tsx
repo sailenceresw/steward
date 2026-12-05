@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect } from "react";
 import { describeTrigger, formatValue, type RunState } from "@steward/core";
 import { ACTIONS, blockName } from "./labels";
 
@@ -9,7 +12,12 @@ const STEP: Record<string, number> = { PLAN: 0, WATCH: 0, TRIGGER: 0.5, SUPERVIS
 const time = (iso: string) => `${iso.slice(5, 10)} ${iso.slice(11, 19)}`;
 
 /** Everything the run has done, in time order, newest at the top. Built from the run's events only. */
-export function RunLog({ s }: { s: RunState }) {
+/** The run as a log, newest first. A row at `highlightAt` (to the second) is marked and scrolled to, so the Kitchen view can open it. */
+export function RunLog({ s, highlightAt = null }: { s: RunState; highlightAt?: string | null }) {
+  const hl = highlightAt ? highlightAt.slice(0, 19) : null;
+  useEffect(() => {
+    if (hl) document.querySelector("[data-log-hl=\"1\"]")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [hl]);
   const rows: Row[] = [];
   if (s.createdAt) {
     rows.push({
@@ -88,7 +96,7 @@ export function RunLog({ s }: { s: RunState }) {
   return (
     <ul className="term">
       {rows.map((r, i) => (
-        <li key={i} className="term-row term-wide" title={r.detail}>
+        <li key={i} className={`term-row term-wide ${hl && r.at.slice(0, 19) === hl ? "bg-panel-2 ring-1 ring-accent" : ""}`} title={r.detail} data-log-hl={hl && r.at.slice(0, 19) === hl ? "1" : undefined}>
           <span className="text-faint">{r.at ? time(r.at) : ""}</span>
           <span className={`text-[0.66rem] font-semibold tracking-wider ${r.cls}`}>{r.tag}</span>
           <span className="min-w-0 text-muted">{r.text}</span>
