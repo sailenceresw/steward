@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkLimit, getRateStore, refusalMessage } from "@steward/adapters";
 import { assertRunOwner, loadRun } from "@steward/engine";
+import { friendlyError } from "./errors";
 
 export function ok(data: unknown, status = 200) {
   return NextResponse.json(data, { status });
@@ -22,10 +23,12 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
     try {
       return await fn(...args);
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      const status = err instanceof ApiError ? err.status : 400;
-      if (status >= 500 || status === 400) console.error("[api]", message);
-      return NextResponse.json({ error: message }, { status });
+      const raw = err instanceof Error ? err.message : String(err);
+      // Upstream failures keep their detail in the server log, not in front of the user.
+      const friendly = friendlyError(raw);
+      const status = err instanceof ApiError ? err.status : (friendly.status ?? 400);
+      if (status >= 500 || status === 400 || friendly.status) console.error("[api]", raw);
+      return NextResponse.json({ error: friendly.message }, { status });
     }
   };
 }
