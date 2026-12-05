@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { formatValue, nearestIndex, poolPaySeries, runPriceSeries, type Candle, type CurvePoint, type FillRecord } from "@steward/core";
+import { CgCredit } from "./cg-credit";
 
 const DEFAULT_W = 640;
 
@@ -157,6 +158,9 @@ export function PoolPayChart({
           </div>
         </Tip>
       ) : null}
+      <div className="mt-1 text-right">
+        <CgCredit />
+      </div>
     </figure>
   );
 }
@@ -279,6 +283,9 @@ export function RunPriceChart({
           <span className="inline-block size-2.5 rounded-full border-2 border-good" /> Paper sale
         </span>
       </figcaption>
+      <div className="mt-1 text-right">
+        <CgCredit />
+      </div>
     </figure>
   );
 }
@@ -344,6 +351,9 @@ export function SwapCostChart({ swaps, height = 200 }: { swaps: Array<{ ts: numb
           </div>
         </Tip>
       ) : null}
+      <div className="mt-1 text-right">
+        <CgCredit />
+      </div>
     </figure>
   );
 }

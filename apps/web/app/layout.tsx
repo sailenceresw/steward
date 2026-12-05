@@ -77,9 +77,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <footer className="border-t border-line">
             <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
               <p>
-                Market, pool, holder and wallet data by{" "}
+                Market, pool, holder and wallet data:{" "}
                 <a className="font-medium text-text underline decoration-line-strong underline-offset-2 hover:decoration-text" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
-                  CoinGecko
+                  Data by CoinGecko API
                 </a>
                 . Swap quotes and routing by{" "}
                 <a className="font-medium text-text underline decoration-line-strong underline-offset-2 hover:decoration-text" href="https://jup.ag" target="_blank" rel="noreferrer">
