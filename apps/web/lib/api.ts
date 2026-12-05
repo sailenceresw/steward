@@ -27,7 +27,7 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
       // Upstream failures keep their detail in the server log, not in front of the user.
       const friendly = friendlyError(raw);
       const status = err instanceof ApiError ? err.status : (friendly.status ?? 400);
-      if (status >= 500 || status === 400 || friendly.status) console.error("[api]", raw);
+      if (status >= 500 || status === 400 || (friendly.status && friendly.status !== 404)) console.error("[api]", raw);
       return NextResponse.json({ error: friendly.message }, { status });
     }
   };
