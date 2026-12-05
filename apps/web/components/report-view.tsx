@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, BarChart3, BellRing, Gauge, Layers, ChevronDown, Copy, FlaskConical, Info, Recycle, RefreshCw, Sparkles, TriangleAlert, Users, Wand2 } from "lucide-react";
 import { exitScore, formatValue, type ExitReport, type HoldingReport, type Sourced } from "@steward/core";
+import { CgCredit } from "./cg-credit";
 import { PoolPayChart } from "./charts";
 import { Panel } from "./desk";
 import { WalletExitPanel } from "./wallet-exit-panel";
@@ -448,6 +449,9 @@ export function ReportView({ report, watchLink = null }: { report: ExitReport; w
           {attention > 0 ? `${attention} of ${report.holdings.length}` : "None"}
         </Kpi>
       </div>
+      <div className="-mt-3 text-right">
+        <CgCredit />
+      </div>
 
       <div className="card p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -487,7 +491,7 @@ export function ReportView({ report, watchLink = null }: { report: ExitReport; w
             <p className="text-sm text-muted">Largest positions first. Pick one and press Plan exit.</p>
           </div>
           <span className="inline-flex items-center gap-1.5 text-xs text-faint">
-            <Info size={13} /> Dotted figures show their source on hover
+            <Info size={13} /> Dotted figures show their source on hover · <CgCredit />
           </span>
         </div>
         {report.holdings.length === 0 ? (

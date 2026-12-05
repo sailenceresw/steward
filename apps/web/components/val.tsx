@@ -2,6 +2,7 @@
 
 import { formatValue, renderSegments, type Sourced } from "@steward/core";
 import { useId } from "react";
+import { CG_CREDIT } from "./cg-credit";
 
 const PROVIDER: Record<string, string> = {
   coingecko: "Coingecko API",
@@ -29,7 +30,7 @@ export function Val({ v, className = "", fallback = "n/a" }: { v: Sourced<unknow
       <span
         tabIndex={0}
         aria-describedby={tipId}
-        className="num cursor-help underline decoration-dotted decoration-1 underline-offset-[3px] decoration-[color-mix(in_srgb,var(--muted)_60%,transparent)] focus:outline-none"
+        className="num cursor-help underline decoration-dotted decoration-1 underline-offset-[3px] decoration-[color-mix(in_srgb,var(--muted)_60%,transparent)] rounded-sm"
       >
         {text}
         {v.estimate ? <sup className="ml-0.5 text-[0.6rem] text-warn">est</sup> : null}
@@ -41,6 +42,7 @@ export function Val({ v, className = "", fallback = "n/a" }: { v: Sourced<unknow
       >
         <span className="block font-semibold">{v.label ?? "Value"}</span>
         <span className="block text-muted">{PROVIDER[s.provider] ?? s.provider}</span>
+        {s.provider === "coingecko" ? <span className="block text-muted">{CG_CREDIT}</span> : null}
         <span className="mt-1 block break-all font-mono text-[0.7rem]">{s.endpoint}</span>
         {params ? <span className="block break-all font-mono text-[0.65rem] text-muted">{params}</span> : null}
         <span className="mt-1 block text-muted">Fetched {when(s.fetchedAt)}</span>
