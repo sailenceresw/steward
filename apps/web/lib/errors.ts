@@ -3,6 +3,8 @@
  * person can act on. Other messages are already written for people and pass through unchanged.
  */
 export function friendlyError(message: string): { message: string; status: number | null } {
+  // Lookups of a stored run, report or group that does not exist are a 404, not a bad request.
+  if (/^(Run|Report|Wallet exit) not found\.?$/.test(message)) return { message, status: 404 };
   const m = /^HTTP (\d{3}) from (https?:\/\/[^/\s:]+)/.exec(message);
   if (!m) return { message, status: null };
   const status = Number(m[1]);

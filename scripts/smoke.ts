@@ -153,6 +153,48 @@ const CHECKS: Check[] = [
       assert(res.status === 400 && /Enter a token mint address/.test(text), `status ${res.status}: ${text.slice(0, 120)}`);
     },
   },
+  {
+    name: "GET /actions.json maps run and cleanup pages, with CORS for Blink clients",
+    run: async (base) => {
+      const { res, text } = await get(base, "/actions.json");
+      assert(res.headers.get("access-control-allow-origin") === "*", "no CORS header");
+      const rules: Array<{ pathPattern: string; apiPath: string }> = JSON.parse(text).rules ?? [];
+      assert(rules.some((r) => r.pathPattern === "/cleanup/*" && r.apiPath === "/api/actions/cleanup/*"), "no /cleanup/* rule");
+    },
+  },
+  {
+    name: "OPTIONS on a run action answers the Blink preflight",
+    run: async (base) => {
+      const { res } = await get(base, "/api/actions/run/does-not-exist", { method: "OPTIONS" });
+      assert(res.status === 204 || res.status === 200, `status ${res.status}`);
+      assert(res.headers.get("access-control-allow-origin") === "*", "no CORS header");
+      assert(res.headers.get("x-blockchain-ids")?.startsWith("solana:"), "no X-Blockchain-Ids");
+      assert(res.headers.get("x-action-version"), "no X-Action-Version");
+    },
+  },
+  {
+    name: "GET a run action for a run that does not exist answers in the Actions error format",
+    run: async (base) => {
+      const { res, text } = await get(base, "/api/actions/run/does-not-exist");
+      assert(res.status === 404, `status ${res.status}`);
+      assert(typeof JSON.parse(text).message === "string", `not { message }: ${text.slice(0, 120)}`);
+      assert(res.headers.get("access-control-allow-origin") === "*", "error has no CORS header");
+    },
+  },
+  {
+    name: "POST a run action without a wallet account is refused",
+    run: async (base) => {
+      const { res, text } = await get(base, "/api/actions/run/does-not-exist", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      assert(res.status === 400 && /wallet account/i.test(text), `status ${res.status}: ${text.slice(0, 120)}`);
+    },
+  },
+  {
+    name: "Blink confirm callback refuses a run that does not exist",
+    run: async (base) => {
+      const { res, text } = await get(base, "/api/actions/run/does-not-exist/confirm", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ account: "9nXDunV8eNvYSVys7JSBkm2hz9Q79Q3EYeko19srVeMC", signature: "x" }) });
+      assert(res.status >= 400 && res.status < 500, `status ${res.status}: ${text.slice(0, 120)}`);
+    },
+  },
 ];
 
 async function freePort(): Promise<number> {

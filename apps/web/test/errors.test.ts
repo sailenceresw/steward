@@ -14,3 +14,12 @@ describe("upstream errors shown to people", () => {
     expect(friendlyError("That is not a Solana address")).toEqual({ message: "That is not a Solana address", status: null });
   });
 });
+
+describe("missing stored records", () => {
+  it("answers 404 for a run, report or group that does not exist", () => {
+    expect(friendlyError("Run not found")).toEqual({ message: "Run not found", status: 404 });
+    expect(friendlyError("Report not found")).toEqual({ message: "Report not found", status: 404 });
+    expect(friendlyError("Wallet exit not found")).toEqual({ message: "Wallet exit not found", status: 404 });
+    expect(friendlyError("Run not found in the cache, retry").status).toBeNull();
+  });
+});
