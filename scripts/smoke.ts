@@ -103,6 +103,48 @@ const CHECKS: Check[] = [
       const { res } = await get(base, "/api/cron/tick");
       assert(res.status === 401 || res.status === 403, `status ${res.status}`);
     },
+  },  {
+    name: "GET /api/report/<unknown> answers a JSON 404",
+    run: async (base) => {
+      const { res, text } = await get(base, "/api/report/00000000-0000-0000-0000-000000000000");
+      assert(res.status === 404, `status ${res.status}`);
+      assert(/Report not found/.test(text), text.slice(0, 120));
+    },
+  },
+  ...(
+    [
+      ["sell all of it within 6 hours if it drops below $0.5", (m: any) => m.trigger?.priceBelowUsd === 0.5 && m.deadlineHours === 6],
+      ["take profit at $2", (m: any) => m.trigger?.priceAboveUsd === 2],
+      ["trailing stop 20%", (m: any) => m.trigger?.trailingPct === 20],
+      ["exit if the dev sells", (m: any) => m.trigger?.onDevSell === true],
+      ["exit if the whales start selling", (m: any) => m.trigger?.onHolderAlarm === true],
+      ["get out within 3 days, never lose more than 2% to impact", (m: any) => m.deadlineHours === 72 && m.maxImpactBps === 200 && !m.trigger],
+    ] as Array<[string, (m: any) => boolean]>
+  ).map(
+    ([text, ok]): Check => ({
+      name: `POST /api/intent reads "${text}" with no AI key`,
+      run: async (base) => {
+        const { res, text: body } = await get(base, "/api/intent", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ text, mint: "9nXDunV8eNvYSVys7JSBkm2hz9Q79Q3EYeko19srVeMC" }),
+        });
+        assert(res.status === 200, `status ${res.status}`);
+        const j = JSON.parse(body);
+        assert(j.kind === "mandate" && ok(j.mandate), body.slice(0, 200));
+      },
+    }),
+  ),
+  {
+    name: "POST /api/ladder refuses a report that does not exist",
+    run: async (base) => {
+      const { res, text } = await get(base, "/api/ladder", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ scanId: "missing", mint: "9nXDunV8eNvYSVys7JSBkm2hz9Q79Q3EYeko19srVeMC", rungs: [{ priceAboveUsd: 2, sellPct: 25 }] }),
+      });
+      assert(res.status === 400 && /Report not found/.test(text), `status ${res.status}: ${text.slice(0, 120)}`);
+    },
   },
 ];
 
