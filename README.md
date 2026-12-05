@@ -7,6 +7,7 @@ Built for the Long Tail hackathon (Coingecko x Superteam), Trading & Financial M
 - Live demo: https://steward-sigma-lemon.vercel.app (paper mode)
 - Demo video (under 3 minutes): link added once recorded
 - Track: Trading & Financial Markets
+- Submission text: [docs/SUBMISSION.md](docs/SUBMISSION.md) · video script: [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md)
 
 **The result in one paragraph.** We replayed the last week for 14 long-tail Solana tokens. Selling a $10,000 bag in one swap would have lost more than half of it in 6 of them: a median loss of 77%, and 94% at worst. In those six pools Steward's plan would not sell past its 2% impact cap, and the report said up front how many days a clean exit needed. In the four pools where the plan sold the whole bag inside 72 hours, it came out within 1.5% of one swap either way. On SANC, which fell 9.5% that week, finishing the plan beat holding by $787. Steward doesn't promise a better price. It stops you selling into a pool that can't take the size, and tells you so before you try. (Figures from `apps/web/data/results.json`, generated 3 December 2026; rerun with `pnpm results`.)
 
