@@ -5,6 +5,7 @@ import { Award, ChevronDown, FlaskConical, Info, Play } from "lucide-react";
 import { formatValue, type Sourced } from "@steward/core";
 import { Badge, Banner, EmptyState, Spinner, TokenAvatar, utc } from "./ui";
 import { Val } from "./val";
+import { CgCredit } from "./cg-credit";
 
 type Strategy = { name: string; proceedsUsd: number; unsoldTokens: number; unsoldValueUsd: number; totalUsd: number; vsSellAllBps: number };
 type Result = {
@@ -65,7 +66,7 @@ export function BacktestView({ initialMint, initialUsd }: { initialMint: string;
           <FlaskConical className="text-accent" /> Backtest
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm text-muted">
-          What if you had started exiting a few days ago? Steward replays its plan on real past trading and compares it with selling everything at once or holding.
+          What if you had started exiting a few days ago? Steward replays its plan on real past trading and compares it with selling everything at once or holding. Every result is an estimate from past Coingecko pool data and today's Jupiter quotes, and the method is shown with it.
         </p>
       </div>
 
@@ -211,7 +212,7 @@ export function BacktestView({ initialMint, initialUsd }: { initialMint: string;
             ) : null}
           </div>
 
-          <details className="card group p-5 text-sm">
+          <details open className="card group p-5 text-sm">
             <summary className="flex cursor-pointer list-none items-center justify-between font-semibold">
               How this was estimated <ChevronDown size={16} className="transition-transform group-open:rotate-180" />
             </summary>
@@ -228,6 +229,7 @@ export function BacktestView({ initialMint, initialUsd }: { initialMint: string;
                 </li>
               ))}
             </ul>
+            <CgCredit className="mt-3" />
           </details>
         </div>
       ) : null}
