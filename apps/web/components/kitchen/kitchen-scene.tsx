@@ -1,7 +1,7 @@
 "use client";
 
-import { Canvas, useFrame } from "@react-three/fiber";
-import { Html, RoundedBox } from "@react-three/drei";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { RoundedBox } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { GUARD_ORDER, KITCHEN_STATIONS, type KitchenStation, type KitchenStep } from "@steward/core";
@@ -45,6 +45,9 @@ function usePalette(): Palette {
   return p;
 }
 
+/** A colour between two others, for surfaces that must read in both themes. */
+const mix = (a: string, b: string, t: number) => "#" + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
+
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 /** The portion: one tranche travelling down the line. */
@@ -69,7 +72,6 @@ function Portion({ step, prev, progress, palette }: { step: KitchenStep | undefi
 }
 
 function Station({ id, active, palette, onPick, children }: { id: KitchenStation; active: boolean; palette: Palette; onPick: (s: KitchenStation) => void; children?: React.ReactNode }) {
-  const def = KITCHEN_STATIONS.find((s) => s.id === id)!;
   const w = id === "guards" ? 4 : 1.7;
   return (
     <group position={[X[id], 0, 0]}>
@@ -85,12 +87,9 @@ function Station({ id, active, palette, onPick, children }: { id: KitchenStation
         onPointerOver={() => (document.body.style.cursor = "pointer")}
         onPointerOut={() => (document.body.style.cursor = "")}
       >
-        <meshStandardMaterial color={active ? palette.panel2 : palette.panel} emissive={active ? palette.accent : "#000000"} emissiveIntensity={active ? 0.18 : 0} roughness={0.85} flatShading />
+        <meshStandardMaterial color={mix(palette.panel2, palette.text, active ? 0.3 : 0.16)} emissive={active ? palette.accent : "#000000"} emissiveIntensity={active ? 0.35 : 0} roughness={0.8} flatShading />
       </RoundedBox>
       {children}
-      <Html position={[0, -0.25, 0.85]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
-        <div style={{ whiteSpace: "nowrap", font: "600 11px var(--font-geist-sans, sans-serif)", color: active ? palette.text : palette.muted, letterSpacing: "0.02em" }}>{def.name}</div>
-      </Html>
     </group>
   );
 }
@@ -163,11 +162,11 @@ function Scene({ steps, index, progress, onPick, palette }: { steps: KitchenStep
   return (
     <>
       <color attach="background" args={[palette.bg]} />
-      <ambientLight intensity={0.75} />
-      <directionalLight position={[3, 8, 6]} intensity={1.1} />
+      <ambientLight intensity={1.15} />
+      <directionalLight position={[3, 8, 6]} intensity={1.6} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
         <planeGeometry args={[22, 6]} />
-        <meshStandardMaterial color={palette.panel} roughness={1} />
+        <meshStandardMaterial color={mix(palette.bg, palette.text, 0.05)} roughness={1} />
       </mesh>
       <Station id="counter" active={step?.station === "counter"} palette={palette} onPick={onPick}>
         <mesh position={[0, 1.0 + (step?.station === "counter" ? 0.18 : 0), -0.3]}>
@@ -211,25 +210,58 @@ function Scene({ steps, index, progress, onPick, palette }: { steps: KitchenStep
   );
 }
 
+/** Projects each station to the canvas and reports its horizontal position in percent, for the labels. */
+function LabelProbe({ onPositions }: { onPositions: (p: Record<KitchenStation, number>) => void }) {
+  const { camera, size } = useThree();
+  useEffect(() => {
+    const out = {} as Record<KitchenStation, number>;
+    for (const st of KITCHEN_STATIONS) {
+      const v = new THREE.Vector3(X[st.id], 0, 0.8).project(camera);
+      out[st.id] = Math.max(4, Math.min(96, ((v.x + 1) / 2) * 100));
+    }
+    onPositions(out);
+  }, [camera, size.width, size.height, onPositions]);
+  return null;
+}
+
 /**
  * The 3D kitchen. Renders only while visible and playing; otherwise it draws on demand, so a paused
  * or off-screen scene costs no frames. Device pixel ratio is capped at 2.
  */
 export default function KitchenScene({ steps, index, progress, playing, visible, onPick, height = 300 }: { steps: KitchenStep[]; index: number; progress: number; playing: boolean; visible: boolean; onPick: (s: KitchenStation) => void; height?: number }) {
   const palette = usePalette();
+  const [pos, setPos] = useState<Record<KitchenStation, number> | null>(null);
+  const current = steps[index]?.station;
   return (
-    <div style={{ height }} className="w-full overflow-hidden rounded-xl border border-line">
+    <div style={{ height }} className="relative w-full overflow-hidden rounded-xl border border-line">
       <Canvas
         dpr={[1, 2]}
         frameloop={playing && visible ? "always" : "demand"}
-        camera={{ position: [0, 6.2, 9.4], fov: 42, near: 0.1, far: 60 }}
+        camera={{ position: [0.4, 4.6, 7.4], fov: 40, near: 0.1, far: 60 }}
         gl={{ antialias: true, powerPreference: "low-power" }}
-        onCreated={({ camera }) => camera.lookAt(0.4, 0.6, 0)}
+        onCreated={({ camera }) => camera.lookAt(0.4, 0.4, 0)}
         aria-label="Exit kitchen: the run's events played as a restaurant order"
         role="img"
       >
         <Scene steps={steps} index={index} progress={progress} onPick={onPick} palette={palette} />
+        <LabelProbe onPositions={setPos} />
       </Canvas>
+      {pos ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-2 h-7">
+          {KITCHEN_STATIONS.map((st) => (
+            <button
+              key={st.id}
+              type="button"
+              onClick={() => onPick(st.id)}
+              aria-current={current === st.id ? "step" : undefined}
+              style={{ left: `${pos[st.id]}%` }}
+              className={`pointer-events-auto absolute -translate-x-1/2 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[0.7rem] font-semibold ${current === st.id ? "bg-panel-2 text-text" : "text-muted hover:text-text"}`}
+            >
+              {st.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
