@@ -247,7 +247,7 @@ export default function KitchenScene({ steps, index, progress, playing, visible,
         <LabelProbe onPositions={setPos} />
       </Canvas>
       {pos ? (
-        <div className="pointer-events-none absolute inset-x-0 bottom-2 h-7">
+        <div className="pointer-events-none absolute inset-x-0 bottom-1.5 h-8">
           {KITCHEN_STATIONS.map((st) => (
             <button
               key={st.id}
@@ -255,7 +255,7 @@ export default function KitchenScene({ steps, index, progress, playing, visible,
               onClick={() => onPick(st.id)}
               aria-current={current === st.id ? "step" : undefined}
               style={{ left: `${pos[st.id]}%` }}
-              className={`pointer-events-auto absolute -translate-x-1/2 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[0.7rem] font-semibold ${current === st.id ? "bg-panel-2 text-text" : "text-muted hover:text-text"}`}
+              className={`pointer-events-auto absolute -translate-x-1/2 min-h-6 whitespace-nowrap rounded-md px-2 py-1 text-[0.7rem] font-semibold ${current === st.id ? "bg-panel-2 text-text" : "hidden text-muted hover:text-text sm:block"}`}
             >
               {st.name}
             </button>
