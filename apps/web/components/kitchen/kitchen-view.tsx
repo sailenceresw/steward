@@ -77,6 +77,31 @@ function Flow2D({ step, onPick }: { step: KitchenStep | undefined; onPick: (s: K
   );
 }
 
+/** Every step of the run in order, for the 2D version: nothing moves, and each step can be picked. */
+function StepList({ steps, index, onSeek }: { steps: KitchenStep[]; index: number; onSeek: (i: number) => void }) {
+  return (
+    <ol className="max-h-72 space-y-1 overflow-auto rounded-xl border border-line bg-panel p-2" aria-label="The run, step by step">
+      {steps.map((s, i) => {
+        const station = KITCHEN_STATIONS.find((k) => k.id === s.station)?.name ?? s.station;
+        return (
+          <li key={`${s.eventId}-${i}`}>
+            <button
+              type="button"
+              onClick={() => onSeek(i)}
+              aria-current={i === index ? "step" : undefined}
+              className={`grid w-full grid-cols-[1.6rem_7rem_1fr] items-baseline gap-2 rounded-lg px-2 py-1.5 text-left text-xs ${i === index ? "bg-panel-2 text-text" : "text-muted hover:bg-panel-2"}`}
+            >
+              <span className="font-mono text-faint">{i + 1}</span>
+              <span className="font-semibold">{station}</span>
+              <span className={toneClass(s.tone)}>{s.title}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 /**
  * The run's event log played as a kitchen. Steps come from kitchenSteps() on the run's real events.
  * Picking a station jumps to the latest step there and calls onOpenLog with that step, so the
@@ -118,6 +143,7 @@ export function KitchenView({
   return (
     <div ref={box} className="space-y-3">
       {mode === null ? <div className="skeleton w-full rounded-xl" style={{ height }} /> : mode === "3d" ? <KitchenScene steps={steps} index={p.index} progress={p.progress} playing={p.playing} visible={onScreen} onPick={pick} height={height} /> : <Flow2D step={step} onPick={pick} />}
+      {mode === "2d" ? <StepList steps={steps} index={p.index} onSeek={(i) => { p.pause(); p.seek(i); }} /> : null}
 
       <div className="rounded-xl border border-line bg-panel p-3" aria-live="polite">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
