@@ -251,6 +251,13 @@ const CHECKS: Check[] = [
       assert(res.status === 403 && /Connect that wallet/.test(text), `status ${res.status}: ${text.slice(0, 120)}`);
     },
   },
+  {
+    name: "GET /api/runs/<missing>/kitchen answers a JSON 404",
+    run: async (base) => {
+      const { res, text } = await get(base, "/api/runs/does-not-exist/kitchen");
+      assert(res.status === 404 && /Run not found/.test(text), `status ${res.status}: ${text.slice(0, 120)}`);
+    },
+  },
 ];
 
 async function freePort(): Promise<number> {
