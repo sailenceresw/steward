@@ -1,5 +1,8 @@
-import { Bot, Calculator, Clock, FlaskConical, Gauge, LineChart, ListOrdered, ShieldCheck, Target, Users } from "lucide-react";
+import { Bot, Calculator, ChefHat, Clock, FlaskConical, Gauge, LineChart, ListOrdered, ShieldCheck, Target, Users } from "lucide-react";
 import type { ReactNode } from "react";
+import { KITCHEN_STATIONS } from "@steward/core";
+import { KitchenView } from "@/components/kitchen/kitchen-view";
+import { sampleRuns } from "@/lib/sample-runs";
 
 export const metadata = { title: "Method" };
 
@@ -16,6 +19,7 @@ const ROWS: Array<{ Icon: typeof Gauge; title: string; text: ReactNode }> = [
 ];
 
 export default function About() {
+  const runs = sampleRuns();
   return (
     <div className="mx-auto max-w-4xl space-y-8">
       <div className="space-y-3">
@@ -24,6 +28,37 @@ export default function About() {
           All the maths runs in a deterministic core with unit tests. Hover any dotted figure in the app to see the exact endpoint and the time it was fetched.
         </p>
       </div>
+
+      <section id="kitchen" className="scroll-mt-24 space-y-4">
+        <div>
+          <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+            <ChefHat size={20} className="text-accent" /> The exit kitchen
+          </h2>
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
+            A sale moves through Steward the way an order moves through a kitchen. Each step on screen is one event from the run&apos;s log, and every figure is read from that event.
+            These are two real paper exits recorded on 5 December 2026 with live Coingecko and Jupiter data.
+          </p>
+        </div>
+        <ol className="grid gap-2 sm:grid-cols-2">
+          {KITCHEN_STATIONS.map((st, i) => (
+            <li key={st.id} className="card flex gap-3 p-3 text-sm">
+              <span className="font-mono text-xs text-faint">{i + 1}</span>
+              <span>
+                <b className="text-text">{st.name}.</b> <span className="text-muted">{st.does}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        {runs.map((r) => (
+          <div key={r.key} className="card space-y-3 p-4 sm:p-5">
+            <div>
+              <h3 className="font-semibold">{r.title}</h3>
+              <p className="mt-0.5 text-sm text-muted">{r.note}</p>
+            </div>
+            <KitchenView steps={r.steps} height={260} />
+          </div>
+        ))}
+      </section>
 
       <div className="card flex gap-4 p-5">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
