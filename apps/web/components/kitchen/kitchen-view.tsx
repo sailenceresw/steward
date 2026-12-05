@@ -32,9 +32,11 @@ function useMode(force2d?: boolean): "3d" | "2d" | null {
 
 function useOnScreen<T extends Element>() {
   const ref = useRef<T>(null);
-  const [on, setOn] = useState(true);
+  // Starts off screen, so a scene below the fold does not load its 3D code until it is scrolled to.
+  const [on, setOn] = useState(false);
   useEffect(() => {
-    if (!ref.current || typeof IntersectionObserver === "undefined") return;
+    if (typeof IntersectionObserver === "undefined") return setOn(true);
+    if (!ref.current) return;
     const io = new IntersectionObserver(([e]) => setOn(e.isIntersecting), { threshold: 0.05 });
     io.observe(ref.current);
     return () => io.disconnect();
@@ -115,6 +117,7 @@ export function KitchenView({
   controls = true,
   height = 300,
   force2d,
+  load3d = "visible",
 }: {
   steps: KitchenStep[];
   onOpenLog?: (step: KitchenStep) => void;
@@ -123,11 +126,28 @@ export function KitchenView({
   controls?: boolean;
   height?: number;
   force2d?: boolean;
+  /** When to load the 3D scene: once it is on screen, or only after the visitor first interacts with the page. The 2D flow plays until then. */
+  load3d?: "visible" | "interaction";
 }) {
   const mode = useMode(force2d);
   const [box, onScreen] = useOnScreen<HTMLDivElement>();
   const reduced = mode === "2d";
   const p = useKitchenPlayer(steps.length, { autoplay: autoplay && !reduced, loop, visible: onScreen });
+  // The 3D scene loads the first time the view is on screen and stays loaded after that.
+  const [seen, setSeen] = useState(false);
+  const [touched, setTouched] = useState(load3d === "visible");
+  useEffect(() => {
+    if (touched) return;
+    const on = () => setTouched(true);
+    const events = ["pointerdown", "pointermove", "keydown", "touchstart", "wheel", "scroll"] as const;
+    for (const e of events) window.addEventListener(e, on, { once: true, passive: true });
+    return () => {
+      for (const e of events) window.removeEventListener(e, on);
+    };
+  }, [touched]);
+  useEffect(() => {
+    if (onScreen && touched) setSeen(true);
+  }, [onScreen, touched]);
   const step = steps[p.index];
 
   const pick = (station: KitchenStation) => {
@@ -142,7 +162,11 @@ export function KitchenView({
 
   return (
     <div ref={box} className="space-y-3">
-      {mode === null ? <div className="skeleton w-full rounded-xl" style={{ height }} /> : mode === "3d" ? <KitchenScene steps={steps} index={p.index} progress={p.progress} playing={p.playing} visible={onScreen} onPick={pick} height={height} /> : <Flow2D step={step} onPick={pick} />}
+      {mode === null ? <div className="skeleton w-full rounded-xl" style={{ height }} /> : mode === "3d" && !seen ? (
+        <div style={{ minHeight: height }} className="flex flex-col justify-center">
+          <Flow2D step={step} onPick={pick} />
+        </div>
+      ) : mode === "3d" ? <KitchenScene steps={steps} index={p.index} progress={p.progress} playing={p.playing} visible={onScreen} onPick={pick} height={height} /> : <Flow2D step={step} onPick={pick} />}
       {mode === "2d" ? <StepList steps={steps} index={p.index} onSeek={(i) => { p.pause(); p.seek(i); }} /> : null}
 
       <div className="rounded-xl border border-line bg-panel p-3" aria-live="polite">

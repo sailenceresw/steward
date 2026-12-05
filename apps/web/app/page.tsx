@@ -125,7 +125,7 @@ export default async function Home() {
             Watch a real exit <ArrowRight size={14} />
           </Link>
         </div>
-        <KitchenView steps={heroRun.steps} autoplay loop controls={false} height={230} />
+        <KitchenView steps={heroRun.steps} autoplay loop controls={false} height={230} load3d="interaction" />
       </Panel>
 
       {thinnest && chartFrom ? (

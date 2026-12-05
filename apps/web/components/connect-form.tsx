@@ -1,11 +1,10 @@
 "use client";
 
-import { useWallet } from "@solana/wallet-adapter-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronDown, ClipboardPaste, Sparkles } from "lucide-react";
 import { Banner, ProgressBar, Spinner } from "./ui";
-import { WalletButton } from "./wallet-button";
+import { WalletConnectLazy } from "./wallet-connect-lazy";
 
 /** A public wallet with a handful of long-tail tokens, for trying the app without your own. */
 const SAMPLE_WALLET = "9nXDunV8eNvYSVys7JSBkm2hz9Q79Q3EYeko19srVeMC";
@@ -32,7 +31,6 @@ export async function readNdjson(res: Response, onLine: (o: any) => void) {
 type Phase = { label: string; state: "done" | "now" | "next" };
 
 export function ConnectForm() {
-  const { publicKey } = useWallet();
   const router = useRouter();
   const [wallet, setWallet] = useState("");
   const [impactPct, setImpactPct] = useState(2);
@@ -46,9 +44,8 @@ export function ConnectForm() {
   const started = useRef(0);
   const [elapsed, setElapsed] = useState(0);
 
-  useEffect(() => {
-    if (publicKey && !wallet) setWallet(publicKey.toBase58());
-  }, [publicKey, wallet]);
+  // A connected wallet fills the address, unless the visitor already typed one.
+  const onWalletAddress = useCallback((a: string) => setWallet((w) => w || a), []);
 
   useEffect(() => {
     if (!busy) return;
@@ -125,7 +122,7 @@ export function ConnectForm() {
           <h2 className="text-lg font-semibold tracking-tight">Check a wallet</h2>
           <p className="text-sm text-muted">Paste any Solana address. No funds or signature needed.</p>
         </div>
-        <WalletButton />
+        <WalletConnectLazy onAddress={onWalletAddress} />
       </div>
 
       <div className="mt-5">
