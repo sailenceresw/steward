@@ -209,6 +209,27 @@ const CHECKS: Check[] = [
       assert(/Nothing here|could not be found|404/.test(text), "no not-found page");
     },
   },
+  {
+    name: "Share card for a missing report renders a PNG instead of failing",
+    run: async (base) => {
+      const { res } = await get(base, "/report/00000000-0000-0000-0000-000000000000/opengraph-image");
+      assert(res.status === 200 && res.headers.get("content-type")?.includes("image/png"), `status ${res.status} ${res.headers.get("content-type")}`);
+    },
+  },
+  {
+    name: "Share card for a missing run renders a PNG instead of failing",
+    run: async (base) => {
+      const { res } = await get(base, "/run/does-not-exist/opengraph-image");
+      assert(res.status === 200 && res.headers.get("content-type")?.includes("image/png"), `status ${res.status} ${res.headers.get("content-type")}`);
+    },
+  },
+  {
+    name: "Pages declare a large-image card for X",
+    run: async (base) => {
+      const { text } = await get(base, "/");
+      assert(/<meta name="twitter:card" content="summary_large_image"/.test(text), "no twitter:card");
+    },
+  },
 ];
 
 async function freePort(): Promise<number> {
