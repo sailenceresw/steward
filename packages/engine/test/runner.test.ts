@@ -44,9 +44,19 @@ async function fakeAdapters(opts: { enableLive?: boolean; orderTransaction?: str
   return adapters;
 }
 
-async function seedRun(store: FileEventStore, sizes: number[], mode: Mandate["mode"] = "paper") {
+/** A Jupiter quote at a flat price per token. */
+const priced = (price: number) => async (_m: string, tokens: number) =>
+  sourced({ inputMint: MINT, outputMint: "USDC", inTokens: tokens, outUsd: tokens * price, jupiterImpactPct: 0, router: "test", feeBps: 0 }, makeSource("jupiter", "/order", {}, at), "outAmount", { unit: "usd", label: "quote" });
+/** A Jupiter quote that pays $1 for a small probe and 10% less for a full tranche. */
+const sizeSensitive = () => async (m: string, tokens: number) => priced(tokens > 100 ? 0.9 : 1)(m, tokens);
+/** The pool at price 1 with a chosen last-hour volume. */
+const poolWith = (o: { h1: number }) => async () => [
+  { address: "POOL", volumeH1Usd: usd(o.h1, "h1"), volumeH24Usd: usd(o.h1 * 24, "h24"), reserveUsd: usd(5_000_000, "reserve"), tokenPriceUsd: usd(1, "price"), priceChangeH1Pct: null },
+];
+
+async function seedRun(store: FileEventStore, sizes: number[], mode: Mandate["mode"] = "paper", extra: Partial<Mandate> = {}) {
   const runId = `run-${Math.random().toString(36).slice(2)}`;
-  const mandate: Mandate = { tokenMint: MINT, sellFraction: 1, deadlineHours: 48, maxImpactBps: 500, maxParticipationPct: 25, mode };
+  const mandate: Mandate = { tokenMint: MINT, sellFraction: 1, deadlineHours: 48, maxImpactBps: 500, maxParticipationPct: 25, mode, ...extra };
   const tranches = sizes.map((sizeTokens, index) => ({ index, at: new Date(Date.now() - 60_000).toISOString(), sizeTokens, expectedImpactBps: 0, poolAddress: "POOL" }));
   const target = sizes.reduce((a, b) => a + b, 0);
   const plan = { tranches, targetTokens: target, plannedTokens: target, shortfallTokens: 0, impactCapTokens: 1e9, slotsConsidered: sizes.length, deadline: new Date(Date.now() + 86_400_000).toISOString() };
@@ -149,5 +159,61 @@ describe("tranche runner", () => {
     const s = await loadRun(runId);
     expect(s.soldTokens).toBeCloseTo(100);
     expect(s.finished?.reason).toBe("all tranches done");
+  });
+});
+
+describe("guards on a live tick", () => {
+  beforeEach(() => {
+    delete (globalThis as any).__stewardAdapters;
+  });
+
+  // Each case changes one input the runner reads from Coingecko or Jupiter, then checks that the
+  // tranche is held and the guard's reason lands in the run's log, which the Desk log shows.
+  const cases: Array<{ guard: string; tweak: (a: any) => void; mandate?: Partial<Mandate>; reason: RegExp }> = [
+    { guard: "priceGap", tweak: (a) => (a.jupiter.quoteSell = priced(1.05)), reason: /from Coingecko/ },
+    { guard: "minPrice", tweak: () => {}, mandate: { minPriceUsd: 2 }, reason: /under the floor/ },
+    { guard: "participationCap", tweak: (a) => (a.coingecko.tokenPools = poolWith({ h1: 100 })), reason: /of last hour volume/ },
+    { guard: "impactCap", tweak: (a) => (a.jupiter.quoteSell = sizeSensitive()), reason: /over the limit/ },
+  ];
+  for (const c of cases) {
+    it(`${c.guard} holds the tranche and records why`, async () => {
+      const a = await fakeAdapters();
+      c.tweak(a);
+      const runId = await seedRun(a.store as FileEventStore, [1000, 1000], "paper", c.mandate);
+      const out = await tick(runId, { force: true });
+      expect(out.note).toMatch(new RegExp(`blocked by ${c.guard}`));
+      const s = await loadRun(runId);
+      const g = s.guardLog.at(-1)!;
+      expect(g.result).toMatchObject({ pass: false, guard: c.guard });
+      expect((g.result as { reason: string }).reason).toMatch(c.reason);
+      expect(s.fills).toHaveLength(0);
+    });
+  }
+
+  it("the kill switch stops the tick before any guard or sale", async () => {
+    const a = await fakeAdapters();
+    const runId = await seedRun(a.store as FileEventStore, [1000]);
+    await (await import("../src/runner")).control(runId, "kill");
+    expect((await tick(runId, { force: true })).note).toBe("kill switch is on");
+    expect((await loadRun(runId)).fills).toHaveLength(0);
+  });
+});
+
+describe("fill scoring", () => {
+  beforeEach(() => {
+    delete (globalThis as any).__stewardAdapters;
+  });
+
+  it("scores a paper fill in bps against the same-minute volume-weighted price of the pool", async () => {
+    const a = await fakeAdapters();
+    const now = Math.floor(Date.now() / 1000);
+    // Other traders paid $1.02 in the two minutes around the sale; the paper fill gets $1.00.
+    (a.coingecko as any).poolTradesRange = async () =>
+      sourced([{ ts: now, kind: "buy", tokenPriceUsd: 1.02, tokenAmount: 500, volumeUsd: 510, trader: "X" }], src, "data", { label: "Pool trades" });
+    const runId = await seedRun(a.store as FileEventStore, [100]);
+    await tick(runId, { force: true });
+    const f = (await loadRun(runId)).fills[0];
+    expect(f.benchmark?.windowSeconds).toBe(120);
+    expect(f.benchmark?.bps).toBeCloseTo((1 / 1.02 - 1) * 10_000, 1);
   });
 });
