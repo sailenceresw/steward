@@ -11,6 +11,7 @@ import { Panel } from "./desk";
 import { Badge, Banner, Kpi, Spinner, shortAddr } from "./ui";
 import { Val } from "./val";
 import { WalletButton } from "./wallet-button";
+import { CgCredit } from "./cg-credit";
 
 type Prepared = { transaction: string; accounts: string[]; lamports: number; simulation: { ok: boolean; error: string | null; unitsConsumed: number | null } };
 type Sent = { signature: string; status: string; error?: string };
@@ -113,7 +114,7 @@ export function CleanupView({ wallet }: { wallet: string }) {
             <Kpi label="SOL to take back" hint={`from ${p.close.length} empty ${p.close.length === 1 ? "account" : "accounts"}`}>
               <Val v={p.values.sol} /> SOL
             </Kpi>
-            <Kpi label="In dollars" hint={p.values.solPrice ? <>at <Val v={p.values.solPrice} /> per SOL, Coingecko</> : "SOL price unavailable"}>
+            <Kpi label="In dollars" hint={p.values.solPrice ? <>at <Val v={p.values.solPrice} /> per SOL · <CgCredit /></> : "SOL price unavailable"}>
               {p.values.usd ? <Val v={p.values.usd} /> : "n/a"}
             </Kpi>
             <Kpi label="Signatures needed" hint={`${p.holding} accounts still hold tokens and stay open`}>
