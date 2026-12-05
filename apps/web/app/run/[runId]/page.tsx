@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { loadRun, runPriceCandles, telegramLink } from "@steward/engine";
 import { getAdapters, loadConfig } from "@steward/adapters";
 import { kitchenSteps } from "@steward/core";
+import { Providers } from "@/components/providers";
 import { RunView } from "@/components/run-view";
 
 export const dynamic = "force-dynamic";
@@ -12,5 +13,9 @@ export default async function RunPage({ params }: { params: Promise<{ runId: str
   const state = await loadRun(runId).catch(() => null);
   if (!state) notFound();
   const [prices, events] = await Promise.all([runPriceCandles(state).catch(() => null), getAdapters().store.listRun(runId).catch(() => [])]);
-  return <RunView initial={state} liveEnabled={loadConfig().enableLive} alertsLink={telegramLink({ kind: "run", runId })} prices={prices} kitchen={kitchenSteps(events)} />;
+  return (
+    <Providers>
+      <RunView initial={state} liveEnabled={loadConfig().enableLive} alertsLink={telegramLink({ kind: "run", runId })} prices={prices} kitchen={kitchenSteps(events)} />
+    </Providers>
+  );
 }

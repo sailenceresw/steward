@@ -11,7 +11,6 @@ import { Nav } from "@/components/nav";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { siteUrl } from "@/lib/og-card";
 import { THEME_SCRIPT } from "@/lib/theme";
-import { Providers } from "@/components/providers";
 import { Logo } from "@/components/ui";
 import "./globals.css";
 
@@ -39,13 +38,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-screen antialiased">
-        <Providers>
+        <>
           <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-panel focus:px-3 focus:py-2">
             Skip to content
           </a>
           <header className="sticky top-0 z-40 border-b border-line bg-[color-mix(in_srgb,var(--bg)_85%,transparent)] backdrop-blur-xl">
             <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5 sm:gap-6">
-              <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="Steward home">
+              <Link href="/" className="flex shrink-0 items-center gap-2.5">
                 <Logo />
                 <span className="leading-tight">
                   <span className="block font-mono text-[0.9rem] font-bold tracking-[0.14em]">STEWARD</span>
@@ -90,7 +89,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <p>Hover any dotted figure to see its source. Not financial advice.</p>
             </div>
           </footer>
-        </Providers>
+        </>
       </body>
     </html>
   );
