@@ -7,6 +7,7 @@ import launchData from "@/data/launch-study.json";
 import type { LaunchStudy } from "@steward/engine";
 import { LedDot, Panel } from "@/components/desk";
 import { Badge, TokenAvatar } from "@/components/ui";
+import { CgCredit } from "@/components/cg-credit";
 
 export const metadata: Metadata = { title: "Results" };
 
@@ -129,6 +130,7 @@ export default function ResultsPage() {
               })}
             </tbody>
           </table>
+          <CgCredit className="mt-2" />
         </div>
         <div className="space-y-1.5 border-t border-line px-4 py-3 text-[0.72rem] leading-relaxed text-faint">
           <p>
@@ -230,6 +232,7 @@ function LaunchStudySection({ study }: { study: LaunchStudy }) {
               ))}
             </tbody>
           </table>
+          <CgCredit className="mt-2" />
         </div>
         <p className="text-xs text-faint">
           Generated {study.generatedAt.slice(0, 10)}. Volume-based estimate: it does not model price impact inside the hour. Rerun with <code className="num">pnpm launch-study</code>.
