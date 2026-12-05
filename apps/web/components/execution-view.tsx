@@ -8,6 +8,7 @@ import { SwapCostChart } from "./charts";
 import { Panel } from "./desk";
 import { Badge, Banner, EmptyState, Kpi, shortAddr, Spinner, TokenAvatar, utc } from "./ui";
 import { Val } from "./val";
+import { CgCredit } from "./cg-credit";
 
 type Report = {
   wallet: string;
@@ -219,7 +220,7 @@ export function ExecutionView({ wallet }: { wallet: string }) {
                 every other wallet&apos;s trades in the same pool from two minutes before to one minute after it, from the pool trades endpoint, widened to fifteen minutes
                 when that is empty. A sell under that price or a buy over it is a cost. Multi-hop routes show up as one row per pool. Built {utc(r.builtAt)}.
               </p>
-              <p>Hover any underlined figure for its source. Data by Coingecko.</p>
+              <p>Hover any underlined figure for its source. <CgCredit /></p>
             </section>
           </>
         )

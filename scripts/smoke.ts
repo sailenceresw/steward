@@ -195,6 +195,20 @@ const CHECKS: Check[] = [
       assert(res.status >= 400 && res.status < 500, `status ${res.status}: ${text.slice(0, 120)}`);
     },
   },
+  {
+    name: "GET /api/execution refuses an address that is not Solana",
+    run: async (base) => {
+      const { res, text } = await get(base, "/api/execution?wallet=nope");
+      assert(res.status === 400 && /Solana address/i.test(text), `status ${res.status}: ${text.slice(0, 120)}`);
+    },
+  },
+  {
+    name: "GET /execution/<bad address> is not found",
+    run: async (base) => {
+      const { text } = await get(base, "/execution/nope");
+      assert(/Nothing here|could not be found|404/.test(text), "no not-found page");
+    },
+  },
 ];
 
 async function freePort(): Promise<number> {
