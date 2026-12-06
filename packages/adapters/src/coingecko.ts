@@ -1,4 +1,4 @@
-import { makeSource, sourced, type Candle, type Holder, type LiquidityEvent, type PoolTrade, type Source, type Sourced, type WalletTrade } from "@steward/core";
+import { makeSource, sourced, type Candle, type Holder, type LiquidityEvent, type LiquidityHour, type PoolSnapshot, type PoolTrade, type Source, type Sourced, type WalletTrade } from "@steward/core";
 import { TtlCache } from "./cache";
 import { fetchJson, HttpError, RateLimiter } from "./http";
 
@@ -400,6 +400,43 @@ export class CoingeckoGateway {
       throw err;
     }
     return source ? sourced(out, source, "data", { label: "Liquidity events" }) : null;
+  }
+
+  /**
+   * The last hour of liquidity for the LP pull alarm (see docs/DATA_SOURCES.md). Liquidity events
+   * where Coingecko tracks the pool's DEX; otherwise the pool's reserve and price now against the
+   * snapshot saved at an earlier tick (an estimate); otherwise unavailable, with the reason.
+   */
+  async liquidityHour(pool: PoolInfo, nowMs: number, previous: PoolSnapshot | null): Promise<{ hour: LiquidityHour; values: Sourced<unknown>[] }> {
+    const reserve = pool.reserveUsd;
+    let noEvents = "Coingecko does not track liquidity events for this pool";
+    try {
+      const ev = await this.liquidityEvents(pool.address, 1);
+      if (ev) {
+        const since = Math.floor(nowMs / 1000) - 3600;
+        const hour = ev.value.filter((e) => e.ts >= since);
+        const sum = (k: LiquidityEvent["kind"]) => hour.filter((e) => e.kind === k).reduce((a, e) => a + e.volumeUsd, 0);
+        return {
+          hour: { kind: "events", addedUsd: sum("add"), removedUsd: sum("remove"), removeEvents: hour.filter((e) => e.kind === "remove").length, depthNowUsd: reserve.value },
+          values: [{ ...ev, value: `${hour.length} liquidity events in the last hour` }, reserve],
+        };
+      }
+    } catch (err) {
+      // A failed call falls through to the snapshot comparison, like an untracked pool.
+      noEvents = `the liquidity events call failed (${(err as Error).message.slice(0, 80)})`;
+    }
+    if (!previous) return { hour: { kind: "unavailable", reason: `${noEvents}, and no earlier pool snapshot has been saved for this run yet` }, values: [] };
+    return {
+      hour: {
+        kind: "snapshots",
+        reserveBeforeUsd: previous.reserveUsd,
+        priceBeforeUsd: previous.priceUsd,
+        reserveNowUsd: reserve.value,
+        priceNowUsd: pool.tokenPriceUsd.value,
+        minutesApart: (nowMs - Date.parse(previous.at)) / 60_000,
+      },
+      values: [reserve, pool.tokenPriceUsd],
+    };
   }
 
   async megafilter(params: Record<string, string | number>): Promise<any[]> {

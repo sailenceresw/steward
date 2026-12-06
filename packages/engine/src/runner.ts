@@ -22,6 +22,7 @@ import {
   type EventType,
   type FillRecord,
   type GuardContext,
+  type PoolSnapshot,
   type RunState,
   type Sourced,
 } from "@steward/core";
@@ -94,8 +95,19 @@ async function snapshot(a: Adapters, s: RunState) {
   const probeTokens = Math.min(Math.max(20 / Math.max(ctx.priceUsd, 1e-12), 0), ctx.positionTokens * 0.25);
   const probe = await a.jupiter.quoteSell(mint, probeTokens, ctx.decimals, "Jupiter probe quote");
   const probePrice = probe ? derive("probePrice", probe.value.outUsd / probe.value.inTokens, [probe], at, { unit: "price", label: "Jupiter price (probe)" }) : null;
-  return { main, h1, priceChangeH1, probe, probePrice, market: main?.tokenPriceUsd ?? null };
+  const pool = main ? poolSnapshotOf(main, at) : null;
+  return { main, h1, priceChangeH1, probe, probePrice, market: main?.tokenPriceUsd ?? null, pool };
 }
+
+/** The main pool's reserve and token price, saved in tick events so the next tick can compare. */
+function poolSnapshotOf(main: PoolInfo, at: string): PoolSnapshot | null {
+  const reserveUsd = main.reserveUsd.value;
+  const priceUsd = main.tokenPriceUsd.value;
+  return reserveUsd > 0 && priceUsd > 0 ? { at, reserveUsd, priceUsd } : null;
+}
+
+/** Pool snapshots closer together than this are not saved again on idle ticks. */
+const IDLE_SNAPSHOT_MS = 45 * 60_000;
 
 async function benchmark(a: Adapters, pool: string, mint: string, fill: { tokensSold: number; usdReceived: number }, atMs: number, taxBps = 0) {
   for (const windowSeconds of [120, 900]) {
@@ -262,16 +274,24 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
       await w.append("run_finished", { at: now, reason: "all tranches done", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd });
       return done("all tranches done");
     }
+    // Save a pool snapshot about once an hour, so the LP pull alarm has something to compare with
+    // when the next sale comes up.
+    if (!s.lastPool || Date.parse(now) - Date.parse(s.lastPool.at) >= IDLE_SNAPSHOT_MS) {
+      const pools = await a.coingecko.tokenPools(s.mandate.tokenMint).catch(() => []);
+      const main = pools.find((p) => p.address === s.context?.poolAddress) ?? pickMainPool(pools);
+      const pool = main ? poolSnapshotOf(main, now) : null;
+      if (pool) await w.append("tick", { at: now, idle: true, pool });
+    }
     return { state: s, note: "nothing due yet" };
   }
   const early = Date.parse(t.at) > Date.parse(now);
+  const snap = await snapshot(a, s);
   // The first write claims this state. A second tick that read the same state fails here.
-  await w.append("tick", { at: now, trancheIndex: t.index, early });
+  await w.append("tick", { at: now, trancheIndex: t.index, early, ...(snap.pool ? { pool: snap.pool } : {}) });
 
   const m = s.mandate;
   const ctx = s.context;
   const curve = curveFromReport(ctx.curve);
-  const snap = await snapshot(a, s);
   const remaining = remainingTokens(s);
   const openPlanned = s.tranches.filter((x) => x.status === "pending" || x.status === "blocked").reduce((x, y) => x + y.sizeTokens, 0);
   const holderDelta = ctx.evidence.find((v) => v.source.endpoint === "core/holderRace.delta");
@@ -336,7 +356,8 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
   const freshPrice = quote ? quote.value.outUsd / quote.value.inTokens : null;
   const freshImpact = quote && snap.probePrice ? (1 - freshPrice! / snap.probePrice.value) * 10_000 : null;
 
-  // 3. Guard chain.
+  // 3. Guard chain. The LP pull alarm compares with the pool snapshot saved before this tick.
+  const liq = snap.main ? await a.coingecko.liquidityHour(snap.main, Date.parse(now), s.lastPool) : { hour: { kind: "unavailable" as const, reason: "no Coingecko pool found for this token" }, values: [] };
   const gctx: GuardContext = {
     mandate: m,
     trancheIndex: t.index,
@@ -348,6 +369,7 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
     marketPriceUsd: snap.market?.value ?? null,
     freshImpactBps: freshImpact,
     lastHourVolumeUsd: snap.h1.value,
+    liquidity: liq.hour,
     holderAlarm: ctx.holderAlarm,
     alarmAcknowledged: s.alarmAcknowledged,
     killSwitch: s.killSwitch,
@@ -367,7 +389,7 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
       skipped,
       retries: t.retries + 1,
       sizeTokens: size,
-      values: [snap.market, snap.probePrice, quote, snap.h1].filter(Boolean),
+      values: [snap.market, snap.probePrice, quote, snap.h1, ...liq.values].filter(Boolean),
     });
     s = await loadRun(runId);
     if (isRunComplete(s)) await w.append("run_finished", { at: now, reason: "all tranches done", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd });
