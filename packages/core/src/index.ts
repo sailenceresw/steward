@@ -24,3 +24,4 @@ export * from "./liquidity";
 export * from "./volume-check";
 export * from "./schedule";
 export * from "./cooldown";
+export * from "./allowance";

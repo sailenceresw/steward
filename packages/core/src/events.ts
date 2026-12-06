@@ -1,3 +1,4 @@
+import type { AllowanceState } from "./allowance";
 import type { GuardTrail } from "./guards";
 import type { FillBenchmark } from "./fill";
 import type { CurvePoint } from "./impact";
@@ -22,6 +23,10 @@ export const EVENT_TYPES = [
   "alert_unsubscribed",
   "watch_alert",
   "weekly_brief",
+  "delegation_approved",
+  "delegation_used",
+  "delegation_revoked",
+  "delegation_revoke_needed",
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
@@ -136,6 +141,8 @@ export type RunState = {
   lastWatch: WatchCheck | null;
   /** The main pool's reserve and token price at the last tick that saved one, for the LP pull alarm. */
   lastPool: PoolSnapshot | null;
+  /** The scoped allowance (devnet preview), once the wallet approved one for this run. */
+  allowance: AllowanceState | null;
 };
 
 export type WatchCheck = {
@@ -191,6 +198,7 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
     triggered: null,
     lastWatch: null,
     lastPool: null,
+    allowance: null,
   };
   const sorted = [...events].sort((a, b) => a.created_at.localeCompare(b.created_at));
   for (const e of sorted) {
@@ -298,6 +306,37 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
         break;
       case "run_finished":
         s.finished = { at: p.at, reason: p.reason };
+        break;
+      case "delegation_approved":
+        s.allowance = {
+          cluster: p.cluster,
+          mint: p.mint,
+          programId: p.programId,
+          tokenAccount: p.tokenAccount,
+          delegate: p.delegate,
+          decimals: p.decimals,
+          approvedRaw: p.amountRaw,
+          remainingRaw: p.amountRaw,
+          approvedAt: p.at,
+          signature: p.signature,
+          used: [],
+          values: p.values ?? [],
+          revokeNeeded: null,
+          revoked: null,
+        };
+        break;
+      case "delegation_used":
+        if (s.allowance) {
+          s.allowance.remainingRaw = p.remainingRaw;
+          s.allowance.used.push({ at: p.at, trancheIndex: p.trancheIndex, amountRaw: p.amountRaw, remainingRaw: p.remainingRaw });
+          s.allowance.values.push(...(p.values ?? []));
+        }
+        break;
+      case "delegation_revoke_needed":
+        if (s.allowance && !s.allowance.revoked) s.allowance.revokeNeeded ??= { at: p.at, reason: p.reason };
+        break;
+      case "delegation_revoked":
+        if (s.allowance) s.allowance.revoked = { at: p.at, signature: p.signature ?? null };
         break;
     }
   }

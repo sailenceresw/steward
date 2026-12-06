@@ -37,6 +37,7 @@ export const GUARD_LABELS: Record<string, string> = {
   jupiterOrder: "Jupiter order",
   slippageCeiling: "Slippage ceiling",
   launchCooldown: "Launch cooldown",
+  allowance: "Allowance check",
 };
 
 /** One lamp at a station: lit green, lit red, amber when the check could not run, or dark when the chain stopped before it. */
