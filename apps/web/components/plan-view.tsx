@@ -68,6 +68,7 @@ export function PlanView({ scanId, holding, liveEnabled }: { scanId: string; hol
   const [mandate, setMandate] = useState<Mandate>({ tokenMint: holding.mint, sellFraction: 1, deadlineHours: 72, maxImpactBps: 200, maxParticipationPct: 10, mode: "paper" });
   const [plan, setPlan] = useState<ExitPlan | null>(null);
   const [volumeCheck, setVolumeCheck] = useState<PlanVolumeCheck | null>(null);
+  const [obfuscation, setObfuscation] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showTable, setShowTable] = useState(false);
@@ -90,6 +91,7 @@ export function PlanView({ scanId, holding, liveEnabled }: { scanId: string; hol
         if (id !== req.current) return;
         setPlan(r.plan);
         setVolumeCheck(r.context?.volumeCheck ?? null);
+        setObfuscation(!!r.obfuscation);
         setError(null);
       } catch (e) {
         if (id !== req.current) return;
@@ -558,6 +560,9 @@ export function PlanView({ scanId, holding, liveEnabled }: { scanId: string; hol
               <p className="text-center text-[0.7rem] text-faint">
                 Every sale passes eight safety checks first. You can pause or stop at any time.
               </p>
+              {obfuscation ? (
+                <p className="text-center text-[0.7rem] text-faint">When the run starts, each sale moves 7 to 12 minutes from its planned hour and its size varies by up to 10%, within the same limits, so its timing is hard to predict.</p>
+              ) : null}
             </div>
           </div>
         </aside>

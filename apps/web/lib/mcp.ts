@@ -1,4 +1,4 @@
-import { formatValue, isArmed, watchEndsAt, type ExitReport, type HoldingReport, type RunState, type Sourced } from "@steward/core";
+import { formatValue, isArmed, publicRunState, watchEndsAt, type ExitReport, type HoldingReport, type RunState, type Sourced } from "@steward/core";
 import { parseIntent } from "@steward/agents";
 import { briefForWallet, buildExecutionReport, buildExitReport, getReport, listRuns, loadRun, previewPlan, previewWalletExit, recentReports } from "@steward/engine";
 import results from "@/data/results.json";
@@ -201,7 +201,8 @@ export const TOOLS: Tool[] = [
     call: async (a) => {
       const s = await loadRun(str(a.runId, "runId"));
       if (!s.mandate) throw new Error("No run with that runId");
-      return run(s);
+      // Upcoming sale times show as their planned hour, as on the public run page.
+      return run(publicRunState(s, new Date().toISOString()));
     },
   },
   {

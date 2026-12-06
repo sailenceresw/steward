@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, ArrowRight, Boxes, FastForward, Play } from "lucide-react";
-import { formatValue, isArmed } from "@steward/core";
+import { formatValue, isArmed, saleWindow } from "@steward/core";
 import type { WalletExitState } from "@steward/engine";
 import { loadRunToken } from "@/lib/run-token";
 import { LedDot, Panel } from "./desk";
@@ -106,7 +106,7 @@ export function WalletExitView({ initial }: { initial: WalletExitState }) {
           {done}/{g.runs.length}
         </Kpi>
         <Kpi label="Next sale" hint={next ? next.symbol : armed ? "rungs wait for their levels" : "nothing scheduled"}>
-          <span className="text-lg">{next ? utc(next.at).slice(5) : armed ? "on trigger" : "none"}</span>
+          <span className="text-lg" suppressHydrationWarning>{next ? saleWindow(next.at, new Date().toISOString()) : armed ? "on trigger" : "none"}</span>
         </Kpi>
       </div>
 
