@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import data from "../data/results.json";
+import { resultsTable, type ResultsData } from "../lib/results-table";
 
 // The README's headline paragraph quotes results.json. If the file is regenerated, this fails
 // until the README says what the new file says.
@@ -27,5 +28,19 @@ describe("README headline matches results.json", () => {
     const d = new Date(data.generatedAt);
     const words = `${d.getUTCDate()} ${d.toLocaleString("en-GB", { month: "long", timeZone: "UTC" })} ${d.getUTCFullYear()}`;
     expect(readme).toContain(`generated ${words}`);
+  });
+});
+
+describe("README backtest table matches results.json", () => {
+  it("is the table pnpm results:table writes", () => {
+    expect(readme).toContain(resultsTable(data as unknown as ResultsData));
+  });
+
+  it("has a Naive DCA column and a why note on every row, including rows where Naive DCA wins", () => {
+    const table = resultsTable(data as unknown as ResultsData);
+    expect(table).toContain("| Naive DCA |");
+    expect(table.split("\n").filter((l) => l.startsWith("| ") && !l.startsWith("| Token") && !l.startsWith("| ---"))).toHaveLength(data.rows.length);
+    expect(table).toContain("Naive DCA ahead by");
+    expect(table).not.toContain("{{v:");
   });
 });
