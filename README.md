@@ -4,7 +4,9 @@ Steward is an exit desk for long-tail Solana tokens. For each token in a wallet 
 
 Built for the Long Tail hackathon (Coingecko x Superteam), Trading & Financial Markets track.
 
-Live demo: https://steward-sigma-lemon.vercel.app (paper mode).
+- Live demo: https://steward-sigma-lemon.vercel.app (paper mode)
+- Demo video (under 3 minutes): link added once recorded
+- Track: Trading & Financial Markets
 
 **The result in one paragraph.** We replayed the last week for 14 long-tail Solana tokens. Selling a $10,000 bag in one swap would have lost more than half of it in 6 of them: a median loss of 77%, and 94% at worst. In those six pools Steward's plan would not sell past its 2% impact cap, and the report said up front how many days a clean exit needed. In the four pools where the plan sold the whole bag inside 72 hours, it came out within 1.5% of one swap either way. On SANC, which fell 9.5% that week, finishing the plan beat holding by $787. Steward doesn't promise a better price. It stops you selling into a pool that can't take the size, and tells you so before you try. (Figures from `apps/web/data/results.json`, generated 3 December 2026; rerun with `pnpm results`.)
 
@@ -13,12 +15,15 @@ Live demo: https://steward-sigma-lemon.vercel.app (paper mode).
 1. Open the demo and press **Open a sample report**. It loads instantly from the event log.
 2. Read the **exit ladder**: every token with its rank by Jupiter impact alone next to its Steward rank. A ▼ marks a token that is harder to sell than its quote says.
 3. Press **Plan exit** on a token, type a rule in plain English and start a paper exit. Press **Run next sale now** and open the **Desk log**: the supervisor call, all seven checks and the fill, in order.
-4. On the run page, **Share as a Blink** gives a card that renders in any Blink client. On a live run the same card lets the run's wallet sign the next sale.
-5. Open **Results**. In our backtest of 14 long-tail tokens, selling a $10,000 bag in one swap would have lost more than half of it in 6. Where the pool was deep enough to finish, the plan landed close to one swap. Steward's edge is refusing to dump, not a better price.
+4. Open **Kitchen view** on the run page. The run's event log plays as an order through a kitchen: counter, pass, head chef, seven guard stations, grill, quality check, handover. Every step is one real event; pick a station to open its Desk log entry. The home page and the Method page play two recorded paper exits the same way.
+5. On the run page, **Share as a Blink** gives a card that renders in any Blink client. On a live run the same card lets the run's wallet sign the next sale.
+6. Open **Results**. In our backtest of 14 long-tail tokens, selling a $10,000 bag in one swap would have lost more than half of it in 6. Where the pool was deep enough to finish, the plan landed close to one swap. Steward's edge is refusing to dump, not a better price.
 
 Other entries in this track measure the haircut. Steward works it down: it plans the exit, guards every sale and records each one in an append-only log.
 
-![Desk home: status bar, order ticket, kill-test finding, activity feed and the agent desk](docs/screenshots/home.png)
+![Kitchen view: a real paper exit of ZEC playing from its event log, station by station](docs/screenshots/kitchen.gif)
+
+![Desk home: the order ticket, the kitchen loop of a recorded exit and the gap chart](docs/screenshots/home.png)
 
 | Exit report | Plan builder |
 | --- | --- |
@@ -38,6 +43,7 @@ The desk opens dark. The sun button in the header switches to a light desk, and 
 6. **Blinks.** Every run is a Solana Action (`/api/actions/run/<id>`, mapped from `/run/*` in `/actions.json`). The card shows progress. On a live run, the run's own wallet can sign the next tranche from any Blink client. The server builds the tranche with the same guards, refuses orders that would need a Jupiter co-signature, records the handout before returning it, and confirms the fill from chain through the action callback. If the callback never arrives, the next attempt scans the wallet's recent transactions for the sale before it builds anything new.
 7. **Execution quality.** Scores a wallet's largest swaps of the last 30 days against the other trades in the same pool that minute, so you can see what slippage, fees and timing cost before trusting a new exit.
 8. **Share cards.** A report or run link pasted into X, Telegram or Discord unfurls with its result: marked value against what the holdings would sell for and the widest gaps, or a run's status, trigger, share sold and proceeds. The images are drawn from the stored report or the run's event log, with Coingecko and Jupiter credited.
+9. **Exit kitchen.** Every run plays as an order through a kitchen, one real event per step, in 3D or in 2D for reduced motion. See [The exit kitchen](#the-exit-kitchen).
 
 ## Quick start
 
@@ -113,7 +119,8 @@ All Coingecko calls go through one gateway (`packages/adapters/src/coingecko.ts`
 | `/onchain/networks/solana/wallets/{address}/trades` | the execution-quality report; fallback for the holder race when transfers are unavailable |
 | `/onchain/networks/solana/tokens/{address}/top_holders` | top holders for the holder race |
 | `/onchain/networks/solana/tokens/{address}/holders_chart` | holder count history (analyst tool) |
-| `/onchain/networks/solana/tokens/{address}/info` | mint and freeze authority, honeypot flag, verified status |
+| `/onchain/networks/solana/tokens/{address}/info` | mint and freeze authority, honeypot flag, verified status, and the creator wallet with its share of supply (creator-wallet trigger) |
+| `/onchain/simple/networks/solana/token_price/{addresses}` | SOL price for the dollar value of reclaimable rent in wallet cleanup |
 | `/onchain/networks/solana/tokens/{address}/pools` | where the token trades, pool price, 24 hour and 1 hour volume, liquidity |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/hour` | hourly volume profile for days to exit and scheduling; backtest prices |
 | `/onchain/networks/solana/pools/{pool}/trades/range` | same-minute fill benchmark and the market price for past swaps; backtest prices per hour |
@@ -133,6 +140,24 @@ StonkFun supplies only the launch record. Prices, volume, holders and timing sti
 ### How fast exits close on new launches
 
 `pnpm launch-study` takes the StonkFun launches of the last 30 days that graduated to a pool, spreads a sample of up to 60 across the month, and follows each through its main pool's hourly candles on Coingecko. For every hour it asks whether a $1,000 position could be sold within 24 hours at 10% of the pool's volume. The exit "closes" at the last hour the answer was yes. It writes `apps/web/data/launch-study.json`, which the Results page shows: how many closed within a day and a week, how many never opened, the median time open and the median fall from peak. The core function (`exitWindow` in `packages/core/src/launch-study.ts`) is pure and tested. All flags are optional: `--days`, `--max`, `--usd`, `--share`, `--window`.
+
+## The exit kitchen
+
+A sale moves through Steward the way an order moves through a kitchen, and the Kitchen view on every run page plays it that way:
+
+| Station | Event | What it shows |
+| --- | --- | --- |
+| Counter | `mandate_confirmed` | the rule as typed |
+| Pass | `mandate_confirmed` | the ticket: token, share, deadline, impact cap, volume share, floor, trigger, mode |
+| Head chef | `plan_created`, `proposal` | the portions and their hours; the plan made again when a trigger fires; supervisor calls |
+| Seven stations | `guard_blocked`, `tranche_sent` | one lamp per guard: green passed, red stopped the portion with its reason, dark not reached |
+| Grill | `fill_recorded`, `tranche_sent` | the fill on Jupiter, paper or live; a live sale waiting for its signature |
+| Quality check | `fill_recorded` | the fill's score in bps against the same-minute pool VWAP |
+| Handover | `run_finished` | the receipt, with the Solana Explorer link on live runs |
+
+`kitchenSteps()` in `packages/core/src/kitchen.ts` reads the run's events into these steps; every figure on a step is read from its event, and a portion held by the same station tick after tick shows once with a count. The scene is built with `three`, `@react-three/fiber` and `@react-three/drei` from simple shapes in code, coloured from the desk's theme. It loads only when it is on screen (on the home page, after the first interaction), caps DPR at 2, and draws frames only while visible and playing. Reduced motion and browsers without WebGL get a 2D version: the stations, the seven lamps and every step in order. Play, pause, step, speed (1x, 2x, 4x) and a scrubber; `/run/<id>?tab=kitchen` opens the tab directly.
+
+The home page and the Method page play two real paper exits recorded on 5 December 2026 with live Coingecko and Jupiter data, kept as their unchanged event logs in `apps/web/data/sample-runs/`: a full ZEC exit, and an AAVE exit held at the volume-share station.
 
 ## Whole-wallet exit
 
