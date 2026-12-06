@@ -30,7 +30,7 @@ export function CardFrame({ label, right, children }: { label: string; right?: R
       </div>
       {children}
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, color: C.faint }}>
-        <div style={{ display: "flex" }}>Data by CoinGecko API · quotes and routing by Jupiter</div>
+        <div style={{ display: "flex" }}>Data by Coingecko API · quotes and routing by Jupiter</div>
         <div style={{ display: "flex" }}>Solana exit desk</div>
       </div>
     </div>

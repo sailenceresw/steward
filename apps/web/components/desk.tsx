@@ -58,7 +58,7 @@ export function StatusBar({ cfg }: { cfg: StewardConfig }) {
           }
         />
         <Seg label="Quotes" value={cfg.jupiterApiKey ? "Jupiter v2" : "Jupiter v2 keyless"} tone={cfg.jupiterApiKey ? "good" : "accent"} title="Swap quotes and routing come from the Jupiter Swap API." />
-        <Seg label="Data" value="CoinGecko Pro" tone={cfg.coingeckoApiKey ? "good" : "bad"} title="Market, pool, holder and wallet data from the CoinGecko API." />
+        <Seg label="Data" value="Coingecko Pro" tone={cfg.coingeckoApiKey ? "good" : "bad"} title="Market, pool, holder and wallet data from the Coingecko API." />
         <Seg label="Alerts" value={cfg.telegramBotToken && cfg.telegramBotUsername ? "Telegram" : "off"} tone={cfg.telegramBotToken && cfg.telegramBotUsername ? "good" : "off"} title="Telegram alerts for fills, held-back sales, signature requests and holder alarms." />
         <Seg label="Ledger" value={supabase ? "Supabase events" : "Local file"} tone={supabase ? "good" : "accent"} title="Every run is an append-only list of events." />
         <Seg label="Next tick" value={supabase ? <NextTick minute={2} /> : "manual"} tone={supabase ? "good" : "off"} title={supabase ? "A scheduled job ticks open runs at two minutes past every hour." : "Runs tick when you press Run now or keep the page open."} />

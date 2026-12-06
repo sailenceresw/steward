@@ -78,7 +78,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <p>
                 Market, pool, holder and wallet data:{" "}
                 <a className="font-medium text-text underline decoration-line-strong underline-offset-2 hover:decoration-text" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
-                  Data by CoinGecko API
+                  Data by Coingecko API
                 </a>
                 . Swap quotes and routing by{" "}
                 <a className="font-medium text-text underline decoration-line-strong underline-offset-2 hover:decoration-text" href="https://jup.ag" target="_blank" rel="noreferrer">

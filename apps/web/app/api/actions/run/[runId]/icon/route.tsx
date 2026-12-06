@@ -41,7 +41,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ runId: string 
           <div style={{ display: "flex", width: "100%", height: 22, borderRadius: 11, background: "#18202b" }}>
             <div style={{ display: "flex", width: `${Math.max(2, pct)}%`, height: 22, borderRadius: 11, background: "linear-gradient(90deg, #38bdf8, #a78bfa)" }} />
           </div>
-          <div style={{ fontSize: 22, color: "#5b6678", display: "flex" }}>Eight safety checks before every sale · data by CoinGecko · routing by Jupiter</div>
+          <div style={{ fontSize: 22, color: "#5b6678", display: "flex" }}>Eight safety checks before every sale · Data by Coingecko API · routing by Jupiter</div>
         </div>
       </div>
     ),

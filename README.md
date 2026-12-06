@@ -1,15 +1,43 @@
 # Steward
 
-Steward is an exit desk for long-tail Solana tokens. For each token in a wallet it shows what the position would really sell for, how many days a clean exit takes, and whether the biggest holders are already selling. Then it plans the exit in tranches, runs each tranche through a chain of guards, and scores every fill against the market price in the same minute.
-
-Built for the Long Tail hackathon (Coingecko x Superteam), Trading & Financial Markets track.
-
-- Live demo: https://steward-sigma-lemon.vercel.app (paper mode)
-- Demo video (under 3 minutes): link added once recorded
-- Track: Trading & Financial Markets
-- Submission text: [docs/SUBMISSION.md](docs/SUBMISSION.md) · video script: [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md)
+Steward is an exit desk for long-tail Solana tokens. For each token in a wallet it shows what the position would really sell for, how many days a clean exit takes, and whether the biggest holders are already selling. Then it plans the exit in tranches, runs each tranche through eight checks, and scores every fill against the market price in the same minute.
 
 **The result in one paragraph.** We replayed the last week for 14 long-tail Solana tokens. Selling a $10,000 bag in one swap would have lost more than half of it in 6 of them: a median loss of 82%, and 100% at worst. (In two of those pools Jupiter would not quote the full size, so the backtest extrapolates from its largest quote and caps the loss at the whole bag: read it as "the pool could not take this sale".) In those six pools Steward's plan would not sell past its 2% impact cap, and the report said up front how many days a clean exit needed. We also ran Naive DCA: the same bag sold in equal hourly slices to the deadline, whatever the volume or impact. In the five pools where the plan sold the whole bag, the two landed close, from Naive DCA 2.0% ahead to Steward 0.3% ahead, because small slices pay less impact. Across all 14 tokens Steward came out ahead in 6, Naive DCA in 4, and 4 landed within 1%. All six of Steward's wins came from tokens its caps held back while the price ended higher, so they reflect that week's prices as much as the plan. Steward doesn't promise a better price. It stops you selling into a pool that can't take the size, and tells you so before you try. (Figures from `apps/web/data/results.json`, generated 6 December 2026; rerun with `pnpm results --same-tokens`.)
+
+- **Live demo:** https://steward-sigma-lemon.vercel.app (paper mode)
+- **Demo video (under 3 minutes):** link added once recorded
+- Built for the Long Tail hackathon (Coingecko x Superteam), Trading & Financial Markets track. Submission text: [docs/SUBMISSION.md](docs/SUBMISSION.md) · video script: [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md)
+
+## Backtest: one swap, Steward, Naive DCA, hold
+
+Four ways out of the same $10,000 bag over a 72-hour deadline, starting seven days ago: one swap at the start; the Steward plan (2% impact cap, at most 10% of each hour's volume); Naive DCA (equal hourly slices to the deadline, ignoring volume, LP pulls and impact); and holding. The note on each row says why Steward or Naive DCA came out ahead. Rows where Naive DCA wins are shown like the rest. The Results page shows the same rows with the provenance of every figure.
+
+<!-- results-table:start (pnpm results:table writes this block) -->
+
+| Token | Market cap | One swap | Steward plan | Naive DCA | Hold | Why Steward or Naive DCA came out ahead |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| ELIZAOS | $1M-$5M | 42.3% | 158.8% | 107.5% | 163.4% | Steward ahead by 47.7%: its caps held back 91.9% of the bag, and the end price $0.0002913 was above Naive DCA's average sale price $0.0001916. Naive DCA sold 60 of its 72 slices into hours where the slice was more than 10.0% of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that. |
+| ZEUS | $1M-$5M | 90.7% | 101.6% | 97.6% | 121.3% | Steward ahead by 4.2%: its caps held back 18.1% of the bag, and the end price $0.00522 was above Naive DCA's average sale price $0.0042. Naive DCA sold 50 of its 72 slices into hours where the slice was more than 10.0% of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that. |
+| MU | $1M-$5M | 100.0% | 103.4% | 105.5% | 109.9% | Naive DCA ahead by 2.0%: its small hourly slices paid 0 bps average impact against 1 bps for Steward's larger tranches. Naive DCA sold 2 of its 72 slices into hours where the slice was more than 10.0% of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that. |
+| BILL | $5M-$20M | 0.0%* | 111.0% | 100.1% | 110.9% | Steward ahead by 10.9%: its caps held back 99.3% of the bag, and the end price $0.004377 was above Naive DCA's average sale price $0.003949. Naive DCA sold 72 of its 72 slices into hours where the slice was more than 10.0% of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that. |
+| LAYER | $5M-$20M | 0.0%* | 91.8% | 90.0% | 91.8% | Steward ahead by 2.0%: its caps held back 100.0% of the bag, and the end price $0.04174 was above Naive DCA's average sale price $0.04093. Naive DCA sold 72 of its 72 slices into hours where the slice was more than 10.0% of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that. |
+| SPCX | $5M-$20M | 100.0% | 100.1% | 101.6% | 101.8% | Naive DCA ahead by 1.5%: its small hourly slices paid 0 bps average impact against 3 bps for Steward's larger tranches. |
+| C98 | $5M-$20M | 15.8% | 100.9% | 97.0% | 100.9% | Steward ahead by 4.1%: its caps held back 100.0% of the bag, and the end price $0.008677 was above Naive DCA's average sale price $0.008339. Naive DCA sold 72 of its 72 slices into hours where the slice was more than 10.0% of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that. |
+| PNUT | $20M-$50M | 99.9% | 101.9% | 101.7% | 105.2% | Close: the two land within 0.22% of each other. Steward sold in 25 tranches at 3 bps average impact, Naive DCA at 1 bps. Naive DCA sold 6 of its 72 slices into hours where the slice was more than 10.0% of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that. |
+| SANC | $20M-$50M | 98.3% | 115.2% | 114.9% | 122.9% | Close: the two land within 0.27% of each other. Steward sold in 14 tranches at 60 bps average impact, Naive DCA at 3 bps. Naive DCA sold 20 of its 72 slices into hours where the slice was more than 10.0% of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that. |
+| BLESS | $20M-$50M | 20.0% | 122.6% | 103.9% | 122.8% | Steward ahead by 18.0%: its caps held back 98.8% of the bag, and the end price $0.01698 was above Naive DCA's average sale price $0.01436. Naive DCA sold 72 of its 72 slices into hours where the slice was more than 10.0% of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that. |
+| BOME | $20M-$50M | 99.9% | 103.2% | 103.5% | 109.8% | Close: the two land within 0.20% of each other. Steward sold in 10 tranches at 2 bps average impact, Naive DCA at 0 bps. Naive DCA sold 3 of its 72 slices into hours where the slice was more than 10.0% of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that. |
+| OTC | dead | 88.8% | 86.7% | 86.8% | 91.2% | Close: the two land within 0.12% of each other. Steward sold in 57 tranches at 29 bps average impact, Naive DCA at 16 bps. Naive DCA sold 43 of its 72 slices into hours where the slice was more than 10.0% of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that. |
+| PANGEA | dead | 57.7% | 96.2% | 97.9% | 95.7% | Naive DCA ahead by 1.8%: Steward's caps left 71.3% of the bag unsold, valued at the end price $0.0001062, below Naive DCA's average sale price $0.0001086. Naive DCA sold 68 of its 72 slices into hours where the slice was more than 10.0% of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that. |
+| CUDIS | dead | 32.4% | 86.7% | 93.4% | 86.6% | Naive DCA ahead by 7.2%: Steward's caps left 99.2% of the bag unsold, valued at the end price $0.0001007, below Naive DCA's average sale price $0.0001087. Naive DCA sold 71 of its 72 slices into hours where the slice was more than 10.0% of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that. |
+
+Each figure is what the $10,000 bag was worth at the deadline as a share of its starting value: sale proceeds plus any unsold tokens at the last price. All figures are estimates from `apps/web/data/results.json` (generated 2026-12-06).
+
+\* Jupiter would not quote the full size, so the one-swap figure is extrapolated from its largest quote and capped at a total loss.
+
+<!-- results-table:end -->
+
+How the backtest works: prices come from Coingecko hourly candles and pool trades; impact comes from today's Jupiter quote curve, scaled by past pool depth where Coingecko has liquidity events and assumed constant where it does not. The model charges Naive DCA nothing extra for a slice that is most of a quiet hour's trading, which flatters it in thin hours. The full method is on the Method page and in `packages/core/src/backtest.ts`.
 
 ## For judges: three minutes
 
@@ -18,7 +46,7 @@ Built for the Long Tail hackathon (Coingecko x Superteam), Trading & Financial M
 3. Press **Plan exit** on a token, type a rule in plain English and start a paper exit. Press **Run next sale now** and open the **Desk log**: the supervisor call, all eight checks and the fill, in order.
 4. Open **Kitchen view** on the run page. The run's event log plays as an order through a kitchen: counter, pass, head chef, eight guard stations, grill, quality check, handover. Every step is one real event; pick a station to open its Desk log entry. The home page and the Method page play two recorded paper exits the same way.
 5. On the run page, **Share as a Blink** gives a card that renders in any Blink client. On a live run the same card lets the run's wallet sign the next sale.
-6. Open **Results**. In our backtest of 14 long-tail tokens, selling a $10,000 bag in one swap would have lost more than half of it in 6. Where the pool was deep enough to finish, the plan landed close to one swap. Steward's edge is refusing to dump, not a better price.
+6. Open **Results**: the table above, row by row, with every figure traced to its source. Steward's edge is refusing to dump, not a better price.
 
 Other entries in this track measure the haircut. Steward works it down: it plans the exit, guards every sale and records each one in an append-only log.
 
@@ -33,6 +61,24 @@ Other entries in this track measure the haircut. Steward works it down: it plans
 ![Run page with the schedule and the desk log of checks, supervisor calls and fills](docs/screenshots/run.png)
 
 The desk opens dark. The sun button in the header switches to a light desk, and the choice is remembered in the browser.
+
+## Safety: what the code enforces
+
+- **Every figure is grounded.** Each number comes from an API response or is derived from one, and carries its endpoint, parameters and fetch time; hover any underlined figure to see them. Text written by the Claude agents (narration, analyst notes, supervisor reasons) may only refer to figures as `{{v:id}}` placeholders. `checkGrounding` rejects any digit outside a placeholder and any unknown id. A reply that fails is dropped, or replaced by the rule-based fallback.
+- **Non-custodial signing.** The server never holds a key. In live mode Phantom signs every sale, or the run's own wallet signs it from a Blink. The server only builds the transaction, after all eight checks, and reads the fill back from chain.
+- **Append-only event log.** Every report, plan, check, supervisor call and fill is an event. In Supabase the events table grants insert and select only, even to the service role, so nothing is edited or deleted. A run's state is rebuilt from its events, and the Kitchen view replays them.
+- **MCP server.** `/api/mcp` lets Claude, Cursor or any MCP client read reports, preview plans and follow runs. Every tool is read-only or preview-only: it cannot start a run or move funds. See [Use Steward from your own agent (MCP)](#use-steward-from-your-own-agent-mcp).
+- **Token-2022 rent reclaim.** The cleanup page closes empty token accounts for both token programs and returns the rent to the wallet. It reads the real lamports in each account, leaves Token-2022 accounts with withheld fees or confidential balances open, never touches an account that holds tokens, and simulates every transaction before Phantom signs. See [Wallet cleanup](#wallet-cleanup-reclaim-rent).
+
+## Limits
+
+- Solana only, Jupiter only, sell side only, hourly ticks.
+- Backtest figures are estimates. Depth history comes from liquidity events, which Coingecko does not track for every DEX; when they are missing the backtest says so and assumes constant depth.
+- Paper fills assume the live quote would have filled in full. Live fills show the real difference.
+- The LP pull alarm needs liquidity events or two pool snapshots about an hour apart. The first sale of a run on an untracked pool has neither, so the alarm shows "check unavailable" and does not block.
+- The volume concentration check reads at most 10 pages (3,000) of trades. Pools with more than about 500 trades an hour skip it and say so; the volume share limit still applies.
+- Schedule obfuscation hides sale times from people watching a run. It does not stop sandwich attacks; the slippage ceiling and small sales only limit them.
+- The holder race follows the current top ten holders. A holder who already left the top ten before the window is not counted.
 
 ## What it does
 
@@ -62,6 +108,9 @@ Paste any public Solana address on the home page (or connect Phantom) and build 
 
 ### Environment
 
+<details>
+<summary>Environment variables</summary>
+
 | Variable | Needed for | Notes |
 | --- | --- | --- |
 | `COINGECKO_API_KEY` | everything | Analyst plan or higher (Pro API) |
@@ -78,9 +127,14 @@ Paste any public Solana address on the home page (or connect Phantom) and build 
 | `STEWARD_SCHEDULE_SECRET` | schedule obfuscation | any long random string; without it sales keep their planned hours and sizes |
 | `STONKFUN_ENABLED` | StonkFun launch records | on by default, no key; `false` turns it off |
 
+</details>
+
 Never commit `.env`. Only `.env.example` with placeholders belongs in the repo.
 
 ### Commands
+
+<details>
+<summary>CLI commands</summary>
 
 ```bash
 pnpm dev          # web app
@@ -91,6 +145,7 @@ pnpm backtest --mint <mint> [--usd 5000 --days 7 --hours 72]
 pnpm backtest --sample          # bands plus at least 10 collapsed tokens
 pnpm results                    # the sample behind the Results page, written to apps/web/data/results.json
 pnpm results --same-tokens      # the same, rerun on the tokens already in that file
+pnpm results:table             # rewrite the README backtest table from that file
 pnpm data-sources               # which Coingecko trade and liquidity sources the guards can use
 pnpm launch-study               # how fast exits closed on new StonkFun launches, written to apps/web/data/launch-study.json
 pnpm ticker [--every 300]       # local stand-in for the hourly cron
@@ -98,6 +153,8 @@ pnpm typecheck
 pnpm build
 pnpm smoke [url]  # smoke test of the built app, or of a deployment when given its URL
 ```
+
+</details>
 
 ## Try a live exit with your own wallet
 
@@ -314,14 +371,6 @@ None of this makes a sale immune. A sale can still lose up to the slippage it al
 `pnpm kill-test` picks 20 Solana tokens with megafilter (five each at $1M to $5M, $5M to $20M and $20M to $50M market cap, and five that lost most of their value), quotes $500, $2,000 and $10,000 sells on Jupiter, pulls volume, holders, holder trades, liquidity events and recent trades from Coingecko, and ranks the tokens twice: by Jupiter impact alone and by Steward's exit score (impact plus days to exit plus holder race). It passes when Coingecko returns holder and trade data for at least 15 of 20 tokens, the two rankings differ for at least 5 tokens, and days to exit can be computed for every token with a live pool.
 
 Result on 2 December 2026: **GO**. Coingecko returned holder and trade data for 16 of 20 tokens, the two rankings differed for 17 tokens, and days to exit was computed for all 14 tokens with a live pool. One example: PORTAL ranked as the easiest exit on Jupiter impact alone (its quotes showed almost no impact) but 13th on the Steward score, because its pools had no volume in the last 24 hours, so there is no clean way out at any size. The first run of the script failed two checks because of two bugs in the script itself (it read candles from the deepest pool instead of the most traded one, and it only looked for trades in the last hour); both were fixed before this result.
-
-## Limits
-
-- Solana only, Jupiter only, sell side only, hourly ticks.
-- The holder race follows the current top ten holders. A holder who already left the top ten before the window is not counted.
-- Paper fills assume the live quote would have filled in full. Live fills show the real difference.
-- Schedule obfuscation hides sale times from people watching a run. It does not stop sandwich attacks; the slippage ceiling and small sales only limit them.
-- Backtest figures are estimates. Depth history comes from liquidity events, which Coingecko does not track for every DEX; when they are missing the backtest says so and assumes constant depth.
 
 ## Licence
 
