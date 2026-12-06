@@ -29,9 +29,9 @@ Before recording:
 
 ## 4. A guarded tranche in the Kitchen view (1:30 to 2:05)
 
-**Screen:** the paper run's Kitchen view. Press Play at 2x. Let it reach the seven stations, then the grill and the quality check. Click a station to jump to the Desk log entry.
+**Screen:** the paper run's Kitchen view. Press Play at 2x. Let it reach the eight stations, then the grill and the quality check. Click a station to jump to the Desk log entry.
 
-**Say:** "Here is a real run, played from its event log. The order, the ticket, the head chef's plan. Then seven stations: kill switch, deadline, a price check between Jupiter and Coingecko, your floor, a fresh impact quote, share of last hour's volume, and the holder alarm. Any red light stops the portion and says why. The grill fills it on Jupiter, and the quality check scores it in basis points against everyone else's trades in the same minute. Every step links back to the Desk log."
+**Say:** "Here is a real run, played from its event log. The order, the ticket, the head chef's plan. Then eight stations: kill switch, deadline, a price check, your floor, a fresh impact quote, share of last hour's volume, an alarm for liquidity pulled from the pool, and the holder alarm. If the volume looks concentrated in a few wallets, the volume share uses a normal hour instead. Any red light stops the portion and says why; amber means the data was not there. The grill fills it on Jupiter, and the quality check scores it in basis points against everyone else's trades in the same minute. Every step links back to the Desk log."
 
 ## 5. A live fill on Solana (2:05 to 2:25)
 
@@ -43,9 +43,9 @@ Before recording:
 
 ## 6. Results (2:25 to 2:50)
 
-**Screen:** Results page, the summary and the table.
+**Screen:** Results page, the summary, then the table with the Naive DCA column and a row note.
 
-**Say:** "Steward doesn't promise a better price. In the six pools where one swap lost most of the bag, the plan refused to dump. Where the pool could take it, the plan landed close to selling in equal hourly slices, within about two percent. It stops you selling into a pool that can't take the size, and tells you before you try. Data by CoinGecko API. Steward."
+**Say:** "Steward doesn't promise a better price. In the six pools where one swap lost most of the bag, the plan refused to dump. Where the pool could take it, the plan landed close to selling in equal hourly slices, within about two percent, and every row says why one side came out ahead. It stops you selling into a pool that can't take the size, and tells you before you try. Data by Coingecko API. Steward."
 
 ---
 
