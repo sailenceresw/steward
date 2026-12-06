@@ -4,6 +4,7 @@ import type { CurvePoint } from "./impact";
 import type { ExitPlan } from "./planner";
 import type { Proposal, AppliedProposal } from "./supervision";
 import type { GuardResult, Mandate, Sourced, Tranche } from "./types";
+import type { PlanVolumeCheck } from "./volume-check";
 
 export const EVENT_TYPES = [
   "wallet_scanned",
@@ -49,6 +50,8 @@ export type PlanContext = {
   evidence: Sourced<unknown>[];
   /** Transfer tax on the token, if any, and whether quotes already price it in. Absent on older runs. */
   tax?: { bps: number; maxFeeTokens: number | null; inQuote: boolean } | null;
+  /** The volume concentration check when the plan was made. Absent on older runs. */
+  volumeCheck?: PlanVolumeCheck | null;
 };
 
 export type FillRecord = {

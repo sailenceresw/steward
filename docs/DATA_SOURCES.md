@@ -18,14 +18,24 @@ Notes:
 - `/trades` (latest trades) returns the newest 300 trades only. For a busy pool that is less than two hours.
 - `/liquidity_events` is only tracked on some DEXes. Where it is tracked, events can be days apart.
 
+The volume concentration check, run on the same pools at 04:24 UTC the same day (`pnpm data-sources` now prints it):
+
+| Pool | 1h volume against the 24h median hour | 1h unique traders against their median hour | Result |
+|---|---|---|---|
+| PANGEA | 0.6x | 0.7x (4 against 6, over 24 hours) | clear |
+| ZEUS | 0.8x | 0.5x (8 against 16, over 24 hours) | clear |
+| PNUT | 0.5x | 0.7x (10 against 14.5, over the 18 hours that 10 pages covered) | clear |
+
 ## What each guard uses
 
 ### Unique traders (volume check)
 
-- **Last hour:** distinct `tx_from_address` values in `/trades/range` for the last hour, following `next_cursor` for up to 3 pages. If the hour needs more than 3 pages, the figure is labelled "from the last N trades".
-- **24h median per hour:** trades for the last 24 hours, up to 10 pages. Unique traders are counted per hour, and the median is taken over the hours the trades fully cover. If the pages run out before 24 hours, the figure is labelled "from the last N trades, covering H hours". With fewer than 6 covered hours there is no median.
-- **24h median hourly volume:** the volume of the main pool's last 24 hourly candles (`/ohlcv/hour`), compared with the main pool's last-hour volume.
-- **Missing:** the check is skipped and the guard trail says "check unavailable" with the reason. The existing volume-share guard still runs.
+- **One fetch:** `/trades/range` for the last 24 hours, following `next_cursor` for up to 10 pages of 300 trades (`dayTrades` in the Coingecko adapter). Both trader figures come from it.
+- **Last hour:** distinct `tx_from_address` values in the last 60 minutes. If the 10 pages do not reach back a full hour, the figure is labelled "from the last N trades". (In that case there is also no 24h median, so the check is skipped.)
+- **24h median per hour:** unique traders counted per hour, with the median taken over the hours the trades fully cover. If the pages run out before 24 hours, only the hours after the oldest trade returned count. With fewer than 6 covered hours there is no median.
+- **24h median hourly volume:** the median volume of the main pool's last 24 full hourly candles (`/ohlcv/hour`), compared with the main pool's last-hour volume (`volume_usd.h1`). When the check flags, the volume share guard measures the tranche against the smaller of last hour volume (all pools) and this median, and a plan made at that moment caps every hour at it.
+- **Missing:** the check is skipped. The volume share guard's trail entry says "volume concentration check unavailable" with the reason, and the plan page says the check was skipped. The volume share limit still applies to last hour volume.
+- **Busy pools:** 10 pages are 3,000 trades. A pool with more than about 500 trades an hour fills them before 6 full hours, so the check is skipped there. ZEC on 6 December had about 1,550 trades in the last hour, and its 10 pages covered 1 full hour. The check is aimed at thin long-tail pools, where a few wallets can move the hourly volume. In busy pools the volume share limit alone applies.
 
 ### Liquidity change (LP pull alarm)
 

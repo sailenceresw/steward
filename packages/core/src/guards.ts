@@ -1,6 +1,7 @@
 import { formatValue } from "./format";
 import { lpPullCheck, type LiquidityHour } from "./liquidity";
 import { spec, type Spec } from "./specs";
+import { volumeBudgetUsd, volumeConcentration, type VolumeHour } from "./volume-check";
 import type { GuardResult, Mandate } from "./types";
 
 export const PRICE_GAP_LIMIT_BPS = 200;
@@ -22,6 +23,8 @@ export type GuardContext = {
   lastHourVolumeUsd: number | null;
   /** Liquidity added and removed in the last hour, for the LP pull alarm. Missing means not gathered. */
   liquidity?: LiquidityHour;
+  /** Main pool volume and unique traders against their 24h medians, for the volume concentration check. Missing means not gathered. */
+  volume?: VolumeHour;
   holderAlarm: boolean;
   alarmAcknowledged: boolean;
   killSwitch: boolean;
@@ -43,6 +46,11 @@ export type Guard = {
 };
 
 const NO_LIQUIDITY: LiquidityHour = { kind: "unavailable", reason: "no liquidity data was gathered for this tick" };
+
+/** Last hour volume, capped at the 24h median hour when the volume concentration check flags. */
+function volumeBudget(c: GuardContext, lastHourVolumeUsd: number): number {
+  return volumeBudgetUsd(lastHourVolumeUsd, c.volume ? volumeConcentration(c.volume) : null);
+}
 
 export function priceGapBps(ctx: Pick<GuardContext, "probePriceUsd" | "marketPriceUsd">): number | null {
   if (!ctx.probePriceUsd || !ctx.marketPriceUsd) return null;
@@ -107,12 +115,19 @@ export const guards = {
     action: "block",
     spec: spec<GuardContext>(
       "participationCap",
-      (c) => c.lastHourVolumeUsd !== null && c.trancheUsd <= (c.effectiveMaxParticipationPct / 100) * c.lastHourVolumeUsd,
-      (c) =>
-        c.lastHourVolumeUsd === null
-          ? "no volume data for the last hour"
-          : `tranche ${formatValue(c.trancheUsd, "usd")} is more than ${formatValue(c.effectiveMaxParticipationPct, "pct")} of last hour volume ${formatValue(c.lastHourVolumeUsd, "usd")}`,
+      (c) => c.lastHourVolumeUsd !== null && c.trancheUsd <= (c.effectiveMaxParticipationPct / 100) * volumeBudget(c, c.lastHourVolumeUsd),
+      (c) => {
+        if (c.lastHourVolumeUsd === null) return "no volume data for the last hour";
+        const check = c.volume ? volumeConcentration(c.volume) : null;
+        const budget = volumeBudget(c, c.lastHourVolumeUsd);
+        if (check?.status === "flag" && budget < c.lastHourVolumeUsd) {
+          return `tranche ${formatValue(c.trancheUsd, "usd")} is more than ${formatValue(c.effectiveMaxParticipationPct, "pct")} of the capped volume budget ${formatValue(budget, "usd")} (last hour volume ${formatValue(c.lastHourVolumeUsd, "usd")}); ${check.detail}`;
+        }
+        return `tranche ${formatValue(c.trancheUsd, "usd")} is more than ${formatValue(c.effectiveMaxParticipationPct, "pct")} of last hour volume ${formatValue(c.lastHourVolumeUsd, "usd")}`;
+      },
     ),
+    // The volume share limit always runs. The concentration check only adds a note, or a cap when it flags.
+    note: (c) => (c.volume ? { unavailable: false, detail: volumeConcentration(c.volume).detail } : null),
   },
   lpPull: {
     name: "lpPull",

@@ -1,5 +1,18 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { curveFromReport, planExit, validateMandate, type ExitPlan, type HoldingReport, type Mandate, type PlanContext, type RunState, type VolumeProfile } from "@steward/core";
+import {
+  curveFromReport,
+  planExit,
+  planVolumeCheck,
+  validateMandate,
+  volumeConcentration,
+  type ExitPlan,
+  type HoldingReport,
+  type Mandate,
+  type PlanContext,
+  type PlanVolumeCheck,
+  type RunState,
+  type VolumeProfile,
+} from "@steward/core";
 import { getAdapters } from "@steward/adapters";
 import { getReport } from "./report";
 
@@ -13,6 +26,25 @@ function profileOf(h: HoldingReport): VolumeProfile {
     dailyUsd: hourly.reduce((a, b) => a + b, 0),
     busiestHours: h.profile?.busiestHours ?? [...hourly.keys()],
   };
+}
+
+/**
+ * The volume concentration check on the plan's pool. When it flags, each hour of the plan is capped
+ * at the pool's median hourly volume. Any failure leaves the check unavailable and the plan uncapped;
+ * the volume share guard still runs on every sale.
+ */
+async function checkPlanVolume(holding: HoldingReport, poolAddress: string, now: string): Promise<PlanVolumeCheck> {
+  const atMs = Math.min(Date.parse(now), Date.now());
+  const at = new Date(atMs).toISOString();
+  try {
+    const a = getAdapters();
+    const pool = (await a.coingecko.tokenPools(holding.mint)).find((p) => p.address === poolAddress);
+    if (!pool) return planVolumeCheck(volumeConcentration({ volumeH1Usd: null, medianHourlyVolumeUsd: null, traders: null }), [], at, poolAddress);
+    const v = await a.coingecko.volumeHour(pool, holding.mint, atMs);
+    return planVolumeCheck(volumeConcentration(v.hour), v.values, at, poolAddress);
+  } catch {
+    return planVolumeCheck(volumeConcentration({ volumeH1Usd: null, medianHourlyVolumeUsd: null, traders: null }), [], at, poolAddress);
+  }
 }
 
 /** Builds a plan from a stored exit report without writing anything. */
@@ -29,6 +61,7 @@ export async function previewPlan(scanId: string, mandate: Mandate, now = new Da
   const curve = curveFromReport(holding.curve);
   // A trigger plans at the price when it fires, not the price when the report was built.
   const priceUsd = opts.priceUsd && opts.priceUsd > 0 ? opts.priceUsd : holding.values.price.value;
+  const volumeCheck = await checkPlanVolume(holding, holding.poolAddress, now);
   const plan = planExit({
     mandate,
     positionTokens: holding.values.balance.value,
@@ -37,6 +70,7 @@ export async function previewPlan(scanId: string, mandate: Mandate, now = new Da
     profile: profileOf(holding),
     now,
     poolAddress: holding.poolAddress,
+    volumeCapUsd: volumeCheck.capUsd,
   });
   const context: PlanContext = {
     wallet: report.wallet,
@@ -51,6 +85,7 @@ export async function previewPlan(scanId: string, mandate: Mandate, now = new Da
     scanId,
     evidence: holding.evidence,
     tax: holding.tax ?? null,
+    volumeCheck,
   };
   return { plan, context, holding };
 }

@@ -4,6 +4,7 @@
 // how many distinct trader addresses those trades hold, and what /liquidity_events returns for the last hour.
 import "./_env";
 import { getAdapters } from "@steward/adapters";
+import { volumeConcentration } from "@steward/core";
 import results from "../apps/web/data/results.json";
 
 const NET = "solana";
@@ -81,6 +82,21 @@ for (const p of pools) {
     console.log(`  pool snapshot: reserve_in_usd ${a?.reserve_in_usd ?? "missing"}, base_token_price_usd ${a?.base_token_price_usd ?? "missing"}`);
   } catch (e) {
     console.log(`  pool snapshot: error ${(e as Error).message}`);
+  }
+  try {
+    // The volume concentration check as the runner computes it.
+    const pool = (await cg.tokenPools(p.mint)).find((x) => x.address === p.poolAddress);
+    if (!pool) console.log("  volume check: pool not in the token's pool list");
+    else {
+      const v = await cg.volumeHour(pool, p.mint, now);
+      const t = v.hour.traders;
+      console.log(
+        `  volume check inputs: 1h volume ${v.hour.volumeH1Usd}, 24h median hour ${v.hour.medianHourlyVolumeUsd ?? "none"}, 1h unique traders ${t?.h1Traders ?? "none"}${t && !t.h1Complete ? " (partial)" : ""}, median traders per hour ${t?.medianHourlyTraders ?? "none"} over ${t?.coveredHours ?? 0} hours from ${t?.trades ?? 0} trades`,
+      );
+      console.log(`  volume check: ${volumeConcentration(v.hour).detail}`);
+    }
+  } catch (e) {
+    console.log(`  volume check: error ${(e as Error).message}`);
   }
   console.log("");
 }
