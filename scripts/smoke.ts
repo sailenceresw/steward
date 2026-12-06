@@ -48,7 +48,7 @@ async function mcp(base: string, body: unknown) {
 
 const CHECKS: Check[] = [
   page("/", ["Steward", "Exit desk"]),
-  page("/results", ["Steward"]),
+  page("/results", ["Steward", "Naive DCA", "Against Naive DCA"]),
   page("/about", ["Steward"]),
   page("/runs", ["Steward"]),
   page("/backtest", ["Steward"]),

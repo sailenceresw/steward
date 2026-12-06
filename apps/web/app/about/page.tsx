@@ -15,7 +15,7 @@ const ROWS: Array<{ Icon: typeof Gauge; title: string; text: ReactNode }> = [
   { Icon: ListOrdered, title: "Exit plan", text: "The planner fills the busiest hours before the deadline first, keeps every sale under both limits, and tells you if anything would be left over." },
   { Icon: ShieldCheck, title: "Safety checks", text: "Before every sale: kill switch, deadline, a price check between Jupiter and Coingecko (holds back above 2%), your price floor, a fresh impact quote, share of last hour's volume, and the holder alarm, which pauses the run." },
   { Icon: Target, title: "Fill score", text: "Each fill price against the volume-weighted price of pool trades in the same minute, from Coingecko trades by time range." },
-  { Icon: FlaskConical, title: "Backtest", text: "Today's Jupiter impact curve, scaled by pool depth rebuilt from Coingecko liquidity events, replayed against past hourly volume and trades. Always labelled as an estimate." },
+  { Icon: FlaskConical, title: "Backtest", text: "Today's Jupiter impact curve, scaled by pool depth rebuilt from Coingecko liquidity events, replayed against past hourly volume and trades, next to selling all at once, holding and a Naive DCA of equal hourly slices. Always labelled as an estimate." },
 ];
 
 export default function About() {
