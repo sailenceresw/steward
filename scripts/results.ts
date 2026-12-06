@@ -60,7 +60,7 @@ for (const t of targets) {
 }
 // How often each side came out ahead, as values the Results page can show with their source.
 const gap = (r: (typeof rows)[number]) => (r.plan.totalUsd / r.naive.totalUsd - 1) * 100;
-const count = (fn: string, n: number, label: string) => derive(`backtest.${fn}`, n, [], generatedAt, { unit: "count", label, estimate: true });
+const count = (fn: string, n: number, label: string) => derive(`backtest.${fn}`, n, [], generatedAt, { unit: "count", label });
 const vsNaive = {
   stewardAhead: count("vsNaive.stewardAhead", rows.filter((r) => gap(r) >= NAIVE_CLOSE_PCT).length, "Tokens where the Steward plan beat Naive DCA"),
   naiveAhead: count("vsNaive.naiveAhead", rows.filter((r) => gap(r) <= -NAIVE_CLOSE_PCT).length, "Tokens where Naive DCA beat the Steward plan"),

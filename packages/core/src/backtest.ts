@@ -196,7 +196,8 @@ export function naiveDcaNote(r: BacktestResult, maxParticipationPct: number, at:
   const bag = by.hold.unsoldTokens;
   const values: Sourced<unknown>[] = [];
   const v = (fn: string, value: number, unit: Unit, label: string) => {
-    const s = derive(`backtest.${fn}`, value, [], at, { unit, label, key, estimate: true });
+    // Counts and the cap are exact; the backtest's money, price and impact figures are estimates.
+    const s = derive(`backtest.${fn}`, value, [], at, { unit, label, key, estimate: unit !== "count" && fn !== "maxParticipation" });
     values.push(s);
     return `{{v:${s.id}}}`;
   };

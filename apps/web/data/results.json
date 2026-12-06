@@ -22,8 +22,7 @@
       },
       "derivedFrom": [],
       "unit": "count",
-      "label": "Tokens where the Steward plan beat Naive DCA",
-      "estimate": true
+      "label": "Tokens where the Steward plan beat Naive DCA"
     },
     "naiveAhead": {
       "id": "4b235814e4",
@@ -38,8 +37,7 @@
       },
       "derivedFrom": [],
       "unit": "count",
-      "label": "Tokens where Naive DCA beat the Steward plan",
-      "estimate": true
+      "label": "Tokens where Naive DCA beat the Steward plan"
     },
     "close": {
       "id": "221d2ae2cb",
@@ -54,8 +52,7 @@
       },
       "derivedFrom": [],
       "unit": "count",
-      "label": "Tokens where the two landed within 1%",
-      "estimate": true
+      "label": "Tokens where the two landed within 1%"
     }
   },
   "rows": [
@@ -118,7 +115,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices over the volume share",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "dfc36a5bcd",
@@ -134,7 +131,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "fb7e6f38db",
@@ -150,7 +147,7 @@
             "derivedFrom": [],
             "unit": "pct",
             "label": "Volume share cap",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "174e1be932",
@@ -279,7 +276,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices over the volume share",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "89547f4c6b",
@@ -295,7 +292,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "4f6675899e",
@@ -311,7 +308,7 @@
             "derivedFrom": [],
             "unit": "pct",
             "label": "Volume share cap",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "a9b7662863",
@@ -440,7 +437,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices over the volume share",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "5c99887ff6",
@@ -456,7 +453,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "9d521f22b8",
@@ -472,7 +469,7 @@
             "derivedFrom": [],
             "unit": "pct",
             "label": "Volume share cap",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "18d07891ef",
@@ -585,7 +582,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices over the volume share",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "5e29bea641",
@@ -601,7 +598,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "c8e465b323",
@@ -617,7 +614,7 @@
             "derivedFrom": [],
             "unit": "pct",
             "label": "Volume share cap",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "5f9da00819",
@@ -746,7 +743,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices over the volume share",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "f32190940d",
@@ -762,7 +759,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "70b1cd59eb",
@@ -778,7 +775,7 @@
             "derivedFrom": [],
             "unit": "pct",
             "label": "Volume share cap",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "9eef53e490",
@@ -1004,7 +1001,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices over the volume share",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "592bb102c6",
@@ -1020,7 +1017,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "45d5cc19fe",
@@ -1036,7 +1033,7 @@
             "derivedFrom": [],
             "unit": "pct",
             "label": "Volume share cap",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "36426e9d82",
@@ -1165,7 +1162,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices over the volume share",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "4377917333",
@@ -1181,7 +1178,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "12481d9cd8",
@@ -1197,7 +1194,7 @@
             "derivedFrom": [],
             "unit": "pct",
             "label": "Volume share cap",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "022a3a4625",
@@ -1229,7 +1226,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Steward tranches that sold",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "5df001b5ee",
@@ -1326,7 +1323,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices over the volume share",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "b269584445",
@@ -1342,7 +1339,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "12c10fff1a",
@@ -1358,7 +1355,7 @@
             "derivedFrom": [],
             "unit": "pct",
             "label": "Volume share cap",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "9914522ead",
@@ -1390,7 +1387,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Steward tranches that sold",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "4a38ccd66e",
@@ -1487,7 +1484,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices over the volume share",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "383c9bdbc5",
@@ -1503,7 +1500,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "f1cc74f8fe",
@@ -1519,7 +1516,7 @@
             "derivedFrom": [],
             "unit": "pct",
             "label": "Volume share cap",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "a03fb7f2eb",
@@ -1648,7 +1645,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices over the volume share",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "e265da3bbb",
@@ -1664,7 +1661,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "63ebefd6a0",
@@ -1680,7 +1677,7 @@
             "derivedFrom": [],
             "unit": "pct",
             "label": "Volume share cap",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "dc43c81144",
@@ -1712,7 +1709,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Steward tranches that sold",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "6323921e69",
@@ -1809,7 +1806,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices over the volume share",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "c4cb125d8f",
@@ -1825,7 +1822,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "df0d7dfca6",
@@ -1841,7 +1838,7 @@
             "derivedFrom": [],
             "unit": "pct",
             "label": "Volume share cap",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "1418f15c46",
@@ -1873,7 +1870,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Steward tranches that sold",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "f03e0cba6e",
@@ -1970,7 +1967,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices over the volume share",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "3844ce89ce",
@@ -1986,7 +1983,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "3faa522aca",
@@ -2002,7 +1999,7 @@
             "derivedFrom": [],
             "unit": "pct",
             "label": "Volume share cap",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "c992b75bb5",
@@ -2131,7 +2128,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices over the volume share",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "ee966eecbf",
@@ -2147,7 +2144,7 @@
             "derivedFrom": [],
             "unit": "count",
             "label": "Naive DCA slices",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "1c95e1b7a4",
@@ -2163,7 +2160,7 @@
             "derivedFrom": [],
             "unit": "pct",
             "label": "Volume share cap",
-            "estimate": true
+            "estimate": false
           },
           {
             "id": "9b2a0887cf",
