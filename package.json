@@ -22,7 +22,8 @@
     "results": "tsx scripts/results.ts",
     "telegram:setup": "tsx scripts/telegram-setup.ts",
     "launch-study": "tsx scripts/launch-study.ts",
-    "smoke": "tsx scripts/smoke.ts"
+    "smoke": "tsx scripts/smoke.ts",
+    "data-sources": "tsx scripts/data-sources.ts"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
