@@ -75,6 +75,7 @@ Paste any public Solana address on the home page (or connect Phantom) and build 
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | shared event log | optional; otherwise events go to `.data/events.jsonl`. Server side only |
 | `CRON_SECRET` | hourly tick endpoint | any long random string |
 | `STEWARD_ENABLE_LIVE` | live mode | off unless set to `true` |
+| `STEWARD_SCHEDULE_SECRET` | schedule obfuscation | any long random string; without it sales keep their planned hours and sizes |
 | `STONKFUN_ENABLED` | StonkFun launch records | on by default, no key; `false` turns it off |
 
 Never commit `.env`. Only `.env.example` with placeholders belongs in the repo.
@@ -288,11 +289,25 @@ On Vercel without Supabase the file log lives in `/tmp` and does not persist bet
 
 ## Access on a public deploy
 
-Anyone can open a report or watch a run by its link. Only the browser that created a run can act on it: creating a run returns a random token that the browser keeps in local storage, the server stores only its SHA-256 hash with the run, and the tick, control, prepare and live routes refuse requests without it. The hourly cron uses `CRON_SECRET` instead.
+Anyone can open a report or watch a run by its link. Only the browser that created a run can act on it: creating a run returns a random token that the browser keeps in local storage, the server stores only its SHA-256 hash with the run, and the tick, control, prepare and live routes refuse requests without it. The hourly cron uses `CRON_SECRET` instead. Upcoming sale times are exact only for that browser; everyone else sees the planned hour (see Schedule obfuscation below).
 
 Routes that spend the Coingecko, Jupiter or Anthropic quota (report, backtest, execution report, intent, narrate, analyze, wallet exit, run creation, heavy MCP tools) have two limits: one per IP address, and a daily budget per route shared by every caller (`DAILY_BUDGET` in `packages/adapters/src/ratelimit.ts`). The daily budget keeps a busy day on the public demo from using up the Coingecko plan. When it runs out, that route answers 429 with a plain message, and stored reports, runs and results keep working.
 
 With Supabase set, the counts live in the database: apply `supabase/migrations/0005_rate_limits.sql` and every server instance shares one count. The SQL function locks the key, drops old hits, counts and records in one transaction, so two instances can't both let the last request through. Without Supabase, or if the database can't be reached, each instance counts in memory and logs that once.
+
+## Schedule obfuscation and sandwich protection
+
+These are two different problems, and Steward treats them separately.
+
+**Copy traders.** A plan sells on the hour, so anyone watching a run could guess when the next sale lands and trade ahead of it. When a run starts, each sale moves 7 to 12 minutes earlier or later and its size varies by up to 10%. The sizes are then rescaled so they still add up to the planned total. No sale goes over the impact cap or the volume share ceiling for its old or new hour, and every time stays between now and the deadline. The offsets come from HMAC-SHA256 keyed with `STEWARD_SCHEDULE_SECRET` over the run id and sale number (`packages/engine/src/schedule.ts`, applied by `obfuscateSchedule` in `packages/core/src/schedule.ts`). They cannot be worked out from the run id. The run page, the run API, the Blink card and the MCP tool show an upcoming sale as its planned hour and a window ("within the next hour"). Only the browser that owns the run gets the exact times. Without the secret, obfuscation is off and the run page says so.
+
+**Sandwiches.** Obfuscation does not stop sandwich attacks. A sandwich reacts to a transaction once it is sent, whatever time it is sent. What limits the damage:
+
+- **The fresh-quote impact guard.** Every sale is quoted again at its real size just before it goes out, and is held back if the impact is over your limit.
+- **A slippage ceiling.** The slippage asked of Jupiter is the fresh quote's own estimate. Above 1% (`SLIPPAGE_CEILING_BPS`) the sale is held back and logged as "Slippage ceiling". Paper mode applies the same rule. If Jupiter returns a live transaction built with more than 1%, it is not handed to the wallet.
+- **Small sales.** The impact cap and the volume share limit keep each sale small next to the pool, so there is little to take from any single one.
+
+None of this makes a sale immune. A sale can still lose up to the slippage it allows.
 
 ## Kill test
 
@@ -305,6 +320,7 @@ Result on 2 December 2026: **GO**. Coingecko returned holder and trade data for 
 - Solana only, Jupiter only, sell side only, hourly ticks.
 - The holder race follows the current top ten holders. A holder who already left the top ten before the window is not counted.
 - Paper fills assume the live quote would have filled in full. Live fills show the real difference.
+- Schedule obfuscation hides sale times from people watching a run. It does not stop sandwich attacks; the slippage ceiling and small sales only limit them.
 - Backtest figures are estimates. Depth history comes from liquidity events, which Coingecko does not track for every DEX; when they are missing the backtest says so and assumes constant depth.
 
 ## Licence
