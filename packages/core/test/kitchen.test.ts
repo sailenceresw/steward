@@ -50,9 +50,9 @@ describe("exit kitchen", () => {
   it("lights the stations green up to a block, red at it, and dark after it", () => {
     const held = steps[6];
     expect(held.title).toBe("Portion #1 held back at Volume share");
-    expect(held.lamps!.map((l) => l.state)).toEqual(["pass", "pass", "pass", "pass", "pass", "fail", "idle"]);
+    expect(held.lamps!.map((l) => l.state)).toEqual(["pass", "pass", "pass", "pass", "pass", "fail", "idle", "idle"]);
     expect(steps[7].lamps!.every((l) => l.state === "pass")).toBe(true);
-    expect(steps[7].lamps).toHaveLength(7);
+    expect(steps[7].lamps).toHaveLength(8);
   });
 
   it("links live fills to Solana Explorer and leaves paper fills unlinked", () => {
