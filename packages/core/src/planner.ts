@@ -16,6 +16,11 @@ export type PlanInput = {
   now: string;
   poolAddress: string;
   minTrancheUsd?: number;
+  /**
+   * Upper bound on any hour's volume. Set to the 24h median hourly volume when the volume
+   * concentration check flags, so a burst from a few wallets does not enlarge the plan.
+   */
+  volumeCapUsd?: number | null;
 };
 
 export type ExitPlan = {
@@ -52,7 +57,8 @@ export function planExit(input: PlanInput): ExitPlan {
   type Slot = { t: number; volume: number; capacity: number };
   const slots: Slot[] = [];
   for (let t = start; t < deadlineMs; t += HOUR) {
-    const volume = profile.hourlyUsd[new Date(t).getUTCHours()] ?? 0;
+    const typical = profile.hourlyUsd[new Date(t).getUTCHours()] ?? 0;
+    const volume = input.volumeCapUsd != null ? Math.min(typical, input.volumeCapUsd) : typical;
     const partTokens = priceUsd > 0 ? ((mandate.maxParticipationPct / 100) * volume) / priceUsd : 0;
     slots.push({ t, volume, capacity: Math.max(0, Math.min(impactCapTokens, partTokens)) });
   }
