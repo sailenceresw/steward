@@ -1,11 +1,62 @@
 {
-  "generatedAt": "2026-12-03T04:47:54.844Z",
+  "generatedAt": "2026-12-06T03:52:53.256Z",
+  "sample": "same tokens as the previous file",
   "params": {
     "positionUsd": 10000,
     "startDaysAgo": 7,
     "deadlineHours": 72,
     "maxImpactBps": 200,
     "maxParticipationPct": 10
+  },
+  "vsNaive": {
+    "stewardAhead": {
+      "id": "bcffe3d9eb",
+      "value": 6,
+      "source": {
+        "provider": "steward",
+        "endpoint": "core/backtest.vsNaive.stewardAhead",
+        "params": {
+          "inputs": ""
+        },
+        "fetchedAt": "2026-12-06T03:52:53.256Z"
+      },
+      "derivedFrom": [],
+      "unit": "count",
+      "label": "Tokens where the Steward plan beat Naive DCA",
+      "estimate": true
+    },
+    "naiveAhead": {
+      "id": "4b235814e4",
+      "value": 4,
+      "source": {
+        "provider": "steward",
+        "endpoint": "core/backtest.vsNaive.naiveAhead",
+        "params": {
+          "inputs": ""
+        },
+        "fetchedAt": "2026-12-06T03:52:53.256Z"
+      },
+      "derivedFrom": [],
+      "unit": "count",
+      "label": "Tokens where Naive DCA beat the Steward plan",
+      "estimate": true
+    },
+    "close": {
+      "id": "221d2ae2cb",
+      "value": 4,
+      "source": {
+        "provider": "steward",
+        "endpoint": "core/backtest.vsNaive.close",
+        "params": {
+          "inputs": ""
+        },
+        "fetchedAt": "2026-12-06T03:52:53.256Z"
+      },
+      "derivedFrom": [],
+      "unit": "count",
+      "label": "Tokens where the two landed within 1%",
+      "estimate": true
+    }
   },
   "rows": [
     {
@@ -14,22 +65,160 @@
       "band": "$1M-$5M",
       "poolAddress": "6PjePcYzDVog62A8UvbzpxREZvqQNLXWfpjZk35SKJBQ",
       "depthSource": "constant",
-      "startPriceUsd": 0.0001900296886353507,
-      "endPriceUsd": 0.0001782260457274895,
+      "startPriceUsd": 0.0001782260457274895,
+      "endPriceUsd": 0.00029128392121638923,
       "sellAll": {
-        "totalUsd": 3905.1967278846146
+        "totalUsd": 4234.925502238893,
+        "quoted": true
       },
       "plan": {
-        "totalUsd": 9401.848744323004,
-        "proceedsUsd": 467.3919587896725,
-        "unsoldTokens": 50129916.472445674,
-        "vsSellAllBps": 14075.224372667753
+        "totalUsd": 15875.122216139089,
+        "proceedsUsd": 848.2185699880614,
+        "unsoldTokens": 51588510.56178906,
+        "vsSellAllBps": 27486.19003509349
       },
       "hold": {
-        "totalUsd": 9378.852694406542,
-        "vsSellAllBps": 14016.338607061476
+        "totalUsd": 16343.510289274278,
+        "vsSellAllBps": 28592.20257979484
       },
-      "positionTokens": 52623356.23350449
+      "naive": {
+        "totalUsd": 10748.149131693765,
+        "vsSellAllBps": 15379.783247689955,
+        "kept": {
+          "id": "350238e8b1",
+          "value": 107.48149131693765,
+          "source": {
+            "provider": "steward",
+            "endpoint": "core/backtest.naiveDcaKept",
+            "params": {
+              "inputs": ""
+            },
+            "fetchedAt": "2026-12-06T03:52:53.256Z"
+          },
+          "derivedFrom": [],
+          "unit": "pct",
+          "label": "Naive DCA, share of the bag kept (estimate)",
+          "estimate": true
+        }
+      },
+      "vsNaive": {
+        "text": "Steward ahead by {{v:174e1be932}}: its caps held back {{v:a32d1bfc17}} of the bag, and the end price {{v:6d5e745d62}} was above Naive DCA's average sale price {{v:08145b0287}}. Naive DCA sold {{v:e4b80dedfc}} of its {{v:dfc36a5bcd}} slices into hours where the slice was more than {{v:fb7e6f38db}} of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that.",
+        "values": [
+          {
+            "id": "e4b80dedfc",
+            "value": 60,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveThinHours",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices over the volume share",
+            "estimate": true
+          },
+          {
+            "id": "dfc36a5bcd",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveSlices",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices",
+            "estimate": true
+          },
+          {
+            "id": "fb7e6f38db",
+            "value": 10,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.maxParticipation",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Volume share cap",
+            "estimate": true
+          },
+          {
+            "id": "174e1be932",
+            "value": 47.70098573834527,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.vsNaiveGap",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Gap between Steward plan and Naive DCA",
+            "estimate": true
+          },
+          {
+            "id": "a32d1bfc17",
+            "value": 91.9441624239849,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planUnsoldShare",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Share of the bag Steward left unsold",
+            "estimate": true
+          },
+          {
+            "id": "6d5e745d62",
+            "value": 0.00029128392121638923,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.endPrice",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "price",
+            "label": "End price",
+            "estimate": true
+          },
+          {
+            "id": "08145b0287",
+            "value": 0.00019156001186311324,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveAvgPrice",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "price",
+            "label": "Naive DCA average sale price",
+            "estimate": true
+          }
+        ]
+      },
+      "positionTokens": 56108521.95694316
     },
     {
       "mint": "ZEUS1aR7aX8DFFJf5QjWj2ftDDdNTroMNGo8YoQm3Gq",
@@ -37,45 +226,305 @@
       "band": "$1M-$5M",
       "poolAddress": "Dsxt7wUigQU5puH9nHjmfwnUenMycAgsFtrkfggLh8P1",
       "depthSource": "constant",
-      "startPriceUsd": 0.004401836455141132,
-      "endPriceUsd": 0.004283982614971461,
+      "startPriceUsd": 0.0043053371574488485,
+      "endPriceUsd": 0.00522049519454146,
       "sellAll": {
-        "totalUsd": 9244.20682354823
+        "totalUsd": 9071.791055010051,
+        "quoted": true
       },
       "plan": {
-        "totalUsd": 9842.69730527692,
-        "proceedsUsd": 5185.985253455139,
-        "unsoldTokens": 1087005.3570123566,
-        "vsSellAllBps": 647.4222106369654
+        "totalUsd": 10162.889557024595,
+        "proceedsUsd": 7969.843367201313,
+        "unsoldTokens": 420083.9399519658,
+        "vsSellAllBps": 1202.7376902733722
       },
       "hold": {
-        "totalUsd": 9732.262110665144,
-        "vsSellAllBps": 527.9579918892208
+        "totalUsd": 12125.636166517777,
+        "vsSellAllBps": 3366.308916276448
       },
-      "positionTokens": 2271779.086276702
+      "naive": {
+        "totalUsd": 9755.97102777844,
+        "vsSellAllBps": 754.1840069062644,
+        "kept": {
+          "id": "644847b457",
+          "value": 97.55971027778439,
+          "source": {
+            "provider": "steward",
+            "endpoint": "core/backtest.naiveDcaKept",
+            "params": {
+              "inputs": ""
+            },
+            "fetchedAt": "2026-12-06T03:52:53.256Z"
+          },
+          "derivedFrom": [],
+          "unit": "pct",
+          "label": "Naive DCA, share of the bag kept (estimate)",
+          "estimate": true
+        }
+      },
+      "vsNaive": {
+        "text": "Steward ahead by {{v:a9b7662863}}: its caps held back {{v:73c060cd4a}} of the bag, and the end price {{v:8e839a5433}} was above Naive DCA's average sale price {{v:5acf47ab99}}. Naive DCA sold {{v:4026ade341}} of its {{v:89547f4c6b}} slices into hours where the slice was more than {{v:4f6675899e}} of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that.",
+        "values": [
+          {
+            "id": "4026ade341",
+            "value": 50,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveThinHours",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices over the volume share",
+            "estimate": true
+          },
+          {
+            "id": "89547f4c6b",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveSlices",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices",
+            "estimate": true
+          },
+          {
+            "id": "4f6675899e",
+            "value": 10,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.maxParticipation",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Volume share cap",
+            "estimate": true
+          },
+          {
+            "id": "a9b7662863",
+            "value": 4.1709690207927475,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.vsNaiveGap",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Gap between Steward plan and Naive DCA",
+            "estimate": true
+          },
+          {
+            "id": "73c060cd4a",
+            "value": 18.08602995922709,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planUnsoldShare",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Share of the bag Steward left unsold",
+            "estimate": true
+          },
+          {
+            "id": "8e839a5433",
+            "value": 0.00522049519454146,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.endPrice",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "price",
+            "label": "End price",
+            "estimate": true
+          },
+          {
+            "id": "5acf47ab99",
+            "value": 0.004200274457288894,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveAvgPrice",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "price",
+            "label": "Naive DCA average sale price",
+            "estimate": true
+          }
+        ]
+      },
+      "positionTokens": 2322698.4633941087
     },
     {
       "mint": "MUxEsUKSMACyw5fZf68wxf5FLnZVhtU9CwH8uNNGay1",
       "symbol": "MU",
       "band": "$1M-$5M",
-      "poolAddress": "13MEx6gjRadJNUdmToaGSzgeWHLH7FzScUQS9Mc5nYF5",
+      "poolAddress": "9XVKRT2D53LEDyA5jyhBLMEv23kw91iNrXBzvghUDfT9",
       "depthSource": "constant",
-      "startPriceUsd": 655.8582350410445,
-      "endPriceUsd": 653.7781316339972,
+      "startPriceUsd": 650.043363550242,
+      "endPriceUsd": 714.6077306337339,
       "sellAll": {
-        "totalUsd": 9986.00603863101
+        "totalUsd": 9999.212827947069,
+        "quoted": true
       },
       "plan": {
-        "totalUsd": 9838.078001596059,
-        "proceedsUsd": 3638.2969658502716,
-        "unsoldTokens": 9.483004609301604,
-        "vsSellAllBps": -148.13533705336224
+        "totalUsd": 10342.179169778083,
+        "proceedsUsd": 10342.179169778083,
+        "unsoldTokens": 0,
+        "vsSellAllBps": 342.9933413082753
       },
       "hold": {
-        "totalUsd": 9968.284252664493,
-        "vsSellAllBps": -17.746620518714895
+        "totalUsd": 10993.2316935115,
+        "vsSellAllBps": 994.0971181113589
       },
-      "positionTokens": 15.247197436461533
+      "naive": {
+        "totalUsd": 10553.267122090698,
+        "vsSellAllBps": 554.097911182656,
+        "kept": {
+          "id": "640955d273",
+          "value": 105.53267122090699,
+          "source": {
+            "provider": "steward",
+            "endpoint": "core/backtest.naiveDcaKept",
+            "params": {
+              "inputs": ""
+            },
+            "fetchedAt": "2026-12-06T03:52:53.256Z"
+          },
+          "derivedFrom": [],
+          "unit": "pct",
+          "label": "Naive DCA, share of the bag kept (estimate)",
+          "estimate": true
+        }
+      },
+      "vsNaive": {
+        "text": "Naive DCA ahead by {{v:18d07891ef}}: its small hourly slices paid {{v:594155106e}} average impact against {{v:d22f368a0b}} for Steward's larger tranches. Naive DCA sold {{v:8fc8f59140}} of its {{v:5c99887ff6}} slices into hours where the slice was more than {{v:9d521f22b8}} of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that.",
+        "values": [
+          {
+            "id": "8fc8f59140",
+            "value": 2,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveThinHours",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices over the volume share",
+            "estimate": true
+          },
+          {
+            "id": "5c99887ff6",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveSlices",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices",
+            "estimate": true
+          },
+          {
+            "id": "9d521f22b8",
+            "value": 10,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.maxParticipation",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Volume share cap",
+            "estimate": true
+          },
+          {
+            "id": "18d07891ef",
+            "value": 2.0002142452241523,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.vsNaiveGap",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Gap between Steward plan and Naive DCA",
+            "estimate": true
+          },
+          {
+            "id": "594155106e",
+            "value": 0.03577660081846875,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveImpact",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "bps",
+            "label": "Naive DCA average impact",
+            "estimate": true
+          },
+          {
+            "id": "d22f368a0b",
+            "value": 0.6302477327214252,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planImpact",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "bps",
+            "label": "Steward average impact",
+            "estimate": true
+          }
+        ]
+      },
+      "positionTokens": 15.383589096863531
     },
     {
       "mint": "Bi11Je4MH3PpyCNiuTAepRbsA5U6DK3DJy79ZFthddX",
@@ -83,45 +532,321 @@
       "band": "$5M-$20M",
       "poolAddress": "DhXESuLcGkRy3mbAVn92VVR6xU5GL5u2gfkqj5hJ8gvm",
       "depthSource": "constant",
-      "startPriceUsd": 0.004538122153841646,
-      "endPriceUsd": 0.003945894207673029,
+      "startPriceUsd": 0.003945894207673029,
+      "endPriceUsd": 0.004377353136319592,
       "sellAll": {
-        "totalUsd": 587.0622522282265
+        "totalUsd": 0,
+        "quoted": false
       },
       "plan": {
-        "totalUsd": 8694.993378115043,
-        "proceedsUsd": 0,
-        "unsoldTokens": 2203554.611577549,
-        "vsSellAllBps": 138110.2446139694
+        "totalUsd": 11099.835516423433,
+        "proceedsUsd": 89.1642193358594,
+        "unsoldTokens": 2515371.9506270327,
+        "vsSellAllBps": 0
       },
       "hold": {
-        "totalUsd": 8694.993378115043,
-        "vsSellAllBps": 138110.2446139694
+        "totalUsd": 11093.437649209058,
+        "vsSellAllBps": 0
       },
-      "positionTokens": 2203554.611577549
+      "naive": {
+        "totalUsd": 10006.864806564048,
+        "vsSellAllBps": 0,
+        "kept": {
+          "id": "ae3150bb4e",
+          "value": 100.06864806564049,
+          "source": {
+            "provider": "steward",
+            "endpoint": "core/backtest.naiveDcaKept",
+            "params": {
+              "inputs": ""
+            },
+            "fetchedAt": "2026-12-06T03:52:53.256Z"
+          },
+          "derivedFrom": [],
+          "unit": "pct",
+          "label": "Naive DCA, share of the bag kept (estimate)",
+          "estimate": true
+        }
+      },
+      "vsNaive": {
+        "text": "Steward ahead by {{v:5f9da00819}}: its caps held back {{v:050918e1a3}} of the bag, and the end price {{v:0286b21ae6}} was above Naive DCA's average sale price {{v:b738325e54}}. Naive DCA sold {{v:3e1f8ab18f}} of its {{v:5e29bea641}} slices into hours where the slice was more than {{v:c8e465b323}} of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that.",
+        "values": [
+          {
+            "id": "3e1f8ab18f",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveThinHours",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices over the volume share",
+            "estimate": true
+          },
+          {
+            "id": "5e29bea641",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveSlices",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices",
+            "estimate": true
+          },
+          {
+            "id": "c8e465b323",
+            "value": 10,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.maxParticipation",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Volume share cap",
+            "estimate": true
+          },
+          {
+            "id": "5f9da00819",
+            "value": 10.92220921324374,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.vsNaiveGap",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Gap between Steward plan and Naive DCA",
+            "estimate": true
+          },
+          {
+            "id": "050918e1a3",
+            "value": 99.25391610122416,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planUnsoldShare",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Share of the bag Steward left unsold",
+            "estimate": true
+          },
+          {
+            "id": "0286b21ae6",
+            "value": 0.004377353136319592,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.endPrice",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "price",
+            "label": "End price",
+            "estimate": true
+          },
+          {
+            "id": "b738325e54",
+            "value": 0.003948602987718812,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveAvgPrice",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "price",
+            "label": "Naive DCA average sale price",
+            "estimate": true
+          }
+        ]
+      },
+      "positionTokens": 2534279.804196067
     },
     {
       "mint": "LAYER4xPpTCb3QL8S9u41EAhAX7mhBn8Q6xMTwY2Yzc",
       "symbol": "LAYER",
       "band": "$5M-$20M",
-      "poolAddress": "D3Xcj7zTLdPejQTEsZk3WcvWGssZ4NnVTBEPFLxbSkAr",
+      "poolAddress": "ESrNB8hGSmMmtBx8Ny1uddtUjCm5Bvxaw5wvagVEoayb",
       "depthSource": "constant",
-      "startPriceUsd": 0.0480239019573048,
-      "endPriceUsd": 0.043466759208791686,
+      "startPriceUsd": 0.04548547579750573,
+      "endPriceUsd": 0.04173615485838405,
       "sellAll": {
-        "totalUsd": 713.0944838988928
+        "totalUsd": 0,
+        "quoted": false
       },
       "plan": {
-        "totalUsd": 9118.51983408906,
-        "proceedsUsd": 1152.51958780438,
-        "unsoldTokens": 183266.48665064175,
-        "vsSellAllBps": 117872.53358394992
+        "totalUsd": 9175.792630253301,
+        "proceedsUsd": 3.1825450146470593,
+        "unsoldTokens": 219776.11776557902,
+        "vsSellAllBps": 0
       },
       "hold": {
-        "totalUsd": 9051.067788584818,
-        "vsSellAllBps": 116926.62743788854
+        "totalUsd": 9175.71029578473,
+        "vsSellAllBps": 0
       },
-      "positionTokens": 208229.64383215687
+      "naive": {
+        "totalUsd": 8998.905533467487,
+        "vsSellAllBps": 0,
+        "kept": {
+          "id": "34ed5d8ffd",
+          "value": 89.98905533467487,
+          "source": {
+            "provider": "steward",
+            "endpoint": "core/backtest.naiveDcaKept",
+            "params": {
+              "inputs": ""
+            },
+            "fetchedAt": "2026-12-06T03:52:53.256Z"
+          },
+          "derivedFrom": [],
+          "unit": "pct",
+          "label": "Naive DCA, share of the bag kept (estimate)",
+          "estimate": true
+        }
+      },
+      "vsNaive": {
+        "text": "Steward ahead by {{v:9eef53e490}}: its caps held back {{v:6b670856c0}} of the bag, and the end price {{v:75f8e41dbb}} was above Naive DCA's average sale price {{v:132205286a}}. Naive DCA sold {{v:9c56fcbf33}} of its {{v:f32190940d}} slices into hours where the slice was more than {{v:70b1cd59eb}} of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that.",
+        "values": [
+          {
+            "id": "9c56fcbf33",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveThinHours",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices over the volume share",
+            "estimate": true
+          },
+          {
+            "id": "f32190940d",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveSlices",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices",
+            "estimate": true
+          },
+          {
+            "id": "70b1cd59eb",
+            "value": 10,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.maxParticipation",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Volume share cap",
+            "estimate": true
+          },
+          {
+            "id": "9eef53e490",
+            "value": 1.9656512242290036,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.vsNaiveGap",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Gap between Steward plan and Naive DCA",
+            "estimate": true
+          },
+          {
+            "id": "6b670856c0",
+            "value": 99.96621285496015,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planUnsoldShare",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Share of the bag Steward left unsold",
+            "estimate": true
+          },
+          {
+            "id": "75f8e41dbb",
+            "value": 0.04173615485838405,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.endPrice",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "price",
+            "label": "End price",
+            "estimate": true
+          },
+          {
+            "id": "132205286a",
+            "value": 0.04093194998465761,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveAvgPrice",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "price",
+            "label": "Naive DCA average sale price",
+            "estimate": true
+          }
+        ]
+      },
+      "positionTokens": 219850.39893873915
     },
     {
       "mint": "SPCXxcqXj6e5dJDVNovHN8744zkbhM2bYudU45BimGb",
@@ -129,45 +854,257 @@
       "band": "$5M-$20M",
       "poolAddress": "FjuBy7jjf9DXj9d3R7cHpvcnoFW2iQxf7F7P3vqx4Jza",
       "depthSource": "constant",
-      "startPriceUsd": 128.4207024665687,
-      "endPriceUsd": 132.91486273595677,
+      "startPriceUsd": 133.2370294457832,
+      "endPriceUsd": 135.58248336531506,
       "sellAll": {
-        "totalUsd": 9997.721718325152
+        "totalUsd": 9996.494925407813,
+        "quoted": true
       },
       "plan": {
-        "totalUsd": 10059.723969182,
-        "proceedsUsd": 10059.723969182,
+        "totalUsd": 10009.258461397489,
+        "proceedsUsd": 10009.258461397489,
         "unsoldTokens": 0,
-        "vsSellAllBps": 62.0163799350415
+        "vsSellAllBps": 12.768011272865643
       },
       "hold": {
-        "totalUsd": 10349.956057167497,
-        "vsSellAllBps": 352.3146060334148
+        "totalUsd": 10176.03619123663,
+        "vsSellAllBps": 179.60421844708918
       },
-      "positionTokens": 77.86906478418668
+      "naive": {
+        "totalUsd": 10164.269020878059,
+        "vsSellAllBps": 167.83292216136613,
+        "kept": {
+          "id": "101a6bacd0",
+          "value": 101.64269020878059,
+          "source": {
+            "provider": "steward",
+            "endpoint": "core/backtest.naiveDcaKept",
+            "params": {
+              "inputs": ""
+            },
+            "fetchedAt": "2026-12-06T03:52:53.256Z"
+          },
+          "derivedFrom": [],
+          "unit": "pct",
+          "label": "Naive DCA, share of the bag kept (estimate)",
+          "estimate": true
+        }
+      },
+      "vsNaive": {
+        "text": "Naive DCA ahead by {{v:65a517f1c6}}: its small hourly slices paid {{v:b63f144994}} average impact against {{v:8ad8aafef8}} for Steward's larger tranches.",
+        "values": [
+          {
+            "id": "65a517f1c6",
+            "value": 1.5250536872073006,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.vsNaiveGap",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Gap between Steward plan and Naive DCA",
+            "estimate": true
+          },
+          {
+            "id": "b63f144994",
+            "value": 0.12201237969991442,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveImpact",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "bps",
+            "label": "Naive DCA average impact",
+            "estimate": true
+          },
+          {
+            "id": "8ad8aafef8",
+            "value": 3.4657890908252798,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planImpact",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "bps",
+            "label": "Steward average impact",
+            "estimate": true
+          }
+        ]
+      },
+      "positionTokens": 75.05421009156616
     },
     {
       "mint": "C98A4nkJXhpVZNAZdHUA95RpTF3T4whtQubL3YobiUX9",
       "symbol": "C98",
       "band": "$5M-$20M",
-      "poolAddress": "2hgQahX8WRn4QYNrp1xsyAvdhgYKk1yRF4b8gXwaVaZK",
+      "poolAddress": "2wUvdZA8ZsY714Y5wUL9fkFmupJGGwzui2N74zqJWgty",
       "depthSource": "constant",
-      "startPriceUsd": 0.008924329583131154,
-      "endPriceUsd": 0.008589465754261503,
+      "startPriceUsd": 0.008600049161401235,
+      "endPriceUsd": 0.008677455763499537,
       "sellAll": {
-        "totalUsd": 1988.7864912402542
+        "totalUsd": 1579.8096991796851,
+        "quoted": true
       },
       "plan": {
-        "totalUsd": 9624.77424690521,
+        "totalUsd": 10090.007162337768,
         "proceedsUsd": 0,
-        "unsoldTokens": 1120532.3500044292,
-        "vsSellAllBps": 38395.211297432805
+        "unsoldTokens": 1162784.0506868297,
+        "vsSellAllBps": 53868.49737393684
       },
       "hold": {
-        "totalUsd": 9624.77424690521,
-        "vsSellAllBps": 38395.211297432805
+        "totalUsd": 10090.007162337768,
+        "vsSellAllBps": 53868.49737393684
       },
-      "positionTokens": 1120532.3500044292
+      "naive": {
+        "totalUsd": 9696.597762949257,
+        "vsSellAllBps": 51378.264533913214,
+        "kept": {
+          "id": "f83fab2663",
+          "value": 96.96597762949257,
+          "source": {
+            "provider": "steward",
+            "endpoint": "core/backtest.naiveDcaKept",
+            "params": {
+              "inputs": ""
+            },
+            "fetchedAt": "2026-12-06T03:52:53.256Z"
+          },
+          "derivedFrom": [],
+          "unit": "pct",
+          "label": "Naive DCA, share of the bag kept (estimate)",
+          "estimate": true
+        }
+      },
+      "vsNaive": {
+        "text": "Steward ahead by {{v:36426e9d82}}: its caps held back {{v:b0ba2d35a4}} of the bag, and the end price {{v:37bd2aa63e}} was above Naive DCA's average sale price {{v:459e306158}}. Naive DCA sold {{v:c0cbb47f75}} of its {{v:592bb102c6}} slices into hours where the slice was more than {{v:45d5cc19fe}} of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that.",
+        "values": [
+          {
+            "id": "c0cbb47f75",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveThinHours",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices over the volume share",
+            "estimate": true
+          },
+          {
+            "id": "592bb102c6",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveSlices",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices",
+            "estimate": true
+          },
+          {
+            "id": "45d5cc19fe",
+            "value": 10,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.maxParticipation",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Volume share cap",
+            "estimate": true
+          },
+          {
+            "id": "36426e9d82",
+            "value": 4.057190047541526,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.vsNaiveGap",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Gap between Steward plan and Naive DCA",
+            "estimate": true
+          },
+          {
+            "id": "b0ba2d35a4",
+            "value": 100,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planUnsoldShare",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Share of the bag Steward left unsold",
+            "estimate": true
+          },
+          {
+            "id": "37bd2aa63e",
+            "value": 0.008677455763499537,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.endPrice",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "price",
+            "label": "End price",
+            "estimate": true
+          },
+          {
+            "id": "459e306158",
+            "value": 0.008339121745969678,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveAvgPrice",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "price",
+            "label": "Naive DCA average sale price",
+            "estimate": true
+          }
+        ]
+      },
+      "positionTokens": 1162784.0506868297
     },
     {
       "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
@@ -175,22 +1112,160 @@
       "band": "$20M-$50M",
       "poolAddress": "4AZRPNEfCJ7iw28rJu5aUyeQhYcvdcNm8cswyL51AY9i",
       "depthSource": "constant",
-      "startPriceUsd": 0.026469651280774973,
-      "endPriceUsd": 0.026468013069676038,
+      "startPriceUsd": 0.02634191579920783,
+      "endPriceUsd": 0.02771750659181488,
       "sellAll": {
-        "totalUsd": 9990.290377612115
+        "totalUsd": 9986.183866356134,
+        "quoted": true
       },
       "plan": {
-        "totalUsd": 10110.067886058338,
-        "proceedsUsd": 10110.067886058336,
+        "totalUsd": 10192.703219287348,
+        "proceedsUsd": 10192.703219287347,
         "unsoldTokens": 5.820766091346741e-11,
-        "vsSellAllBps": 119.89392091609207
+        "vsSellAllBps": 206.80507759023524
       },
       "hold": {
-        "totalUsd": 9999.381098344833,
-        "vsSellAllBps": 9.099556058040914
+        "totalUsd": 10522.206054826285,
+        "vsSellAllBps": 536.7637884938525
       },
-      "positionTokens": 377791.1500958475
+      "naive": {
+        "totalUsd": 10170.203313246284,
+        "vsSellAllBps": 184.27404236979862,
+        "kept": {
+          "id": "9738910ec8",
+          "value": 101.70203313246284,
+          "source": {
+            "provider": "steward",
+            "endpoint": "core/backtest.naiveDcaKept",
+            "params": {
+              "inputs": ""
+            },
+            "fetchedAt": "2026-12-06T03:52:53.256Z"
+          },
+          "derivedFrom": [],
+          "unit": "pct",
+          "label": "Naive DCA, share of the bag kept (estimate)",
+          "estimate": true
+        }
+      },
+      "vsNaive": {
+        "text": "Close: the two land within {{v:022a3a4625}} of each other. Steward sold in {{v:d78e77de66}} tranches at {{v:5df001b5ee}} average impact, Naive DCA at {{v:ea465c519f}}. Naive DCA sold {{v:063b1fabe3}} of its {{v:4377917333}} slices into hours where the slice was more than {{v:12481d9cd8}} of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that.",
+        "values": [
+          {
+            "id": "063b1fabe3",
+            "value": 6,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveThinHours",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices over the volume share",
+            "estimate": true
+          },
+          {
+            "id": "4377917333",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveSlices",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices",
+            "estimate": true
+          },
+          {
+            "id": "12481d9cd8",
+            "value": 10,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.maxParticipation",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Volume share cap",
+            "estimate": true
+          },
+          {
+            "id": "022a3a4625",
+            "value": 0.22123359138512821,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.vsNaiveGap",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Gap between Steward plan and Naive DCA",
+            "estimate": true
+          },
+          {
+            "id": "d78e77de66",
+            "value": 25,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planTranches",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Steward tranches that sold",
+            "estimate": true
+          },
+          {
+            "id": "5df001b5ee",
+            "value": 3.0825787028089744,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planImpact",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "bps",
+            "label": "Steward average impact",
+            "estimate": true
+          },
+          {
+            "id": "ea465c519f",
+            "value": 0.6431073802887751,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveImpact",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "bps",
+            "label": "Naive DCA average impact",
+            "estimate": true
+          }
+        ]
+      },
+      "positionTokens": 379623.11003593466
     },
     {
       "mint": "CLoUDKc4Ane7HeQcPpE3YHnznRxhMimJ4MyaUqyHFzAu",
@@ -198,45 +1273,321 @@
       "band": "$20M-$50M",
       "poolAddress": "F1KKNyUCsQcZLRjwQ4abX6Ri8gDAQ46nHwSHFKA5sFQv",
       "depthSource": "constant",
-      "startPriceUsd": 0.05109048401964968,
-      "endPriceUsd": 0.04625196180647259,
+      "startPriceUsd": 0.046259513685794326,
+      "endPriceUsd": 0.05683947121433282,
       "sellAll": {
-        "totalUsd": 9693.132247402595
+        "totalUsd": 9826.981800000933,
+        "quoted": true
       },
       "plan": {
-        "totalUsd": 9839.728086326455,
-        "proceedsUsd": 9839.728086326455,
+        "totalUsd": 11519.197928344409,
+        "proceedsUsd": 11519.197928344409,
         "unsoldTokens": 0,
-        "vsSellAllBps": 151.23680888924574
+        "vsSellAllBps": 1722.0100360248102
       },
       "hold": {
-        "totalUsd": 9052.950406319078,
-        "vsSellAllBps": -660.448887669991
+        "totalUsd": 12287.087927555851,
+        "vsSellAllBps": 2503.4198471342297
       },
-      "positionTokens": 195731.16583029326
+      "naive": {
+        "totalUsd": 11487.7352180759,
+        "vsSellAllBps": 1689.9933793250855,
+        "kept": {
+          "id": "714f1bb0f9",
+          "value": 114.877352180759,
+          "source": {
+            "provider": "steward",
+            "endpoint": "core/backtest.naiveDcaKept",
+            "params": {
+              "inputs": ""
+            },
+            "fetchedAt": "2026-12-06T03:52:53.256Z"
+          },
+          "derivedFrom": [],
+          "unit": "pct",
+          "label": "Naive DCA, share of the bag kept (estimate)",
+          "estimate": true
+        }
+      },
+      "vsNaive": {
+        "text": "Close: the two land within {{v:9914522ead}} of each other. Steward sold in {{v:de75ff79b2}} tranches at {{v:4a38ccd66e}} average impact, Naive DCA at {{v:62447066eb}}. Naive DCA sold {{v:0bf1fd26a3}} of its {{v:b269584445}} slices into hours where the slice was more than {{v:12c10fff1a}} of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that.",
+        "values": [
+          {
+            "id": "0bf1fd26a3",
+            "value": 20,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveThinHours",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices over the volume share",
+            "estimate": true
+          },
+          {
+            "id": "b269584445",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveSlices",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices",
+            "estimate": true
+          },
+          {
+            "id": "12c10fff1a",
+            "value": 10,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.maxParticipation",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Volume share cap",
+            "estimate": true
+          },
+          {
+            "id": "9914522ead",
+            "value": 0.2738808796620029,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.vsNaiveGap",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Gap between Steward plan and Naive DCA",
+            "estimate": true
+          },
+          {
+            "id": "de75ff79b2",
+            "value": 14,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planTranches",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Steward tranches that sold",
+            "estimate": true
+          },
+          {
+            "id": "4a38ccd66e",
+            "value": 60.082552424958905,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planImpact",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "bps",
+            "label": "Steward average impact",
+            "estimate": true
+          },
+          {
+            "id": "62447066eb",
+            "value": 2.7473307062454198,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveImpact",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "bps",
+            "label": "Naive DCA average impact",
+            "estimate": true
+          }
+        ]
+      },
+      "positionTokens": 216171.74940321228
     },
     {
       "mint": "A1t2UviBYwyfYZDJyKY2W6Td8ritgsCriUDuNaAQN49S",
       "symbol": "BLESS",
       "band": "$20M-$50M",
-      "poolAddress": "GdtoY2vjMazYBbFADT5HdXUtzUxTVjbxPhPcy3NvRC2Q",
+      "poolAddress": "GTAeQWmVcH4g91ixAwXXyF15gAH2R2rFVrwBiZPRN4Ep",
       "depthSource": "constant",
-      "startPriceUsd": 0.017328901227525898,
-      "endPriceUsd": 0.013760499128833453,
+      "startPriceUsd": 0.013826670472650874,
+      "endPriceUsd": 0.01697734207878453,
       "sellAll": {
-        "totalUsd": 2535.643647859274
+        "totalUsd": 1995.1421423224092,
+        "quoted": true
       },
       "plan": {
-        "totalUsd": 7947.461638325298,
-        "proceedsUsd": 61.621965181731,
-        "unsoldTokens": 573078.0256814775,
-        "vsSellAllBps": 21342.97536262625
+        "totalUsd": 12263.774213815213,
+        "proceedsUsd": 127.00666920377839,
+        "unsoldTokens": 714880.3086071969,
+        "vsSellAllBps": 51468.17288686904
       },
       "hold": {
-        "totalUsd": 7940.779942224925,
-        "vsSellAllBps": 21316.624277740906
+        "totalUsd": 12278.691469769008,
+        "vsSellAllBps": 51542.940772511676
       },
-      "positionTokens": 577070.6329675198
+      "naive": {
+        "totalUsd": 10388.988392837118,
+        "vsSellAllBps": 42071.41973726245,
+        "kept": {
+          "id": "b6fb4fdd5b",
+          "value": 103.88988392837119,
+          "source": {
+            "provider": "steward",
+            "endpoint": "core/backtest.naiveDcaKept",
+            "params": {
+              "inputs": ""
+            },
+            "fetchedAt": "2026-12-06T03:52:53.256Z"
+          },
+          "derivedFrom": [],
+          "unit": "pct",
+          "label": "Naive DCA, share of the bag kept (estimate)",
+          "estimate": true
+        }
+      },
+      "vsNaive": {
+        "text": "Steward ahead by {{v:a03fb7f2eb}}: its caps held back {{v:d500bd3b81}} of the bag, and the end price {{v:7ffb9ebb32}} was above Naive DCA's average sale price {{v:fbf95bf624}}. Naive DCA sold {{v:4b4476fe13}} of its {{v:383c9bdbc5}} slices into hours where the slice was more than {{v:f1cc74f8fe}} of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that.",
+        "values": [
+          {
+            "id": "4b4476fe13",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveThinHours",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices over the volume share",
+            "estimate": true
+          },
+          {
+            "id": "383c9bdbc5",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveSlices",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices",
+            "estimate": true
+          },
+          {
+            "id": "f1cc74f8fe",
+            "value": 10,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.maxParticipation",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Volume share cap",
+            "estimate": true
+          },
+          {
+            "id": "a03fb7f2eb",
+            "value": 18.04589388386171,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.vsNaiveGap",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Gap between Steward plan and Naive DCA",
+            "estimate": true
+          },
+          {
+            "id": "d500bd3b81",
+            "value": 98.84414454498675,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planUnsoldShare",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Share of the bag Steward left unsold",
+            "estimate": true
+          },
+          {
+            "id": "7ffb9ebb32",
+            "value": 0.01697734207878453,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.endPrice",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "price",
+            "label": "End price",
+            "estimate": true
+          },
+          {
+            "id": "fbf95bf624",
+            "value": 0.01436451190519535,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveAvgPrice",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "price",
+            "label": "Naive DCA average sale price",
+            "estimate": true
+          }
+        ]
+      },
+      "positionTokens": 723239.9166364729
     },
     {
       "mint": "ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82",
@@ -244,22 +1595,160 @@
       "band": "$20M-$50M",
       "poolAddress": "DSUvc5qf5LJHHV5e2tD184ixotSnCnwj7i4jJa4Xsrmt",
       "depthSource": "constant",
-      "startPriceUsd": 0.00047536330121666356,
-      "endPriceUsd": 0.0004557487802448001,
+      "startPriceUsd": 0.00045659273770810036,
+      "endPriceUsd": 0.0005013805785595144,
       "sellAll": {
-        "totalUsd": 9993.965651257698
+        "totalUsd": 9990.807215700508,
+        "quoted": true
       },
       "plan": {
-        "totalUsd": 9876.536754384819,
-        "proceedsUsd": 9876.536754384819,
+        "totalUsd": 10324.473093975826,
+        "proceedsUsd": 10324.473093975826,
         "unsoldTokens": 0,
-        "vsSellAllBps": -117.49980035012597
+        "vsSellAllBps": 333.972892351444
       },
       "hold": {
-        "totalUsd": 9587.378307882387,
-        "vsSellAllBps": -406.8328404992505
+        "totalUsd": 10980.91443758457,
+        "vsSellAllBps": 991.0182435790693
       },
-      "positionTokens": 21036541.892076243
+      "naive": {
+        "totalUsd": 10345.513839780815,
+        "vsSellAllBps": 355.0329982575251,
+        "kept": {
+          "id": "29d1220d89",
+          "value": 103.45513839780816,
+          "source": {
+            "provider": "steward",
+            "endpoint": "core/backtest.naiveDcaKept",
+            "params": {
+              "inputs": ""
+            },
+            "fetchedAt": "2026-12-06T03:52:53.256Z"
+          },
+          "derivedFrom": [],
+          "unit": "pct",
+          "label": "Naive DCA, share of the bag kept (estimate)",
+          "estimate": true
+        }
+      },
+      "vsNaive": {
+        "text": "Close: the two land within {{v:dc43c81144}} of each other. Steward sold in {{v:888985ac87}} tranches at {{v:6323921e69}} average impact, Naive DCA at {{v:e2e0ebfbef}}. Naive DCA sold {{v:fb5c5c524a}} of its {{v:e265da3bbb}} slices into hours where the slice was more than {{v:63ebefd6a0}} of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that.",
+        "values": [
+          {
+            "id": "fb5c5c524a",
+            "value": 3,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveThinHours",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices over the volume share",
+            "estimate": true
+          },
+          {
+            "id": "e265da3bbb",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveSlices",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices",
+            "estimate": true
+          },
+          {
+            "id": "63ebefd6a0",
+            "value": 10,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.maxParticipation",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Volume share cap",
+            "estimate": true
+          },
+          {
+            "id": "dc43c81144",
+            "value": 0.20338038429837946,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.vsNaiveGap",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Gap between Steward plan and Naive DCA",
+            "estimate": true
+          },
+          {
+            "id": "888985ac87",
+            "value": 10,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planTranches",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Steward tranches that sold",
+            "estimate": true
+          },
+          {
+            "id": "6323921e69",
+            "value": 1.6193382670445404,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planImpact",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "bps",
+            "label": "Steward average impact",
+            "estimate": true
+          },
+          {
+            "id": "e2e0ebfbef",
+            "value": 0.10865198304403895,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveImpact",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "bps",
+            "label": "Naive DCA average impact",
+            "estimate": true
+          }
+        ]
+      },
+      "positionTokens": 21901355.790711235
     },
     {
       "mint": "MukLDtJ8Cx9DxLbeyLRSWPSposTMWuwHANbuaudpump",
@@ -267,22 +1756,160 @@
       "band": "dead",
       "poolAddress": "DA4pM4xSDY4M9V4CgAKKBVH1pw1yscTQQa5nEkGHuKpt",
       "depthSource": "constant",
-      "startPriceUsd": 0.0015735301519937998,
-      "endPriceUsd": 0.001592663608402407,
+      "startPriceUsd": 0.0015692889514939416,
+      "endPriceUsd": 0.0014309655880572801,
       "sellAll": {
-        "totalUsd": 9121.381632691193
+        "totalUsd": 8884.773616336994,
+        "quoted": true
       },
       "plan": {
-        "totalUsd": 10318.016496235183,
-        "proceedsUsd": 9423.748072958962,
-        "unsoldTokens": 561492.3443709854,
-        "vsSellAllBps": 1311.9008849001877
+        "totalUsd": 8665.91337526873,
+        "proceedsUsd": 6821.196797489114,
+        "unsoldTokens": 1289141.117840616,
+        "vsSellAllBps": -246.33181498944558
       },
       "hold": {
-        "totalUsd": 10121.59574053515,
-        "vsSellAllBps": 1096.5598723105406
+        "totalUsd": 9118.56026702425,
+        "vsSellAllBps": 263.1318036706953
       },
-      "positionTokens": 6355137.197294331
+      "naive": {
+        "totalUsd": 8676.0342957658,
+        "vsSellAllBps": -234.94050561667868,
+        "kept": {
+          "id": "96526e1731",
+          "value": 86.760342957658,
+          "source": {
+            "provider": "steward",
+            "endpoint": "core/backtest.naiveDcaKept",
+            "params": {
+              "inputs": ""
+            },
+            "fetchedAt": "2026-12-06T03:52:53.256Z"
+          },
+          "derivedFrom": [],
+          "unit": "pct",
+          "label": "Naive DCA, share of the bag kept (estimate)",
+          "estimate": true
+        }
+      },
+      "vsNaive": {
+        "text": "Close: the two land within {{v:1418f15c46}} of each other. Steward sold in {{v:43972cd789}} tranches at {{v:f03e0cba6e}} average impact, Naive DCA at {{v:21bf6e1d47}}. Naive DCA sold {{v:e3221ed2d3}} of its {{v:c4cb125d8f}} slices into hours where the slice was more than {{v:df0d7dfca6}} of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that.",
+        "values": [
+          {
+            "id": "e3221ed2d3",
+            "value": 43,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveThinHours",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices over the volume share",
+            "estimate": true
+          },
+          {
+            "id": "c4cb125d8f",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveSlices",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices",
+            "estimate": true
+          },
+          {
+            "id": "df0d7dfca6",
+            "value": 10,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.maxParticipation",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Volume share cap",
+            "estimate": true
+          },
+          {
+            "id": "1418f15c46",
+            "value": 0.11665376313702014,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.vsNaiveGap",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Gap between Steward plan and Naive DCA",
+            "estimate": true
+          },
+          {
+            "id": "43972cd789",
+            "value": 57,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planTranches",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Steward tranches that sold",
+            "estimate": true
+          },
+          {
+            "id": "f03e0cba6e",
+            "value": 29.18893548664394,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planImpact",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "bps",
+            "label": "Steward average impact",
+            "estimate": true
+          },
+          {
+            "id": "21bf6e1d47",
+            "value": 15.887446184600723,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveImpact",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "bps",
+            "label": "Naive DCA average impact",
+            "estimate": true
+          }
+        ]
+      },
+      "positionTokens": 6372312.753798551
     },
     {
       "mint": "JAFqCQSpy5YinrsmixWSMaD7jTn4MytJRkyWvYPnY6ea",
@@ -290,22 +1917,160 @@
       "band": "dead",
       "poolAddress": "6YkNBt32e2M9SF9JpbgWETD5QqGpvEdNdGNN87A9ADDr",
       "depthSource": "liquidity_events",
-      "startPriceUsd": 0.00014242190293664532,
-      "endPriceUsd": 0.00011082039035778399,
+      "startPriceUsd": 0.00011097844027717188,
+      "endPriceUsd": 0.00010616085654539997,
       "sellAll": {
-        "totalUsd": 6219.805421186633
+        "totalUsd": 5765.333387833589,
+        "quoted": true
       },
       "plan": {
-        "totalUsd": 8212.705303061768,
-        "proceedsUsd": 3585.1735540714567,
-        "unsoldTokens": 41757042.490558915,
-        "vsSellAllBps": 3204.119336413138
+        "totalUsd": 9616.637442236926,
+        "proceedsUsd": 2795.9870244426056,
+        "unsoldTokens": 64248260.98570004,
+        "vsSellAllBps": 6680.106414193894
       },
       "hold": {
-        "totalUsd": 7781.133945884792,
-        "vsSellAllBps": 2510.2530046676043
+        "totalUsd": 9565.899131422297,
+        "vsSellAllBps": 6592.100556767331
       },
-      "positionTokens": 70213919.30459166
+      "naive": {
+        "totalUsd": 9788.255274271049,
+        "vsSellAllBps": 6977.778414214366,
+        "kept": {
+          "id": "5cc1651bdb",
+          "value": 97.88255274271049,
+          "source": {
+            "provider": "steward",
+            "endpoint": "core/backtest.naiveDcaKept",
+            "params": {
+              "inputs": ""
+            },
+            "fetchedAt": "2026-12-06T03:52:53.256Z"
+          },
+          "derivedFrom": [],
+          "unit": "pct",
+          "label": "Naive DCA, share of the bag kept (estimate)",
+          "estimate": true
+        }
+      },
+      "vsNaive": {
+        "text": "Naive DCA ahead by {{v:c992b75bb5}}: Steward's caps left {{v:dad242705b}} of the bag unsold, valued at the end price {{v:b5ea92e471}}, below Naive DCA's average sale price {{v:c113cf9b40}}. Naive DCA sold {{v:3c939d0f3b}} of its {{v:3844ce89ce}} slices into hours where the slice was more than {{v:3faa522aca}} of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that.",
+        "values": [
+          {
+            "id": "3c939d0f3b",
+            "value": 68,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveThinHours",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices over the volume share",
+            "estimate": true
+          },
+          {
+            "id": "3844ce89ce",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveSlices",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices",
+            "estimate": true
+          },
+          {
+            "id": "3faa522aca",
+            "value": 10,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.maxParticipation",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Volume share cap",
+            "estimate": true
+          },
+          {
+            "id": "c992b75bb5",
+            "value": 1.7533035993169133,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.vsNaiveGap",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Gap between Steward plan and Naive DCA",
+            "estimate": true
+          },
+          {
+            "id": "dad242705b",
+            "value": 71.30171794713664,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planUnsoldShare",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Share of the bag Steward left unsold",
+            "estimate": true
+          },
+          {
+            "id": "b5ea92e471",
+            "value": 0.00010616085654539997,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.endPrice",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "price",
+            "label": "End price",
+            "estimate": true
+          },
+          {
+            "id": "c113cf9b40",
+            "value": 0.00010862853033734026,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveAvgPrice",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "price",
+            "label": "Naive DCA average sale price",
+            "estimate": true
+          }
+        ]
+      },
+      "positionTokens": 90107591.84418802
     },
     {
       "mint": "CudisfkgWvMKnZ3TWf6iCuHm8pN2ikXhDcWytwz6f6RN",
@@ -313,22 +2078,160 @@
       "band": "dead",
       "poolAddress": "GDXbrGyFbUpNeiEHVeFq6i6qzQNTxpHF8akV9M3pLffr",
       "depthSource": "constant",
-      "startPriceUsd": 0.00011330380238636956,
-      "endPriceUsd": 0.00011631054831461205,
+      "startPriceUsd": 0.00011631054831461205,
+      "endPriceUsd": 0.00010074162492968683,
       "sellAll": {
-        "totalUsd": 3510.5333690023886
+        "totalUsd": 3240.8435346198385,
+        "quoted": true
       },
       "plan": {
-        "totalUsd": 10262.221975243088,
-        "proceedsUsd": 80.35842450070335,
-        "unsoldTokens": 87540328.01222071,
-        "vsSellAllBps": 19232.65753818877
+        "totalUsd": 8670.593200263263,
+        "proceedsUsd": 76.47333389693286,
+        "unsoldTokens": 85308529.3429071,
+        "vsSellAllBps": 16754.124682789887
       },
       "hold": {
-        "totalUsd": 10265.370258095081,
-        "vsSellAllBps": 19241.625642237548
+        "totalUsd": 8661.434959208313,
+        "vsSellAllBps": 16725.865863883268
       },
-      "positionTokens": 88258291.33165084
+      "naive": {
+        "totalUsd": 9342.997282763698,
+        "vsSellAllBps": 18828.905755425993,
+        "kept": {
+          "id": "1045afebfe",
+          "value": 93.42997282763697,
+          "source": {
+            "provider": "steward",
+            "endpoint": "core/backtest.naiveDcaKept",
+            "params": {
+              "inputs": ""
+            },
+            "fetchedAt": "2026-12-06T03:52:53.256Z"
+          },
+          "derivedFrom": [],
+          "unit": "pct",
+          "label": "Naive DCA, share of the bag kept (estimate)",
+          "estimate": true
+        }
+      },
+      "vsNaive": {
+        "text": "Naive DCA ahead by {{v:9b2a0887cf}}: Steward's caps left {{v:92a48af8c8}} of the bag unsold, valued at the end price {{v:da97974989}}, below Naive DCA's average sale price {{v:7c4a1b3671}}. Naive DCA sold {{v:b325fa004f}} of its {{v:ee966eecbf}} slices into hours where the slice was more than {{v:1c95e1b7a4}} of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that.",
+        "values": [
+          {
+            "id": "b325fa004f",
+            "value": 71,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveThinHours",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices over the volume share",
+            "estimate": true
+          },
+          {
+            "id": "ee966eecbf",
+            "value": 72,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveSlices",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "count",
+            "label": "Naive DCA slices",
+            "estimate": true
+          },
+          {
+            "id": "1c95e1b7a4",
+            "value": 10,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.maxParticipation",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Volume share cap",
+            "estimate": true
+          },
+          {
+            "id": "9b2a0887cf",
+            "value": 7.1968776416205245,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.vsNaiveGap",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Gap between Steward plan and Naive DCA",
+            "estimate": true
+          },
+          {
+            "id": "92a48af8c8",
+            "value": 99.22281823786696,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.planUnsoldShare",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "pct",
+            "label": "Share of the bag Steward left unsold",
+            "estimate": true
+          },
+          {
+            "id": "da97974989",
+            "value": 0.00010074162492968683,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.endPrice",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "price",
+            "label": "End price",
+            "estimate": true
+          },
+          {
+            "id": "7c4a1b3671",
+            "value": 0.00010866891368601774,
+            "source": {
+              "provider": "steward",
+              "endpoint": "core/backtest.naiveAvgPrice",
+              "params": {
+                "inputs": ""
+              },
+              "fetchedAt": "2026-12-06T03:52:53.256Z"
+            },
+            "derivedFrom": [],
+            "unit": "price",
+            "label": "Naive DCA average sale price",
+            "estimate": true
+          }
+        ]
+      },
+      "positionTokens": 85976724.76747927
     }
   ],
   "skipped": [
