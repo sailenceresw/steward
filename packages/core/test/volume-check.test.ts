@@ -185,5 +185,11 @@ describe("the plan page note", () => {
     expect(skipped).toMatchObject({ status: "unavailable", capUsd: null });
     expect(checkGrounding(skipped.note!.text, new Set())).toEqual({ ok: true });
     expect(planVolumeCheck(volumeConcentration(hour(12_000, 10_000, stats(55, 50))), [], at, "POOL")).toEqual({ status: "clear", capUsd: null, note: null });
+    // A busy pool whose ten pages cover two hours, and a pool that was quiet most of the day.
+    const busy = planVolumeCheck(volumeConcentration(hour(80_000, 10_000, stats(85, null, { coveredHours: 2, trades: 3000 }))), [], at, "POOL");
+    expect(busy.note!.text).toContain("trades too often to read a full day of trades");
+    const quiet = volumeConcentration(hour(80_000, 10_000, stats(3, 0)));
+    expect(quiet).toMatchObject({ status: "unavailable", missing: "quiet" });
+    expect(volumeConcentration(hour(80_000, 10_000, stats(85, null, { coveredHours: 1, trades: 3000 }))).detail).toContain("the 3000 trades read cover 1 full hour, fewer than");
   });
 });

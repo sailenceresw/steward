@@ -35,6 +35,7 @@ The volume concentration check, run on the same pools at 04:24 UTC the same day 
 - **24h median per hour:** unique traders counted per hour, with the median taken over the hours the trades fully cover. If the pages run out before 24 hours, only the hours after the oldest trade returned count. With fewer than 6 covered hours there is no median.
 - **24h median hourly volume:** the median volume of the main pool's last 24 full hourly candles (`/ohlcv/hour`), compared with the main pool's last-hour volume (`volume_usd.h1`). When the check flags, the volume share guard measures the tranche against the smaller of last hour volume (all pools) and this median, and a plan made at that moment caps every hour at it.
 - **Missing:** the check is skipped. The volume share guard's trail entry says "volume concentration check unavailable" with the reason, and the plan page says the check was skipped. The volume share limit still applies to last hour volume.
+- **Busy pools:** 10 pages are 3,000 trades. A pool with more than about 500 trades an hour fills them before 6 full hours, so the check is skipped there. ZEC on 6 December had about 1,550 trades in the last hour, and its 10 pages covered 1 full hour. The check is aimed at thin long-tail pools, where a few wallets can move the hourly volume. In busy pools the volume share limit alone applies.
 
 ### Liquidity change (LP pull alarm)
 

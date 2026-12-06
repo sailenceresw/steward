@@ -45,6 +45,8 @@ export type VolumeConcentration = {
   traderRatio: number | null;
   /** The volume budget cap when flagged: the 24h median hourly volume. */
   capUsd: number | null;
+  /** Why an unavailable check could not run. */
+  missing?: "volume" | "trades" | "coverage" | "quiet";
   detail: string;
 };
 
@@ -97,18 +99,21 @@ const x = (r: number) => `${r.toFixed(1)}x`;
  * not proof of it, so the wording only says the volume looks concentrated.
  */
 export function volumeConcentration(v: VolumeHour): VolumeConcentration {
-  const unavailable = (why: string): VolumeConcentration => ({
+  const unavailable = (missing: NonNullable<VolumeConcentration["missing"]>, why: string): VolumeConcentration => ({
     status: "unavailable",
     volumeRatio: null,
     traderRatio: null,
     capUsd: null,
+    missing,
     detail: `volume concentration check unavailable: ${why}; the volume share limit still applies to last hour volume`,
   });
-  if (v.volumeH1Usd === null || !v.medianHourlyVolumeUsd || v.medianHourlyVolumeUsd <= 0) return unavailable("no 24h median hourly volume for the main pool");
-  if (!v.traders) return unavailable(v.tradersMissing ?? "no unique-trader data");
-  if (!v.traders.medianHourlyTraders) {
-    return unavailable(`the trades returned cover ${v.traders.coveredHours} full hours, fewer than the ${MIN_MEDIAN_HOURS} needed for a median of unique traders`);
+  if (v.volumeH1Usd === null || !v.medianHourlyVolumeUsd || v.medianHourlyVolumeUsd <= 0) return unavailable("volume", "no 24h median hourly volume for the main pool");
+  if (!v.traders) return unavailable("trades", v.tradersMissing ?? "no unique-trader data");
+  if (v.traders.medianHourlyTraders === null) {
+    const hours = `${v.traders.coveredHours} full hour${v.traders.coveredHours === 1 ? "" : "s"}`;
+    return unavailable("coverage", `the ${v.traders.trades} trades read cover ${hours}, fewer than the ${MIN_MEDIAN_HOURS} needed for a median of unique traders`);
   }
+  if (v.traders.medianHourlyTraders === 0) return unavailable("quiet", "the median hour of the last day had no trades");
   const volumeRatio = v.volumeH1Usd / v.medianHourlyVolumeUsd;
   const traderRatio = v.traders.h1Traders / v.traders.medianHourlyTraders;
   const tradersNote = v.traders.h1Complete ? "" : ` (from the last ${v.traders.h1Trades} trades)`;
@@ -130,6 +135,13 @@ export function volumeBudgetUsd(lastHourVolumeUsd: number, check: VolumeConcentr
   return check?.status === "flag" && check.capUsd !== null ? Math.min(lastHourVolumeUsd, check.capUsd) : lastHourVolumeUsd;
 }
 
+const SKIPPED: Record<NonNullable<VolumeConcentration["missing"]>, string> = {
+  volume: "Coingecko has no recent hourly volume history for this pool",
+  trades: "Coingecko did not return this pool's trades",
+  coverage: "this pool trades too often to read a full day of trades within the page limit",
+  quiet: "at least half the hours of the last day had no trades in this pool",
+};
+
 /** What a plan records about the volume concentration check. `note` is null when the check was clear. */
 export type PlanVolumeCheck = { status: VolumeConcentration["status"]; capUsd: number | null; note: GroundedNote | null };
 
@@ -143,7 +155,7 @@ export function planVolumeCheck(c: VolumeConcentration, inputs: Array<Sourced<un
     return {
       status: "unavailable",
       capUsd: null,
-      note: { text: "Volume concentration check skipped: Coingecko did not return enough trade or volume history for this pool. The volume share limit still applies.", values: [] },
+      note: { text: `Volume concentration check skipped: ${SKIPPED[c.missing ?? "trades"]}. The volume share limit still applies.`, values: [] },
     };
   }
   const vr = derive("volumeCheck.volumeRatio", c.volumeRatio, inputs, at, { unit: "ratio", label: "Last hour volume over the median hour", key });
