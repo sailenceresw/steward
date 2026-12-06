@@ -8,7 +8,7 @@ Long Tail hackathon (Coingecko x Superteam), Trading & Financial Markets track.
 
 ## The problem
 
-A long-tail Solana token's chart price is not what you can sell it for. The chart is the last trade; selling a real position walks down a thin pool. We replayed one week for 14 long-tail tokens: selling a $10,000 bag in one swap would have lost more than half of it in 6 of them, with a median loss of 77% and 94% at worst. Portfolio trackers show the chart price, and swap UIs quote one size at one moment. Nobody tells a holder how big the gap is, how long a clean exit takes, or whether the biggest holders are already leaving.
+A long-tail Solana token's chart price is not what you can sell it for. The chart is the last trade; selling a real position walks down a thin pool. We replayed one week for 14 long-tail tokens: selling a $10,000 bag in one swap would have lost more than half of it in 6 of them, with a median loss of 82%. In the worst two, Jupiter would not quote the full size at all. Portfolio trackers show the chart price, and swap UIs quote one size at one moment. Nobody tells a holder how big the gap is, how long a clean exit takes, or whether the biggest holders are already leaving.
 
 ## What Steward does
 

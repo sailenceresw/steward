@@ -13,7 +13,7 @@ Before recording:
 
 **Screen:** home page, the hero and the gap chart under it.
 
-**Say:** "On a long-tail Solana token, the chart price is not what you can sell for. The chart is the last trade. Selling a real position walks down a thin pool. We replayed one week for fourteen long-tail tokens: selling ten thousand dollars in one swap would have lost more than half of it in six of them. The median loss was seventy-seven percent. Steward is an exit desk for that problem."
+**Say:** "On a long-tail Solana token, the chart price is not what you can sell for. The chart is the last trade. Selling a real position walks down a thin pool. We replayed one week for fourteen long-tail tokens: selling ten thousand dollars in one swap would have lost more than half of it in six of them. The median loss was eighty-two percent. Steward is an exit desk for that problem."
 
 ## 2. Exit report and the ladder (0:25 to 1:00)
 
@@ -45,8 +45,8 @@ Before recording:
 
 **Screen:** Results page, the summary and the table.
 
-**Say:** "Steward doesn't promise a better price. In the six pools where one swap lost most of the bag, the plan refused to dump. Where the pool could take it, the plan landed within about one and a half percent of selling at once. It stops you selling into a pool that can't take the size, and tells you before you try. Data by CoinGecko API. Steward."
+**Say:** "Steward doesn't promise a better price. In the six pools where one swap lost most of the bag, the plan refused to dump. Where the pool could take it, the plan landed close to selling in equal hourly slices, within about two percent. It stops you selling into a pool that can't take the size, and tells you before you try. Data by CoinGecko API. Steward."
 
 ---
 
-Figures used here come from `apps/web/data/results.json` (generated 3 December 2026) and are the same as the README's first paragraph. If that file is regenerated, update the numbers in blocks 1 and 6.
+Figures used here come from `apps/web/data/results.json` (generated 6 December 2026) and are the same as the README's first paragraph. If that file is regenerated, update the numbers in blocks 1 and 6.
