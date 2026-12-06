@@ -462,7 +462,7 @@ export function RunView({ initial, liveEnabled, alertsLink = null, prices = null
 
         {tab === "checks" ? (
           <div className="p-5">
-            <p className="text-sm text-muted">Before every sale, seven checks run in order. The first one that fails holds the sale back.</p>
+            <p className="text-sm text-muted">Before every sale, eight checks run in order. The first one that fails holds the sale back.</p>
             <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
               {Object.values(GUARD_NAMES).map((g, i, a) => (
                 <span key={g} className="inline-flex items-center gap-1.5">
@@ -488,8 +488,8 @@ export function RunView({ initial, liveEnabled, alertsLink = null, prices = null
                     {!g.result.pass ? <p className="mt-1.5 text-sm">{(g.result as any).reason}</p> : null}
                     <div className="mt-2 flex flex-wrap gap-1">
                       {g.trail.map((x) => (
-                        <span key={x.guard} title={x.detail} className={`chip ${x.pass ? "bg-panel text-muted" : "bg-bad-soft text-bad"}`}>
-                          {x.pass ? "✓" : "✕"} {blockName(x.guard)}
+                        <span key={x.guard} title={x.detail} className={`chip ${x.unavailable ? "bg-warn-soft text-warn" : x.pass ? "bg-panel text-muted" : "bg-bad-soft text-bad"}`}>
+                          {x.unavailable ? "?" : x.pass ? "✓" : "✕"} {blockName(x.guard)}
                         </span>
                       ))}
                     </div>

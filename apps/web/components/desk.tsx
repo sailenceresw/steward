@@ -84,7 +84,7 @@ const AGENTS = [
     Icon: BrainCircuit,
     name: "Supervisor",
     job: "Reads each tick and proposes continue, slow down, speed up, pause or abort.",
-    check: "Tighten only: it can never loosen your limits. Then all seven guards run.",
+    check: "Tighten only: it can never loosen your limits. Then all eight guards run.",
   },
   {
     Icon: ScrollText,

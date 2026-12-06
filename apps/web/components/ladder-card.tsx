@@ -178,7 +178,7 @@ export function LadderCard({ scanId, holding, limits }: { scanId: string; holdin
         <button className="btn btn-primary" disabled={busy || !valid} onClick={arm}>
           {busy ? <Spinner size={15} /> : <Rocket size={15} />} Arm {rungs.length} paper {rungs.length === 1 ? "rung" : "rungs"}
         </button>
-        <span className="text-xs text-faint">Each sale still passes all seven checks. Ladders run in paper mode.</span>
+        <span className="text-xs text-faint">Each sale still passes all eight checks. Ladders run in paper mode.</span>
       </div>
     </section>
   );

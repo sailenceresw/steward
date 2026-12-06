@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 const FLOW = [
   { n: "01", title: "Scan", text: "Real exit value from Jupiter quotes at your size, days to exit from hourly volume, holder race from top-holder flows." },
   { n: "02", title: "Plan", text: "Say the rule in plain English. Tranches go in the busiest hours, each capped by impact and share of volume." },
-  { n: "03", title: "Guard", text: "Every sale passes seven checks first: kill switch, deadline, price gap, floor, impact, volume share, holder alarm." },
+  { n: "03", title: "Guard", text: "Every sale passes eight checks first: kill switch, deadline, price gap, floor, impact, volume share, LP pull alarm, holder alarm." },
   { n: "04", title: "Fill", text: "Paper by default. Live needs your Phantom signature per tranche. Each fill is scored against the same-minute pool price." },
 ];
 
@@ -117,7 +117,7 @@ export default async function Home() {
       >
         <div className="space-y-2 text-sm text-muted">
           <p>
-            A sale moves through Steward like an order through a kitchen: the rule is the order, the plan splits it into portions, seven stations check each one, the grill fills it on
+            A sale moves through Steward like an order through a kitchen: the rule is the order, the plan splits it into portions, eight stations check each one, the grill fills it on
             Jupiter, and the quality check scores it against the pool.
           </p>
           <p className="text-xs text-faint">This is a real paper exit of {heroRun.steps[1]?.lines[0]?.split(":")[0] ?? "a token"} recorded on 5 December 2026 with live Coingecko and Jupiter data, played from its event log.</p>
