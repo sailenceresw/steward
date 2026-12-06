@@ -1,7 +1,8 @@
 import type { ImpactCurve } from "./impact";
 import { volumeProfile } from "./metrics";
 import { planExit, type ImpactModel } from "./planner";
-import type { Candle, LiquidityEvent, Mandate } from "./types";
+import { derive } from "./provenance";
+import type { Candle, LiquidityEvent, Mandate, Sourced, Unit } from "./types";
 
 export type BacktestInput = {
   mint: string;
@@ -21,7 +22,7 @@ export type BacktestInput = {
 };
 
 export type StrategyResult = {
-  name: "sell_all_now" | "steward_plan" | "hold";
+  name: "sell_all_now" | "steward_plan" | "naive_dca" | "hold";
   proceedsUsd: number;
   unsoldTokens: number;
   unsoldValueUsd: number;
@@ -37,6 +38,8 @@ export type BacktestResult = {
   depthSource: "liquidity_events" | "constant";
   strategies: StrategyResult[];
   replay: Array<{ at: string; plannedTokens: number; soldTokens: number; priceUsd: number; impactBps: number; proceedsUsd: number; hourVolumeUsd: number }>;
+  /** Naive DCA, hour by hour: one equal slice every hour from the start to the deadline. */
+  naiveReplay: Array<{ at: string; soldTokens: number; priceUsd: number; impactBps: number; proceedsUsd: number; hourVolumeUsd: number }>;
 };
 
 const HOUR = 3600;
@@ -121,6 +124,22 @@ export function backtest(input: BacktestInput): BacktestResult {
   }
   const unsold = P - sold;
 
+  // 4. Naive DCA: equal slices every hour from the start to the deadline. Each slice sells whatever
+  // the hour's volume, the pool depth or the impact, priced the same way as the Steward replay.
+  const slices = Math.max(1, Math.round(mandate.deadlineHours));
+  const slice = P / slices;
+  let naiveProceeds = 0;
+  const naiveReplay: BacktestResult["naiveReplay"] = [];
+  for (let i = 0; i < slices; i++) {
+    const ts = input.startTs + i * HOUR;
+    const c = candleAt.get(ts);
+    const price = input.vwapByHour?.[ts] ?? (c ? typical(c) : startPrice);
+    const imp = impactAt(slice, price, ts);
+    const got = slice * price * (1 - imp / 10_000);
+    naiveProceeds += got;
+    naiveReplay.push({ at: new Date(ts * 1000).toISOString(), soldTokens: slice, priceUsd: price, impactBps: imp, proceedsUsd: got, hourVolumeUsd: c ? c[5] : 0 });
+  }
+
   const mk = (name: StrategyResult["name"], proceedsUsd: number, unsoldTokens: number): StrategyResult => {
     const unsoldValueUsd = unsoldTokens * endPrice;
     const totalUsd = proceedsUsd + unsoldValueUsd;
@@ -137,15 +156,78 @@ export function backtest(input: BacktestInput): BacktestResult {
         : `No liquidity events were available for this pool, so pool depth is assumed constant. Treat impact figures as rough.`,
       `The Steward plan is built only from the seven days of volume before the start, then replayed hour by hour against the volume that actually traded; whatever an hour could not take under the caps is retried in the following hours, as the live runner does.`,
       `Tranche prices use the volume-weighted price of historical pool trades in that hour when available, otherwise the hour's typical price (high + low + close) / 3.`,
+      `Naive DCA splits the same amount into ${slices} equal hourly sales from the start to the deadline and sells each one whatever the hour's volume, the pool depth or the impact. Its sales are priced the same way as the Steward plan's.`,
+      `Impact comes from the quote curve and the pool depth only. A sale that is a large share of a quiet hour's trading is not charged anything extra for that, which flatters Naive DCA in thin hours.`,
       `Tokens left unsold at the deadline are valued at the end price, not at a realisable price.`,
       keep > 0 ? `Only the share named in the mandate is simulated; the rest of the position is ignored.` : `The whole position is simulated.`,
     ],
     startPriceUsd: startPrice,
     endPriceUsd: endPrice,
     depthSource: useEvents ? "liquidity_events" : "constant",
-    strategies: [mk("sell_all_now", sellAll, 0), mk("steward_plan", proceeds, unsold), mk("hold", 0, P)].map((s) =>
+    strategies: [mk("sell_all_now", sellAll, 0), mk("steward_plan", proceeds, unsold), mk("naive_dca", naiveProceeds, 0), mk("hold", 0, P)].map((s) =>
       s.name === "hold" ? { ...s, proceedsUsd: 0, unsoldTokens: P, unsoldValueUsd: hold, totalUsd: hold, vsSellAllBps: sellAll > 0 ? (hold / sellAll - 1) * 10_000 : 0 } : s,
     ),
     replay,
+    naiveReplay,
   };
+}
+
+export type GroundedNote = { text: string; values: Sourced<unknown>[] };
+
+/** Within this share of each other, the Steward plan and Naive DCA count as landing close. */
+export const NAIVE_CLOSE_PCT = 1;
+
+/**
+ * One plain sentence or two on why the Steward plan beat Naive DCA in a backtest, or did not.
+ * Every figure is a {{v:id}} reference to a value derived from the backtest result, so the note
+ * passes the grounding check. `at` is the time the result was made; `key` keeps ids apart per token.
+ */
+export function naiveDcaNote(r: BacktestResult, maxParticipationPct: number, at: string, key: string): GroundedNote {
+  const by = Object.fromEntries(r.strategies.map((s) => [s.name, s])) as Record<StrategyResult["name"], StrategyResult>;
+  const plan = by.steward_plan;
+  const naive = by.naive_dca;
+  const bag = by.hold.unsoldTokens;
+  const values: Sourced<unknown>[] = [];
+  const v = (fn: string, value: number, unit: Unit, label: string) => {
+    const s = derive(`backtest.${fn}`, value, [], at, { unit, label, key, estimate: true });
+    values.push(s);
+    return `{{v:${s.id}}}`;
+  };
+  const weighted = (rows: Array<{ soldTokens: number; priceUsd: number; impactBps: number }>) => {
+    const usd = rows.reduce((a, x) => a + x.soldTokens * x.priceUsd, 0);
+    return usd > 0 ? rows.reduce((a, x) => a + x.soldTokens * x.priceUsd * x.impactBps, 0) / usd : 0;
+  };
+  const sold = r.replay.filter((x) => x.soldTokens > 0);
+  const naiveTokens = r.naiveReplay.reduce((a, x) => a + x.soldTokens, 0);
+  const naiveAvgPrice = naiveTokens > 0 ? naive.proceedsUsd / naiveTokens : 0;
+  const thin = r.naiveReplay.filter((x) => x.soldTokens * x.priceUsd > (maxParticipationPct / 100) * x.hourVolumeUsd).length;
+  const unsoldShare = bag > 0 ? (100 * plan.unsoldTokens) / bag : 0;
+  const gapPct = naive.totalUsd > 0 ? (plan.totalUsd / naive.totalUsd - 1) * 100 : 0;
+
+  const thinLine =
+    thin > 0
+      ? ` Naive DCA sold ${v("naiveThinHours", thin, "count", "Naive DCA slices over the volume share")} of its ${v("naiveSlices", r.naiveReplay.length, "count", "Naive DCA slices")} slices into hours where the slice was more than ${v("maxParticipation", maxParticipationPct, "pct", "Volume share cap")} of trading, which Steward's volume-share cap refuses; the backtest does not charge extra for that.`
+      : "";
+
+  if (Math.abs(gapPct) < NAIVE_CLOSE_PCT) {
+    return {
+      text: `Close: the two land within ${v("vsNaiveGap", Math.abs(gapPct), "pct", "Gap between Steward plan and Naive DCA")} of each other. Steward sold in ${v("planTranches", sold.length, "count", "Steward tranches that sold")} tranches at ${v("planImpact", weighted(sold), "bps", "Steward average impact")} average impact, Naive DCA at ${v("naiveImpact", weighted(r.naiveReplay), "bps", "Naive DCA average impact")}.${thinLine}`,
+      values,
+    };
+  }
+  const gap = v("vsNaiveGap", Math.abs(gapPct), "pct", "Gap between Steward plan and Naive DCA");
+  if (gapPct > 0) {
+    // Steward ahead: either tokens it held back ended above Naive DCA's average price, or it paid less impact.
+    const held = unsoldShare >= 1 && r.endPriceUsd > naiveAvgPrice;
+    const text = held
+      ? `Steward ahead by ${gap}: its caps held back ${v("planUnsoldShare", unsoldShare, "pct", "Share of the bag Steward left unsold")} of the bag, and the end price ${v("endPrice", r.endPriceUsd, "price", "End price")} was above Naive DCA's average sale price ${v("naiveAvgPrice", naiveAvgPrice, "price", "Naive DCA average sale price")}.${thinLine}`
+      : `Steward ahead by ${gap}: it paid ${v("planImpact", weighted(sold), "bps", "Steward average impact")} average impact against ${v("naiveImpact", weighted(r.naiveReplay), "bps", "Naive DCA average impact")} for Naive DCA${r.depthSource === "liquidity_events" ? ", which kept selling while the pool was thinner" : ""}.${thinLine}`;
+    return { text, values };
+  }
+  // Naive DCA ahead: either Steward held tokens that lost value, or the small slices paid less impact.
+  const held = unsoldShare >= 1 && r.endPriceUsd < naiveAvgPrice;
+  const text = held
+    ? `Naive DCA ahead by ${gap}: Steward's caps left ${v("planUnsoldShare", unsoldShare, "pct", "Share of the bag Steward left unsold")} of the bag unsold, valued at the end price ${v("endPrice", r.endPriceUsd, "price", "End price")}, below Naive DCA's average sale price ${v("naiveAvgPrice", naiveAvgPrice, "price", "Naive DCA average sale price")}.${thinLine}`
+    : `Naive DCA ahead by ${gap}: its small hourly slices paid ${v("naiveImpact", weighted(r.naiveReplay), "bps", "Naive DCA average impact")} average impact against ${v("planImpact", weighted(sold), "bps", "Steward average impact")} for Steward's larger tranches.${thinLine}`;
+  return { text, values };
 }
