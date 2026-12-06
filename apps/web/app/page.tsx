@@ -290,7 +290,7 @@ export default async function Home() {
             <span className="block text-sm font-semibold">
               One swap would have lost over half in {crushed} of {results.rows.length} tokens
             </span>
-            <span className="block text-xs text-muted">Backtest of a ${Math.round(results.params.positionUsd).toLocaleString("en-US")} bag: one swap vs the Steward plan vs holding.</span>
+            <span className="block text-xs text-muted">Backtest of a ${Math.round(results.params.positionUsd).toLocaleString("en-US")} bag: one swap, the Steward plan, Naive DCA and holding.</span>
           </span>
         </span>
         <ArrowRight size={16} className="text-muted transition-transform group-hover:translate-x-0.5" />
@@ -302,7 +302,7 @@ export default async function Home() {
           </span>
           <span>
             <span className="block text-sm font-semibold">Backtest a token</span>
-            <span className="block text-xs text-muted">Replay the last weeks: sell everything at once, follow the plan, or hold. Labelled as estimates.</span>
+            <span className="block text-xs text-muted">Replay the last weeks: sell everything at once, follow the plan, sell in equal hourly slices, or hold. Labelled as estimates.</span>
           </span>
         </span>
         <ArrowRight size={16} className="text-muted transition-transform group-hover:translate-x-0.5" />

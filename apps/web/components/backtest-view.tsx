@@ -26,6 +26,7 @@ type Result = {
 const NAMES: Record<string, { title: string; text: string }> = {
   sell_all_now: { title: "Sell all at once", text: "One market sale at the start." },
   steward_plan: { title: "Steward plan", text: "Tranches in the busiest hours, within your limits." },
+  naive_dca: { title: "Naive DCA", text: "Equal hourly sales to the deadline, whatever the volume or impact." },
   hold: { title: "Hold to the deadline", text: "Do nothing and keep the tokens." },
 };
 
@@ -143,7 +144,7 @@ export function BacktestView({ initialMint, initialUsd }: { initialMint: string;
             </Badge>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {r.strategies.map((s) => {
               const isBest = s === winner;
               const n = NAMES[s.name] ?? { title: s.name, text: "" };

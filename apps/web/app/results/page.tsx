@@ -1,17 +1,23 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, FlaskConical, ShieldAlert, Target } from "lucide-react";
-import { formatValue } from "@steward/core";
-import data from "@/data/results.json";
+import { ArrowRight, FlaskConical, Scale, ShieldAlert, Target } from "lucide-react";
+import { formatValue, type GroundedNote, type Sourced } from "@steward/core";
+import raw from "@/data/results.json";
 import launchData from "@/data/launch-study.json";
 import type { LaunchStudy } from "@steward/engine";
 import { LedDot, Panel } from "@/components/desk";
 import { Badge, TokenAvatar } from "@/components/ui";
 import { CgCredit } from "@/components/cg-credit";
+import { Grounded, Val } from "@/components/val";
 
 export const metadata: Metadata = { title: "Results" };
 
-type Row = (typeof data.rows)[number];
+// A JSON import widens literal fields such as the provider to plain strings, so the stored values
+// are typed back to what the results script wrote.
+type RawRow = (typeof raw.rows)[number];
+type Row = Omit<RawRow, "naive" | "vsNaive"> & { naive: Omit<RawRow["naive"], "kept"> & { kept: Sourced<number> }; vsNaive: GroundedNote };
+const data = raw as unknown as Omit<typeof raw, "rows" | "vsNaive"> & { rows: Row[]; vsNaive: Record<"stewardAhead" | "naiveAhead" | "close", Sourced<number>> };
 
 /** A plan that sold almost all of the position counts as a finished exit. */
 const FINISHED_AT = 0.9;
@@ -50,11 +56,12 @@ export default function ResultsPage() {
         <p className="max-w-3xl text-sm leading-relaxed text-muted">
           We replayed the last week for {rows.length} long-tail Solana tokens: sell everything in one swap, follow the Steward plan ({formatValue(p.maxImpactBps / 100, "pct")}{" "}
           max impact, {formatValue(p.maxParticipationPct, "pct")} of hourly volume, {p.deadlineHours} hours), or hold. Steward does not promise a better price. It refuses to
-          sell into a pool that cannot take the size, and says how long a clean exit needs.
+          sell into a pool that cannot take the size, and says how long a clean exit needs. Each row also has Naive DCA: the same bag sold in equal hourly slices to the
+          deadline, whatever the volume, depth or impact, with a note on why Steward beat it or did not.
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <div className="card p-5">
           <div className="flex items-center gap-2 text-xs font-medium text-muted">
             <ShieldAlert size={14} className="text-bad" /> Thin pools
@@ -78,6 +85,18 @@ export default function ResultsPage() {
         </div>
         <div className="card p-5">
           <div className="flex items-center gap-2 text-xs font-medium text-muted">
+            <Scale size={14} className="text-accent" /> Against Naive DCA
+          </div>
+          <div className="mt-2 text-3xl font-semibold">
+            <Val v={data.vsNaive.stewardAhead} /> <span className="text-base font-normal text-muted">to</span> <Val v={data.vsNaive.naiveAhead} />
+          </div>
+          <p className="mt-1 text-xs text-muted">
+            tokens where the Steward plan came out ahead, and where Naive DCA did. <Val v={data.vsNaive.close} /> landed close to each other. The note under
+            each row says why.
+          </p>
+        </div>
+        <div className="card p-5">
+          <div className="flex items-center gap-2 text-xs font-medium text-muted">
             <FlaskConical size={14} className="text-accent" /> Reproduce it
           </div>
           <div className="num mt-2 rounded-md border border-line bg-panel-2 px-3 py-2 text-sm">pnpm results</div>
@@ -87,7 +106,7 @@ export default function ResultsPage() {
 
       <Panel title="Every token" icon={<FlaskConical size={13} />} right={<span className="font-mono text-[0.65rem] uppercase tracking-wider text-faint">share of {usd0(p.positionUsd)} kept</span>}>
         <div className="overflow-x-auto">
-          <table className="table min-w-[820px] num">
+          <table className="table min-w-[900px] num">
             <thead>
               <tr>
                 <th>Token</th>
@@ -95,6 +114,9 @@ export default function ResultsPage() {
                 <th className="!text-right">One swap</th>
                 <th className="!text-right">Plan sold</th>
                 <th className="!text-right">Plan total</th>
+                <th className="!text-right" title="The bag sold in equal hourly slices to the deadline, whatever the volume, depth or impact">
+                  Naive DCA
+                </th>
                 <th className="!text-right">Hold</th>
                 <th>What happened</th>
               </tr>
@@ -104,7 +126,8 @@ export default function ResultsPage() {
                 const one = kept(r.sellAll.totalUsd);
                 const sold = soldShare(r);
                 return (
-                  <tr key={r.mint}>
+                  <Fragment key={r.mint}>
+                  <tr className="[&>td]:border-b-0">
                     <td>
                       <span className="flex items-center gap-2.5">
                         <TokenAvatar symbol={r.symbol} mint={r.mint} size={24} />
@@ -112,9 +135,19 @@ export default function ResultsPage() {
                       </span>
                     </td>
                     <td className="text-muted">{r.band === "dead" ? "fell 70%+ in 30d" : r.band}</td>
-                    <td className={`text-right ${one < 50 ? "text-bad" : one < 95 ? "text-warn" : ""}`}>{formatValue(one, "pct")}</td>
+                    <td className={`text-right ${one < 50 ? "text-bad" : one < 95 ? "text-warn" : ""}`}>
+                      {formatValue(one, "pct")}
+                      {r.sellAll.quoted ? null : (
+                        <sup className="ml-0.5 text-faint" title="Jupiter would not quote the full size">
+                          *
+                        </sup>
+                      )}
+                    </td>
                     <td className="text-right">{formatValue(sold * 100, "pct")}</td>
                     <td className="text-right">{formatValue(kept(r.plan.totalUsd), "pct")}</td>
+                    <td className="text-right">
+                      <Val v={r.naive.kept} />
+                    </td>
                     <td className="text-right text-muted">{formatValue(kept(r.hold.totalUsd), "pct")}</td>
                     <td>
                       {sold >= FINISHED_AT ? (
@@ -126,6 +159,12 @@ export default function ResultsPage() {
                       )}
                     </td>
                   </tr>
+                  <tr>
+                    <td colSpan={8} className="!pt-0 font-sans text-xs leading-relaxed text-muted">
+                      <Grounded text={r.vsNaive.text} values={r.vsNaive.values} />
+                    </td>
+                  </tr>
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -136,6 +175,17 @@ export default function ResultsPage() {
           <p>
             One swap: what selling the whole bag at the start would have returned. Plan total: what the plan sold for, plus anything it did not sell valued at the last price,
             the same way Hold is valued. When the plan refused to dump, most of its total is unsold tokens, so it tracks Hold.
+          </p>
+          {rows.some((r) => !r.sellAll.quoted) ? (
+            <p>
+              * Jupiter would not quote the full size, so the one-swap figure is extrapolated from the largest quote it gave and capped at a total loss. Read it as &quot;the pool
+              could not take this sale&quot;, not as an exact loss.
+            </p>
+          ) : null}
+          <p>
+            Naive DCA: the same bag split into equal hourly sales from the start to the deadline, each sold whatever the hour&apos;s volume, the pool depth or the impact, and
+            priced the same way as the plan. The backtest charges impact from the quote curve and pool depth only, so a slice that is most of a quiet hour&apos;s trading costs
+            no extra here. That flatters Naive DCA in thin hours.
           </p>
           <p>
             Estimates. Past pool depth is scaled from liquidity events where CoinGecko tracks them and assumed constant otherwise. {data.skipped.length} sampled tokens had too little
