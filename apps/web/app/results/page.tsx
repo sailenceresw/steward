@@ -100,7 +100,7 @@ export default function ResultsPage() {
             <FlaskConical size={14} className="text-accent" /> Reproduce it
           </div>
           <div className="num mt-2 rounded-md border border-line bg-panel-2 px-3 py-2 text-sm">pnpm results</div>
-          <p className="mt-2 text-xs text-muted">Run on {data.generatedAt.slice(0, 10)}. CoinGecko hourly candles and today&apos;s Jupiter curve; the method is on the Method page.</p>
+          <p className="mt-2 text-xs text-muted">Run on {data.generatedAt.slice(0, 10)}. Coingecko hourly candles and today&apos;s Jupiter curve; the method is on the Method page.</p>
         </div>
       </div>
 
@@ -188,7 +188,7 @@ export default function ResultsPage() {
             no extra here. That flatters Naive DCA in thin hours.
           </p>
           <p>
-            Estimates. Past pool depth is scaled from liquidity events where CoinGecko tracks them and assumed constant otherwise. {data.skipped.length} sampled tokens had too little
+            Estimates. Past pool depth is scaled from liquidity events where Coingecko tracks them and assumed constant otherwise. {data.skipped.length} sampled tokens had too little
             history or no pool and are left out.
           </p>
         </div>

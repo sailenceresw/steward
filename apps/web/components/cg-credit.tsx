@@ -1,5 +1,5 @@
 /** The attribution every block of Coingecko-sourced figures carries. */
-export const CG_CREDIT = "Data by CoinGecko API";
+export const CG_CREDIT = "Data by Coingecko API";
 
 export function CgCredit({ className = "" }: { className?: string }) {
   return (

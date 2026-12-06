@@ -202,7 +202,7 @@ export default async function Home() {
               you that.
             </p>
           </div>
-          <p className="mt-3 font-mono text-[0.65rem] text-faint">Kill test run on 2 December 2026 with CoinGecko and Jupiter data.</p>
+          <p className="mt-3 font-mono text-[0.65rem] text-faint">Kill test run on 2 December 2026 with Coingecko and Jupiter data.</p>
         </Panel>
         <ActivityFeed items={activity} />
       </section>
