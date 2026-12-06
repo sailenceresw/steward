@@ -10,7 +10,7 @@ export const GUARD_NAMES: Record<string, string> = {
 };
 
 /** Reasons a sale can be held back outside the eight checks. */
-export const OTHER_BLOCKS: Record<string, string> = { minSize: "Under $1", jupiterOrder: "Jupiter order failed", slippageCeiling: "Slippage ceiling", launchCooldown: "Launch cooldown" };
+export const OTHER_BLOCKS: Record<string, string> = { minSize: "Under $1", jupiterOrder: "Jupiter order failed", slippageCeiling: "Slippage ceiling", launchCooldown: "Launch cooldown", allowance: "Allowance check" };
 
 export const blockName = (g: string) => GUARD_NAMES[g] ?? OTHER_BLOCKS[g] ?? g;
 

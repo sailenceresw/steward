@@ -33,13 +33,11 @@ import {
 import { ConflictError, getAdapters, pickMainPool, requiredSigners, signatureOfSignedTransaction, USDC_MINT, type Adapters, type EventStore, type PoolInfo } from "@steward/adapters";
 import { supervise } from "@steward/agents";
 import { finishedRunIds, previewPlan } from "./plan";
+import { flagRevokeNeeded, useAllowance } from "./allowance";
+import { appendLatest, loadRun } from "./run-store";
 import { holderAlarmNow } from "./report";
 
-export async function loadRun(runId: string): Promise<RunState> {
-  const events = await getAdapters().store.listRun(runId);
-  if (events.length === 0) throw new Error("Run not found");
-  return reduceRun(runId, events);
-}
+export { loadRun };
 
 /**
  * Writes the events of one decision. Each event takes the next position after the state the
@@ -62,21 +60,6 @@ class RunWriter {
   }
 }
 
-/** For writes that must not be lost (a user action, a confirmed fill): reload and retry on conflict. */
-async function appendLatest(runId: string, type: EventType, payload: (s: RunState) => unknown | null, tries = 5): Promise<RunState> {
-  const a = getAdapters();
-  for (let i = 0; ; i++) {
-    const s = await loadRun(runId);
-    const p = payload(s);
-    if (p === null) return s;
-    try {
-      await a.store.append({ run_id: runId, type, payload: p, position: s.version });
-      return loadRun(runId);
-    } catch (err) {
-      if (!(err instanceof ConflictError) || i >= tries - 1) throw err;
-    }
-  }
-}
 
 export type TickOutcome = { state: RunState; note: string };
 
@@ -247,12 +230,16 @@ async function creatorSales(a: Adapters, s: RunState) {
 }
 
 export async function tick(runId: string, opts: { force?: boolean } = {}): Promise<TickOutcome> {
+  let out: TickOutcome;
   try {
-    return await tickOnce(runId, opts);
+    out = await tickOnce(runId, opts);
   } catch (err) {
-    if (err instanceof ConflictError) return { state: await loadRun(runId), note: "the run changed while this tick was running (another tick or a control), so this tick stopped without acting" };
-    throw err;
+    if (!(err instanceof ConflictError)) throw err;
+    out = { state: await loadRun(runId), note: "the run changed while this tick was running (another tick or a control), so this tick stopped without acting" };
   }
+  // A run that stopped (finished, aborted, deadline) with an allowance in place asks the owner to revoke.
+  if (out.state.allowance && !out.state.allowance.revoked && !out.state.allowance.revokeNeeded) out = { ...out, state: await flagRevokeNeeded(runId) };
+  return out;
 }
 
 async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickOutcome> {
@@ -438,6 +425,27 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
       values: [snap.market, snap.probePrice, quote].filter(Boolean),
     });
     return done(`blocked by slippageCeiling${skipped ? "; tranche skipped and carried forward" : "; will retry next tick"}`);
+  }
+
+  // Allowance preview: the executor checks the sale against the onchain allowance and simulates its
+  // delegated transfer. A refusal holds the sale like a guard block. The fill below stays a paper fill.
+  if (m.mode === "paper" && s.allowance && !s.allowance.revoked) {
+    const use = await useAllowance(a, s, t.index, size, now);
+    if (!use.ok) {
+      const skipped = t.retries + 1 >= MAX_RETRIES && hasLater;
+      await w.append("guard_blocked", {
+        at: now,
+        trancheIndex: t.index,
+        result: { pass: false, guard: "allowance", reason: use.reason, action: "block" },
+        trail: [...trail, { guard: "allowance", pass: false, detail: use.reason }],
+        skipped,
+        retries: t.retries + 1,
+        sizeTokens: size,
+        values: [snap.market, snap.probePrice, quote].filter(Boolean),
+      });
+      return done(`blocked by allowance: ${use.reason}`);
+    }
+    await w.append("delegation_used", use.payload);
   }
 
   // 4a. Live mode: build the transaction for the user's wallet to sign. The app never holds a key.
@@ -683,14 +691,19 @@ export async function confirmBlink(runId: string, account: string, signature: st
 
 export async function control(runId: string, action: "kill" | "resume" | "ack_alarm" | "cancel_signature" | "finish"): Promise<RunState> {
   const now = new Date().toISOString();
-  if (action === "finish") return appendLatest(runId, "run_finished", (s) => (s.finished ? null : { at: now, reason: "stopped by user", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd }));
+  if (action === "finish") {
+    const s = await appendLatest(runId, "run_finished", (x) => (x.finished ? null : { at: now, reason: "stopped by user", soldTokens: x.soldTokens, proceedsUsd: x.proceedsUsd }));
+    return s.allowance && !s.allowance.revoked && !s.allowance.revokeNeeded ? flagRevokeNeeded(runId) : s;
+  }
   if (action === "cancel_signature") {
     const s = await loadRun(runId);
     const sub = s.lastSubmission;
     if (s.pendingSignature && sub && sub.trancheIndex === s.pendingSignature.trancheIndex && Date.now() - Date.parse(sub.at) < SUBMISSION_SETTLE_MS)
       throw new Error("A signed swap for this tranche was sent less than two minutes ago and could still land. Wait before skipping it.");
   }
-  return appendLatest(runId, "run_control", () => ({ at: now, action }));
+  const s = await appendLatest(runId, "run_control", () => ({ at: now, action }));
+  // The kill switch stops the executor at once; the owner is asked to revoke.
+  return s.allowance && !s.allowance.revoked && !s.allowance.revokeNeeded ? flagRevokeNeeded(runId) : s;
 }
 
 /** Hourly job: ticks every run that is not finished, however old. */

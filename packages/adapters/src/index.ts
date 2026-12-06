@@ -8,7 +8,9 @@ export * from "./store";
 export * from "./telegram";
 export * from "./stonkfun";
 export * from "./ratelimit";
+export * from "./allowance";
 
+import { AllowanceGateway, DEVNET_RPC_URL } from "./allowance";
 import { CoingeckoGateway } from "./coingecko";
 import { loadConfig, type StewardConfig } from "./env";
 import { JupiterClient } from "./jupiter";
@@ -28,6 +30,8 @@ export type Adapters = {
   telegram: TelegramClient | null;
   /** Launch records from StonkFun. Null when turned off. */
   stonkfun: StonkFunClient | null;
+  /** Allowance preview: cluster reads, sends and the executor. Starting an allowance still needs the flag. */
+  allowance: AllowanceGateway;
 };
 
 const g = globalThis as unknown as { __stewardAdapters?: Adapters };
@@ -45,6 +49,7 @@ export function getAdapters(): Adapters {
     store: createStore(config),
     telegram: config.telegramBotToken ? new TelegramClient(config.telegramBotToken) : null,
     stonkfun: config.stonkfunBaseUrl ? new StonkFunClient(config.stonkfunBaseUrl) : null,
+    allowance: new AllowanceGateway(config.allowance, { devnet: config.allowanceRpcUrl ?? DEVNET_RPC_URL, mainnet: config.solanaRpcUrl }, () => process.env.STEWARD_EXECUTOR_KEY ?? null),
   };
   return g.__stewardAdapters;
 }

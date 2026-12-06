@@ -125,6 +125,11 @@ Paste any public Solana address on the home page (or connect Phantom) and build 
 | `CRON_SECRET` | hourly tick endpoint | any long random string |
 | `STEWARD_ENABLE_LIVE` | live mode | off unless set to `true` |
 | `STEWARD_SCHEDULE_SECRET` | schedule obfuscation | any long random string; without it sales keep their planned hours and sizes |
+| `STEWARD_ENABLE_ALLOWANCE` | allowance preview | off unless set to `true` |
+| `STEWARD_ALLOWANCE_CLUSTER` | allowance preview | `devnet` by default; mainnet is refused unless this is exactly `mainnet-beta` |
+| `STEWARD_ALLOWANCE_MAX_USD` | allowance preview | dollar cap on one allowance, default 100 |
+| `STEWARD_EXECUTOR_KEY` | allowance preview | server only: the executor keypair (JSON array or base58). Never logged, never sent to the browser, never in the event log |
+| `STEWARD_ALLOWANCE_RPC_URL` | allowance preview | devnet RPC, default `https://api.devnet.solana.com` |
 | `STONKFUN_ENABLED` | StonkFun launch records | on by default, no key; `false` turns it off |
 
 </details>
@@ -367,6 +372,16 @@ These are two different problems, and Steward treats them separately.
 - **Small sales.** The impact cap and the volume share limit keep each sale small next to the pool, so there is little to take from any single one.
 
 None of this makes a sale immune. A sale can still lose up to the slippage it allows.
+
+## Coming next (devnet preview)
+
+**Scoped allowance.** Not a core feature yet, and off unless `STEWARD_ENABLE_ALLOWANCE=true`. It runs on devnet unless `STEWARD_ALLOWANCE_CLUSTER` is exactly `mainnet-beta`, and the run page marks it "Preview" either way. What it does today (`packages/core/src/allowance.ts`, `packages/engine/src/allowance.ts`):
+
+- On a paper run, your wallet signs one `approveChecked` for the run's mint, the exact amount left to sell and the mint's decimals, with the Steward executor as delegate. Token-2022 mints get the Token-2022 program id. The server checks the signed transaction is exactly that instruction before sending it, and records the allowance only once the chain shows it. On devnet you can give a test mint with the same decimals, since mainnet mints do not exist there.
+- The allowance is refused above `STEWARD_ALLOWANCE_MAX_USD` (default $100) at the plan price.
+- Each sale still passes every guard. The executor then reads the token account on chain, refuses a sale above the remaining allowance or the delegated amount, and simulates a delegated `transferChecked` signed with `STEWARD_EXECUTOR_KEY` whose output is your own token account. Nothing is sent with the executor key: the sale is recorded as a paper fill, priced from the live Jupiter quote. A real delegated swap is the part still to come.
+- When the run finishes, aborts, hits its deadline or the kill switch fires, the executor stops for good and the run shows "Press Revoke to remove the allowance". Only your wallet can revoke, from the Revoke button on the run page.
+- Events: `delegation_approved`, `delegation_used` (with the amount left), `delegation_revoked`, `delegation_revoke_needed`. A Supabase store needs migration `0007_allowance_events.sql` first.
 
 ## Kill test
 

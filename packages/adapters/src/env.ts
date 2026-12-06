@@ -1,3 +1,5 @@
+import { allowanceFlags, type AllowanceFlags } from "@steward/core";
+
 export type StewardConfig = {
   coingeckoApiKey: string | null;
   coingeckoBaseUrl: string;
@@ -26,6 +28,10 @@ export type StewardConfig = {
   stonkfunBaseUrl: string | null;
   /** Key for the schedule obfuscation seeds. Server side only, never logged. Null turns obfuscation off. */
   scheduleSecret: string | null;
+  /** Scoped allowance preview flags. The executor key is not here: only the allowance gateway reads it. */
+  allowance: AllowanceFlags;
+  /** RPC for the allowance cluster when it is devnet. Mainnet-beta uses SOLANA_RPC_URL. */
+  allowanceRpcUrl: string | null;
 };
 
 function opt(name: string): string | null {
@@ -66,6 +72,8 @@ export function loadConfig(): StewardConfig {
     telegramBotUsername: opt("TELEGRAM_BOT_USERNAME")?.replace(/^@/, "") ?? null,
     telegramWebhookSecret: opt("TELEGRAM_WEBHOOK_SECRET"),
     scheduleSecret: opt("STEWARD_SCHEDULE_SECRET"),
+    allowance: allowanceFlags({ enable: opt("STEWARD_ENABLE_ALLOWANCE"), cluster: opt("STEWARD_ALLOWANCE_CLUSTER"), maxUsd: opt("STEWARD_ALLOWANCE_MAX_USD") }),
+    allowanceRpcUrl: opt("STEWARD_ALLOWANCE_RPC_URL"),
     stonkfunBaseUrl: opt("STONKFUN_ENABLED") === "false" ? null : (opt("STONKFUN_API_URL") ?? "https://www.stonkfun.xyz/api/public/v1"),
   };
 }
