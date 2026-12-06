@@ -11,6 +11,10 @@ export type OrderResponse = {
   router?: string;
   swapType?: string;
   feeBps?: number;
+  /** Jupiter's slippage for this order: its automatic estimate, or the value passed in. */
+  slippageBps?: number;
+  /** Minimum output after slippage, in the output token's smallest unit. */
+  otherAmountThreshold?: string;
   transaction: string | null;
   requestId: string;
   errorCode?: number;
@@ -80,6 +84,7 @@ export class JupiterClient {
       jupiterImpactPct: typeof o.priceImpact === "number" ? o.priceImpact : o.priceImpactPct ? Number(o.priceImpactPct) * 100 : null,
       router: o.router ?? o.swapType ?? "unknown",
       feeBps: o.feeBps ?? 0,
+      slippageBps: typeof o.slippageBps === "number" ? o.slippageBps : null,
     };
     return sourced(q, source, "outAmount", { unit: "usd", label: label ?? "Jupiter quote" });
   }

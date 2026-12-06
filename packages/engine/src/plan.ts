@@ -1,8 +1,10 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   curveFromReport,
+  obfuscateSchedule,
   planExit,
   planVolumeCheck,
+  slotCapTokens,
   validateMandate,
   volumeConcentration,
   type ExitPlan,
@@ -15,6 +17,7 @@ import {
 } from "@steward/core";
 import { getAdapters } from "@steward/adapters";
 import { getReport } from "./report";
+import { scheduleSeeds } from "./schedule";
 
 export type PlanPreview = { plan: ExitPlan; context: PlanContext; holding: HoldingReport };
 
@@ -47,8 +50,11 @@ async function checkPlanVolume(holding: HoldingReport, poolAddress: string, now:
   }
 }
 
-/** Builds a plan from a stored exit report without writing anything. */
-export async function previewPlan(scanId: string, mandate: Mandate, now = new Date().toISOString(), opts: { priceUsd?: number } = {}): Promise<PlanPreview> {
+/**
+ * Builds a plan from a stored exit report without writing anything. With a run id, the tranche
+ * times and sizes are moved by schedule obfuscation, seeded from the server's schedule secret.
+ */
+export async function previewPlan(scanId: string, mandate: Mandate, now = new Date().toISOString(), opts: { priceUsd?: number; runId?: string } = {}): Promise<PlanPreview> {
   const v = validateMandate(mandate);
   if (!v.ok) throw new Error(`Mandate is not valid: ${v.failures.join("; ")}`);
   const report = await getReport(scanId);
@@ -62,7 +68,7 @@ export async function previewPlan(scanId: string, mandate: Mandate, now = new Da
   // A trigger plans at the price when it fires, not the price when the report was built.
   const priceUsd = opts.priceUsd && opts.priceUsd > 0 ? opts.priceUsd : holding.values.price.value;
   const volumeCheck = await checkPlanVolume(holding, holding.poolAddress, now);
-  const plan = planExit({
+  const input = {
     mandate,
     positionTokens: holding.values.balance.value,
     priceUsd,
@@ -71,7 +77,26 @@ export async function previewPlan(scanId: string, mandate: Mandate, now = new Da
     now,
     poolAddress: holding.poolAddress,
     volumeCapUsd: volumeCheck.capUsd,
-  });
+  };
+  const planned = planExit(input);
+  let plan = planned;
+  let schedule: PlanContext["schedule"] = null;
+  if (opts.runId) {
+    const secret = getAdapters().config.scheduleSecret;
+    if (!secret) schedule = { obfuscated: false, note: "Schedule obfuscation is off: STEWARD_SCHEDULE_SECRET is not set on this server, so sales run at their planned hours and sizes." };
+    else {
+      const tranches = obfuscateSchedule({
+        tranches: planned.tranches,
+        seeds: scheduleSeeds(secret, opts.runId, planned.tranches.length),
+        nowMs: Date.parse(now),
+        deadlineMs: Date.parse(planned.deadline),
+        capTokensAt: (ms) => slotCapTokens(input, ms),
+        impactAt: (tokens) => curve.impactAt(tokens),
+      });
+      plan = { ...planned, tranches };
+      schedule = { obfuscated: true, note: "Each sale moved 7 to 12 minutes from its planned hour and its size varied by up to 10%, within the same limits, so its timing is hard to predict." };
+    }
+  }
   const context: PlanContext = {
     wallet: report.wallet,
     symbol: holding.symbol,
@@ -86,6 +111,7 @@ export async function previewPlan(scanId: string, mandate: Mandate, now = new Da
     evidence: holding.evidence,
     tax: holding.tax ?? null,
     volumeCheck,
+    schedule,
   };
   return { plan, context, holding };
 }
@@ -119,9 +145,9 @@ export async function createRun(args: {
 }): Promise<{ runId: string; ownerToken: string; preview: PlanPreview }> {
   const a = getAdapters();
   if (args.mandate.mode === "live" && !a.config.enableLive) throw new Error("Live mode is turned off on this server. Set STEWARD_ENABLE_LIVE=true to allow it.");
-  const preview = await previewPlan(args.scanId, args.mandate);
-  if (preview.plan.tranches.length === 0) throw new Error("The plan has no tranches: volume is too thin for these limits. Loosen the limits or extend the deadline.");
   const runId = randomUUID();
+  const preview = await previewPlan(args.scanId, args.mandate, new Date().toISOString(), { runId });
+  if (preview.plan.tranches.length === 0) throw new Error("The plan has no tranches: volume is too thin for these limits. Loosen the limits or extend the deadline.");
   const ownerToken = args.ownerToken ?? newOwnerToken();
   await a.store.append({
     run_id: runId,
