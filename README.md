@@ -198,6 +198,8 @@ StonkFun is a Solana launchpad where every coin pairs with a quote asset of the 
 
 StonkFun supplies only the launch record. Prices, volume, holders and timing still come from Coingecko, and price impact from Jupiter. Calls queue under StonkFun's 60 a minute limit and are cached for five minutes. Set `STONKFUN_ENABLED=false` to turn the lookups off.
 
+**Launch cooldown.** A token that graduated from the StonkFun bonding curve less than 20 minutes ago trades in a pool whose price and depth are still settling. Scheduled sales on it are held back and logged as "Launch cooldown" until the pool has traded for 20 minutes. The wait does not use up a sale's retries. A fired stop-loss (a price stop or a trailing stop) overrides it and sells at once. The graduation time comes from StonkFun's launch record.
+
 ### How fast exits close on new launches
 
 `pnpm launch-study` takes the StonkFun launches of the last 30 days that graduated to a pool, spreads a sample of up to 60 across the month, and follows each through its main pool's hourly candles on Coingecko. For every hour it asks whether a $1,000 position could be sold within 24 hours at 10% of the pool's volume. The exit "closes" at the last hour the answer was yes. It writes `apps/web/data/launch-study.json`, which the Results page shows: how many closed within a day and a week, how many never opened, the median time open and the median fall from peak. The core function (`exitWindow` in `packages/core/src/launch-study.ts`) is pure and tested. All flags are optional: `--days`, `--max`, `--usd`, `--share`, `--window`.

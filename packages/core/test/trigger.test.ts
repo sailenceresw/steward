@@ -15,7 +15,7 @@ describe("exit triggers", () => {
 
   it("fires on the holder alarm, and never on an unknown holder check", () => {
     const t = { onHolderAlarm: true, watchHours: 24 };
-    expect(triggerDecision(t, { ...obs, holderFlagged: true, holderDeltaPp: -3.2 })).toEqual({ fire: true, reason: "top holders cut their share by 3.20 pp in seven days" });
+    expect(triggerDecision(t, { ...obs, holderFlagged: true, holderDeltaPp: -3.2 })).toEqual({ fire: true, kind: "holders", reason: "top holders cut their share by 3.20 pp in seven days" });
     expect(triggerDecision(t, { ...obs, holderFlagged: null }).fire).toBe(false);
   });
 
@@ -78,6 +78,7 @@ describe("creator wallet trigger", () => {
     const base = { ...obs, marketPriceUsd: null, probePriceUsd: null };
     expect(triggerDecision(t, { ...base, devSale: { wallet: dev, usd: 120, tokens: 2000, trades: 2, lastTx: "NEWTXHASH123" } })).toEqual({
       fire: true,
+      kind: "dev",
       reason: "the creator wallet 6RKs…Q7WC sold $120.00 of it in 2 swaps since the run was armed, latest NEWTXHAS…",
     });
     expect(triggerDecision(t, { ...base, devSale: { wallet: dev, usd: 40, tokens: 10, trades: 1, lastTx: "T" } }).fire).toBe(false);

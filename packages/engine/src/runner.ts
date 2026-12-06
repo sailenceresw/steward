@@ -8,11 +8,13 @@ import {
   guardChain,
   isArmed,
   isRunComplete,
+  launchCooldown,
   MAX_RETRIES,
   nextDueTranche,
   quoteNetFactor,
   realizedImpactBps,
   SLIPPAGE_CEILING_BPS,
+  STOP_LOSS_KINDS,
   slippageFor,
   reduceRun,
   remainingTokens,
@@ -194,7 +196,7 @@ async function watchTrigger(runId: string, s: RunState, w: RunWriter, now: strin
     await w.append("run_finished", { at: now, reason: `trigger fired (${d.reason}) but no exit could be planned: ${why}`, soldTokens: 0, proceedsUsd: 0 });
     return done(`trigger fired but no exit could be planned: ${why}`);
   }
-  await w.append("plan_created", { plan: fresh.plan, context: fresh.context, triggered: { at: now, reason: d.reason, values } });
+  await w.append("plan_created", { plan: fresh.plan, context: fresh.context, triggered: { at: now, reason: d.reason, ...(d.kind ? { kind: d.kind } : {}), values } });
   // Selling when holders leave is what this trigger asked for, so the holder alarm guard does not pause it again.
   if (t.onHolderAlarm && obs.holderFlagged) {
     await w.append("run_control", { at: now, action: "ack_alarm", by: "trigger" });
@@ -353,6 +355,23 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
     s = await loadRun(runId);
     if (isRunComplete(s)) await w.append("run_finished", { at: now, reason: "all tranches done", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd });
     return done(`${reason}; skipped${hasLater ? " and carried forward" : ""}`);
+  }
+  // A pool that graduated from the StonkFun bonding curve minutes ago is still settling. Hold the
+  // sale until it has traded for 20 minutes, unless a stop-loss fired. Not counted as a retry.
+  const cool = launchCooldown({ graduatedAt: ctx.graduatedAt, now, stopLossFired: STOP_LOSS_KINDS.has(s.triggered?.kind ?? "") });
+  if (cool.block) {
+    await w.append("guard_blocked", {
+      at: now,
+      trancheIndex: t.index,
+      result: { pass: false, guard: "launchCooldown", reason: cool.detail, action: "block" },
+      trail: [{ guard: "launchCooldown", pass: false, detail: cool.detail }],
+      skipped: false,
+      retries: t.retries,
+      countsAsRetry: false,
+      sizeTokens: size,
+      values: [],
+    });
+    return done("blocked by launchCooldown; will retry next tick");
   }
   const quote = await a.jupiter.quoteSell(m.tokenMint, size, ctx.decimals, "Jupiter quote, this tranche");
   const freshPrice = quote ? quote.value.outUsd / quote.value.inTokens : null;
