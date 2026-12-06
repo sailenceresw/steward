@@ -2,8 +2,8 @@ import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, FlaskConical, Scale, ShieldAlert, Target } from "lucide-react";
-import { formatValue } from "@steward/core";
-import data from "@/data/results.json";
+import { formatValue, type GroundedNote, type Sourced } from "@steward/core";
+import raw from "@/data/results.json";
 import launchData from "@/data/launch-study.json";
 import type { LaunchStudy } from "@steward/engine";
 import { LedDot, Panel } from "@/components/desk";
@@ -13,7 +13,11 @@ import { Grounded, Val } from "@/components/val";
 
 export const metadata: Metadata = { title: "Results" };
 
-type Row = (typeof data.rows)[number];
+// A JSON import widens literal fields such as the provider to plain strings, so the stored values
+// are typed back to what the results script wrote.
+type RawRow = (typeof raw.rows)[number];
+type Row = Omit<RawRow, "naive" | "vsNaive"> & { naive: Omit<RawRow["naive"], "kept"> & { kept: Sourced<number> }; vsNaive: GroundedNote };
+const data = raw as unknown as Omit<typeof raw, "rows" | "vsNaive"> & { rows: Row[]; vsNaive: Record<"stewardAhead" | "naiveAhead" | "close", Sourced<number>> };
 
 /** A plan that sold almost all of the position counts as a finished exit. */
 const FINISHED_AT = 0.9;
