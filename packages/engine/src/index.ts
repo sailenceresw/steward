@@ -13,3 +13,4 @@ export * from "./launch-study";
 export * from "./ladder";
 export * from "./cleanup";
 export * from "./schedule";
+export * from "./allowance";
