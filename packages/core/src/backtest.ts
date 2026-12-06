@@ -36,6 +36,11 @@ export type BacktestResult = {
   startPriceUsd: number;
   endPriceUsd: number;
   depthSource: "liquidity_events" | "constant";
+  /**
+   * False when selling everything at once is larger than the largest Jupiter quote. Its impact is then
+   * extrapolated from that quote and capped at 100%, so the sell-all figure is a bound, not a quote.
+   */
+  sellAllQuoted: boolean;
   strategies: StrategyResult[];
   replay: Array<{ at: string; plannedTokens: number; soldTokens: number; priceUsd: number; impactBps: number; proceedsUsd: number; hourVolumeUsd: number }>;
   /** Naive DCA, hour by hour: one equal slice every hour from the start to the deadline. */
@@ -81,6 +86,7 @@ export function backtest(input: BacktestInput): BacktestResult {
 
   // 1. Sell everything at the start.
   const sellAllImpact = impactAt(P, startPrice, input.startTs);
+  const sellAllQuoted = ((P * startPrice) / priceNowUsd) * depthFactor(input.startTs) <= curveNow.maxQuotedTokens;
   const sellAll = P * startPrice * (1 - sellAllImpact / 10_000);
 
   // 2. Hold to the deadline.
@@ -164,6 +170,7 @@ export function backtest(input: BacktestInput): BacktestResult {
     startPriceUsd: startPrice,
     endPriceUsd: endPrice,
     depthSource: useEvents ? "liquidity_events" : "constant",
+    sellAllQuoted,
     strategies: [mk("sell_all_now", sellAll, 0), mk("steward_plan", proceeds, unsold), mk("naive_dca", naiveProceeds, 0), mk("hold", 0, P)].map((s) =>
       s.name === "hold" ? { ...s, proceedsUsd: 0, unsoldTokens: P, unsoldValueUsd: hold, totalUsd: hold, vsSellAllBps: sellAll > 0 ? (hold / sellAll - 1) * 10_000 : 0 } : s,
     ),

@@ -86,3 +86,14 @@ describe("Naive DCA benchmark", () => {
     expect(naiveDcaNote(r, 10, AT, "A").values[0].id).not.toBe(naiveDcaNote(r, 10, AT, "B").values[0].id);
   });
 });
+
+describe("sell-all quote check", () => {
+  it("says when selling everything at once is past the largest quote", () => {
+    // The curve's largest quote is 1,000 tokens.
+    expect(run(candles(() => ({ price: 1, volume: 10_000 })), 1000).sellAllQuoted).toBe(true);
+    const big = run(candles(() => ({ price: 1, volume: 10_000 })), 20_000);
+    expect(big.sellAllQuoted).toBe(false);
+    // Extrapolated impact is capped, so the bound can reach a total loss.
+    expect(big.strategies.find((s) => s.name === "sell_all_now")!.totalUsd).toBe(0);
+  });
+});
