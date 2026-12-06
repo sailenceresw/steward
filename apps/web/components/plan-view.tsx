@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BellRing, CalendarClock, ChevronDown, FileText, MessageSquareText, Rocket, ShieldCheck, Wand2 } from "lucide-react";
-import { describeTrigger, formatValue, type ExitPlan, type HoldingReport, type Mandate } from "@steward/core";
+import { describeTrigger, formatValue, type ExitPlan, type HoldingReport, type Mandate, type PlanVolumeCheck } from "@steward/core";
 import { saveRunToken } from "@/lib/run-token";
 import { LadderCard } from "./ladder-card";
 import { Timeline } from "./timeline";
 import { Badge, Banner, Spinner, Stepper, TokenAvatar, utc } from "./ui";
-import { Val } from "./val";
+import { Grounded, Val } from "./val";
 
 const EXAMPLES = [
   "get out of {S} within 3 days, never lose more than 2% to impact",
@@ -67,6 +67,7 @@ export function PlanView({ scanId, holding, liveEnabled }: { scanId: string; hol
   const [edited, setEdited] = useState(true);
   const [mandate, setMandate] = useState<Mandate>({ tokenMint: holding.mint, sellFraction: 1, deadlineHours: 72, maxImpactBps: 200, maxParticipationPct: 10, mode: "paper" });
   const [plan, setPlan] = useState<ExitPlan | null>(null);
+  const [volumeCheck, setVolumeCheck] = useState<PlanVolumeCheck | null>(null);
   const [planning, setPlanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showTable, setShowTable] = useState(false);
@@ -88,10 +89,12 @@ export function PlanView({ scanId, holding, liveEnabled }: { scanId: string; hol
         const r = await call("/api/plan/preview", { scanId, mandate });
         if (id !== req.current) return;
         setPlan(r.plan);
+        setVolumeCheck(r.context?.volumeCheck ?? null);
         setError(null);
       } catch (e) {
         if (id !== req.current) return;
         setPlan(null);
+        setVolumeCheck(null);
         setError((e as Error).message);
       } finally {
         if (id === req.current) setPlanning(false);
@@ -521,6 +524,17 @@ export function PlanView({ scanId, holding, liveEnabled }: { scanId: string; hol
                     <Banner tone="warn" title="Not enough time for these limits">
                       {formatValue(plan.shortfallTokens, "tokens")} {holding.symbol} would be left at the deadline. Give it more time or allow a bigger share of volume.
                     </Banner>
+                  ) : null}
+                  {volumeCheck?.note ? (
+                    volumeCheck.status === "flag" ? (
+                      <Banner tone="warn" title="Volume capped">
+                        <Grounded text={volumeCheck.note.text} values={volumeCheck.note.values} />
+                      </Banner>
+                    ) : (
+                      <p className="text-[0.7rem] text-faint">
+                        <Grounded text={volumeCheck.note.text} values={volumeCheck.note.values} />
+                      </p>
+                    )
                   ) : null}
                   {plan.tranches.length === 0 ? <Banner tone="bad" title="No sales fit these limits">Volume is too thin. Loosen a limit or extend the deadline.</Banner> : null}
                 </>
