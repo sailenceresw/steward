@@ -1,4 +1,4 @@
-import { formatValue } from "@steward/core";
+import { formatValue, publicRunState, saleWindow } from "@steward/core";
 import { getAdapters } from "@steward/adapters";
 import { issueBlink, loadRun } from "@steward/engine";
 import { ApiError, rateLimit, SOLANA_ADDRESS } from "@/lib/api";
@@ -15,14 +15,15 @@ export const OPTIONS = actionOptions;
 /** The Blink card for a run: progress, and a sign button when a live tranche can be sent. */
 export const GET = handleAction(async (req: Request, ctx: Ctx) => {
   const { runId } = await ctx.params;
-  const s = await loadRun(runId);
+  const now = new Date().toISOString();
+  const s = publicRunState(await loadRun(runId), now);
   if (!s.mandate || !s.context || !s.plan) throw new ApiError(404, "Run not found");
   const origin = originOf(req);
   const pct = s.plan.targetTokens > 0 ? (100 * s.soldTokens) / s.plan.targetTokens : 0;
   const next = s.tranches.filter((t) => t.status === "pending" || t.status === "blocked").sort((a, b) => a.at.localeCompare(b.at))[0];
   const description = [
     `Sold ${formatValue(pct, "pct")} of the target over ${s.fills.length} ${s.fills.length === 1 ? "sale" : "sales"} for ${formatValue(s.proceedsUsd, "usd")}.`,
-    s.finished ? `Finished: ${s.finished.reason}.` : next ? `Next sale #${next.index + 1} at ${next.at.slice(0, 16).replace("T", " ")} UTC.` : "",
+    s.finished ? `Finished: ${s.finished.reason}.` : next ? `Next sale #${next.index + 1} ${saleWindow(next.at, now)}.` : "",
     "Every sale passes eight safety checks first. Steward never holds your key.",
   ]
     .filter(Boolean)

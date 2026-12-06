@@ -40,13 +40,26 @@ export function ceilToHour(iso: string): number {
   return Math.ceil(t / HOUR) * HOUR;
 }
 
+/** Typical volume for the hour containing `tMs`, capped by `volumeCapUsd` when set. */
+export function slotVolumeUsd(input: Pick<PlanInput, "profile" | "volumeCapUsd">, tMs: number): number {
+  const typical = input.profile.hourlyUsd[new Date(tMs).getUTCHours()] ?? 0;
+  return input.volumeCapUsd != null ? Math.min(typical, input.volumeCapUsd) : typical;
+}
+
+/** The most one tranche at `tMs` may sell: the smaller of the impact cap and the volume share of that hour. */
+export function slotCapTokens(input: Pick<PlanInput, "mandate" | "priceUsd" | "impact" | "profile" | "volumeCapUsd">, tMs: number): number {
+  const impactCapTokens = Math.max(0, input.impact.maxTokensForImpact(input.mandate.maxImpactBps));
+  const partTokens = input.priceUsd > 0 ? ((input.mandate.maxParticipationPct / 100) * slotVolumeUsd(input, tMs)) / input.priceUsd : 0;
+  return Math.max(0, Math.min(impactCapTokens, partTokens));
+}
+
 /**
  * Sizes and schedules an exit. Each hourly slot before the deadline can take
  * the smaller of the impact-capped size and a share of that hour's typical volume.
  * The busiest slots are filled first; tranches come back in time order.
  */
 export function planExit(input: PlanInput): ExitPlan {
-  const { mandate, positionTokens, priceUsd, impact, profile, now, poolAddress } = input;
+  const { mandate, positionTokens, priceUsd, impact, now, poolAddress } = input;
   const minTrancheUsd = input.minTrancheUsd ?? 1;
   const targetTokens = positionTokens * mandate.sellFraction;
   const impactCapTokens = Math.max(0, impact.maxTokensForImpact(mandate.maxImpactBps));
@@ -57,10 +70,7 @@ export function planExit(input: PlanInput): ExitPlan {
   type Slot = { t: number; volume: number; capacity: number };
   const slots: Slot[] = [];
   for (let t = start; t < deadlineMs; t += HOUR) {
-    const typical = profile.hourlyUsd[new Date(t).getUTCHours()] ?? 0;
-    const volume = input.volumeCapUsd != null ? Math.min(typical, input.volumeCapUsd) : typical;
-    const partTokens = priceUsd > 0 ? ((mandate.maxParticipationPct / 100) * volume) / priceUsd : 0;
-    slots.push({ t, volume, capacity: Math.max(0, Math.min(impactCapTokens, partTokens)) });
+    slots.push({ t, volume: slotVolumeUsd(input, t), capacity: slotCapTokens(input, t) });
   }
 
   const ranked = [...slots].sort((a, b) => b.volume - a.volume || a.t - b.t);

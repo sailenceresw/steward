@@ -12,6 +12,8 @@ import {
   nextDueTranche,
   quoteNetFactor,
   realizedImpactBps,
+  SLIPPAGE_CEILING_BPS,
+  slippageFor,
   reduceRun,
   remainingTokens,
   trailPeak,
@@ -186,7 +188,7 @@ async function watchTrigger(runId: string, s: RunState, w: RunWriter, now: strin
   if (!d.fire) return done(`armed: ${d.reason}`);
 
   const hourStart = new Date(Math.floor(Date.parse(now) / 3_600_000) * 3_600_000).toISOString();
-  const fresh = await previewPlan(s.context!.scanId, s.mandate!, hourStart, { priceUsd: obs.marketPriceUsd ?? undefined }).catch((err: Error) => err);
+  const fresh = await previewPlan(s.context!.scanId, s.mandate!, hourStart, { priceUsd: obs.marketPriceUsd ?? undefined, runId }).catch((err: Error) => err);
   if (fresh instanceof Error || fresh.plan.tranches.length === 0) {
     const why = fresh instanceof Error ? fresh.message : "volume is too thin for these limits";
     await w.append("run_finished", { at: now, reason: `trigger fired (${d.reason}) but no exit could be planned: ${why}`, soldTokens: 0, proceedsUsd: 0 });
@@ -401,11 +403,34 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
     return done(`blocked by ${result.guard}${skipped ? "; tranche skipped and carried forward" : "; will retry next tick"}`);
   }
 
+  // Slippage comes from the fresh quote's own estimate and is refused above the ceiling. Paper mode
+  // checks it too, so a paper run holds back the same sales a live one would.
+  const slip = slippageFor(quote?.value.slippageBps);
+  if (!slip.ok) {
+    const skipped = t.retries + 1 >= MAX_RETRIES && hasLater;
+    await w.append("guard_blocked", {
+      at: now,
+      trancheIndex: t.index,
+      result: { pass: false, guard: "slippageCeiling", reason: slip.detail, action: "block" },
+      trail: [...trail, { guard: "slippageCeiling", pass: false, detail: slip.detail }],
+      skipped,
+      retries: t.retries + 1,
+      sizeTokens: size,
+      values: [snap.market, snap.probePrice, quote].filter(Boolean),
+    });
+    return done(`blocked by slippageCeiling${skipped ? "; tranche skipped and carried forward" : "; will retry next tick"}`);
+  }
+
   // 4a. Live mode: build the transaction for the user's wallet to sign. The app never holds a key.
   if (m.mode === "live") {
     if (!a.config.enableLive) return done("live mode is turned off on this server");
     const raw = BigInt(Math.floor(size * 10 ** ctx.decimals)).toString();
-    const { order } = await a.jupiter.order({ inputMint: m.tokenMint, outputMint: USDC_MINT, amount: raw, taker: s.wallet });
+    const { order } = await a.jupiter.order({ inputMint: m.tokenMint, outputMint: USDC_MINT, amount: raw, taker: s.wallet, slippageBps: slip.bps });
+    // Jupiter echoes the slippage it built the transaction with. Never hand over one above the ceiling.
+    if (order.transaction && typeof order.slippageBps === "number" && order.slippageBps > SLIPPAGE_CEILING_BPS) {
+      order.errorMessage = `the transaction was built with ${order.slippageBps} bps slippage, over the ${SLIPPAGE_CEILING_BPS} bps ceiling`;
+      order.transaction = null;
+    }
     if (!order.transaction) {
       // Logged like a guard block so it shows in the run and moves on after the usual retries.
       const reason = `Jupiter could not build the transaction: ${order.errorMessage ?? order.error ?? "unknown error"}`;
@@ -432,6 +457,7 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
       transaction: order.transaction,
       expectedImpactBps: curve.impactAt(size),
       probePriceUsd: snap.probePrice?.value ?? null,
+      slippageBps: slip.bps,
       early,
       guardTrail: trail,
     });
@@ -440,7 +466,7 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
 
   // 4b. Paper mode: the live quote is the simulated fill.
   const q = quote!;
-  await w.append("tranche_sent", { at: now, trancheIndex: t.index, mode: "paper", status: "filled", sizeTokens: size, early, guardTrail: trail, quote: q });
+  await w.append("tranche_sent", { at: now, trancheIndex: t.index, mode: "paper", status: "filled", sizeTokens: size, slippageBps: slip.bps, early, guardTrail: trail, quote: q });
   // A quote that leaves out the transfer tax would make the simulated fill look better than a real one.
   const fillBase = { tokensSold: q.value.inTokens, usdReceived: q.value.outUsd * quoteNetFactor(q.value.inTokens, ctx.tax) };
   const { benchmark: bm, trades } = await benchmark(a, ctx.poolAddress, m.tokenMint, fillBase, Date.parse(now), effectiveTaxBps(fillBase.tokensSold, ctx.tax));

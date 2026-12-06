@@ -5,7 +5,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, BrainCircuit, ChefHat, SquareTerminal, CircleStop, FastForward, FileText, ListOrdered, OctagonX, Play, PenLine, ShieldCheck, ShieldOff, Sparkles, Users, Wand2 } from "lucide-react";
-import { describeTrigger, formatValue, isArmed, watchEndsAt, type Candle, type KitchenStep, type RunState, type Source, type Sourced } from "@steward/core";
+import { describeTrigger, formatValue, isArmed, saleWindow, watchEndsAt, type Candle, type KitchenStep, type RunState, type Source, type Sourced } from "@steward/core";
 import { RunPriceChart } from "./charts";
 import { loadRunToken } from "@/lib/run-token";
 import { ACTIONS, blockName, GUARD_NAMES } from "./labels";
@@ -71,7 +71,9 @@ export function RunView({ initial, liveEnabled, alertsLink = null, prices = null
   const canControl = !s.ownerTokenHash || !!token;
 
   const refresh = useCallback(async () => {
-    const r = await fetch(`/api/runs/${id}`).then((r) => r.json());
+    // The owner's token unlocks the exact sale times; without it the API gives planned hours.
+    const t = loadRunToken(id);
+    const r = await fetch(`/api/runs/${id}`, t ? { headers: { "x-run-token": t } } : undefined).then((r) => r.json());
     if (!r.error) setS(r);
   }, [id]);
 
@@ -214,9 +216,10 @@ export function RunView({ initial, liveEnabled, alertsLink = null, prices = null
               </span>
             </div>
             <ProgressBar value={pct} className="mt-3" />
-            <div className="mt-2 text-xs text-muted">
-              {s.finished ? `Finished: ${s.finished.reason}` : isArmed(s) ? "No sale until the trigger fires" : next ? `Next sale ${utc(next.at)}` : "No sales left"}
+            <div className="mt-2 text-xs text-muted" suppressHydrationWarning>
+              {s.finished ? `Finished: ${s.finished.reason}` : isArmed(s) ? "No sale until the trigger fires" : next ? `Next sale ${saleWindow(next.at, new Date().toISOString())}` : "No sales left"}
             </div>
+            {ctx.schedule && !s.finished ? <div className="mt-1 text-[0.7rem] text-faint">{ctx.schedule.note}</div> : null}
           </div>
           <div>
             <div className="text-xs font-medium text-muted">Proceeds</div>

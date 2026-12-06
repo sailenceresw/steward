@@ -1,6 +1,7 @@
 import type { StewardEvent, EventType } from "./events";
 import { formatValue } from "./format";
 import type { ExitPlan } from "./planner";
+import { roundToHour } from "./schedule";
 import { describeTrigger } from "./trigger";
 import type { Mandate } from "./types";
 
@@ -34,6 +35,7 @@ export const GUARD_LABELS: Record<string, string> = {
   holderAlarm: "Holder alarm",
   minSize: "Under $1",
   jupiterOrder: "Jupiter order",
+  slippageCeiling: "Slippage ceiling",
 };
 
 /** One lamp at a station: lit green, lit red, amber when the check could not run, or dark when the chain stopped before it. */
@@ -106,7 +108,7 @@ export function kitchenSteps(events: StewardEvent[]): KitchenStep[] {
         const tr = plan?.tranches ?? [];
         const lines = p.triggered ? [`Trigger fired: ${p.triggered.reason}`] : [];
         lines.push(`${tr.length} ${tr.length === 1 ? "portion" : "portions"} before ${hhmm(plan.deadline)}`);
-        for (const t of tr.slice(0, 6)) lines.push(`#${t.index + 1} at ${hhmm(t.at)}: ${formatValue(t.sizeTokens, "tokens")} ${symbol}, est. impact ${formatValue(t.expectedImpactBps, "bps")}`);
+        for (const t of tr.slice(0, 6)) lines.push(`#${t.index + 1} around ${hhmm(roundToHour(t.at))}: ${formatValue(t.sizeTokens, "tokens")} ${symbol}, est. impact ${formatValue(t.expectedImpactBps, "bps")}`);
         if (tr.length > 6) lines.push(`and ${tr.length - 6} more`);
         if (plan.shortfallTokens > 0) lines.push(`${formatValue(plan.shortfallTokens, "tokens")} ${symbol} do not fit before the deadline`);
         steps.push({ ...base, at: e.created_at, station: "chef", title: p.triggered ? "Trigger fired: head chef plans again" : "Head chef plans the portions", lines, tone: p.triggered ? "good" : "neutral" });

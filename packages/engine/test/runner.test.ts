@@ -119,6 +119,35 @@ describe("tranche runner", () => {
     expect(s.pendingSignature).toBeNull();
   });
 
+  it("asks Jupiter for the fresh quote's slippage, and refuses a transaction built above the ceiling", async () => {
+    const a = await fakeAdapters({ enableLive: true, orderTransaction: fakeTx(1) });
+    const asked: Array<number | undefined> = [];
+    const order = a.jupiter.order;
+    a.jupiter.order = async (p: { slippageBps?: number }) => {
+      asked.push(p.slippageBps);
+      return order(p as never);
+    };
+    const quote = a.jupiter.quoteSell;
+    a.jupiter.quoteSell = async (m: string, tokens: number, d: number, l?: string) => {
+      const q = await quote(m, tokens, d, l);
+      return q && { ...q, value: { ...q.value, slippageBps: 42 } };
+    };
+    const runId = await seedRun(a.store as FileEventStore, [100, 100], "live");
+    expect((await tick(runId, { force: true })).note).toBe("transaction ready for your wallet to sign");
+    expect(asked).toEqual([42]);
+
+    // Jupiter echoing a slippage over the ceiling means the transaction is not handed over.
+    const b = await fakeAdapters({ enableLive: true, orderTransaction: fakeTx(1) });
+    const bOrder = b.jupiter.order;
+    b.jupiter.order = async (p: never) => {
+      const r = await bOrder(p);
+      return { ...r, order: { ...r.order, slippageBps: 250 } };
+    };
+    const runB = await seedRun(b.store as FileEventStore, [100, 100], "live");
+    expect((await tick(runB, { force: true })).note).toMatch(/250 bps slippage, over the 100 bps ceiling/);
+    expect((await loadRun(runB)).pendingSignature).toBeNull();
+  });
+
   it("hands a live tranche to the run wallet through a Blink and records the fill from chain", async () => {
     const landed = { signature: "SIG", slot: 1, blockTime: 1, ok: true, tokensSold: 100, usdcReceived: 99, values: [] };
     const a = await fakeAdapters({ enableLive: true, orderTransaction: fakeTx(1), chain: { readFill: (sig) => (sig === "SIG" ? landed : null) } });
@@ -190,6 +219,17 @@ describe("guards on a live tick", () => {
           values: [],
         })),
       reason: /capped volume budget \$2,000\.00.*volume looks concentrated in few wallets/,
+    },
+    {
+      guard: "slippageCeiling",
+      tweak: (a) => {
+        const quote = a.jupiter.quoteSell;
+        a.jupiter.quoteSell = async (m: string, tokens: number, d: number, l?: string) => {
+          const q = await quote(m, tokens, d, l);
+          return q && { ...q, value: { ...q.value, slippageBps: 150 } };
+        };
+      },
+      reason: /slippage estimate for this sale is 150 bps, over the 100 bps ceiling/,
     },
   ];
   for (const c of cases) {

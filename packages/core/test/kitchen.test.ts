@@ -40,7 +40,7 @@ describe("exit kitchen", () => {
   it("reads every figure from the events", () => {
     expect(steps[1].lines).toContain("CYPH: sell 50.0% within 24 h");
     expect(steps[1].lines.join(" ")).toContain("Waits when the price rises above $2");
-    expect(steps[2].lines).toContain("#1 at 12-01 14:00 UTC: 1,000 CYPH, est. impact 35 bps");
+    expect(steps[2].lines).toContain("#1 around 12-01 14:00 UTC: 1,000 CYPH, est. impact 35 bps");
     expect(steps[4].title).toBe("Trigger fired: head chef plans again");
     expect(steps[8].lines[0]).toBe("1,000 CYPH for $2,050.00");
     expect(steps[9].title).toBe("Quality check: +13 bps against the pool");

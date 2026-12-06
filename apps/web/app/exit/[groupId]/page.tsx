@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { publicRunState } from "@steward/core";
 import { loadWalletExit } from "@steward/engine";
 import { WalletExitView } from "@/components/wallet-exit-view";
 
@@ -9,5 +10,6 @@ export default async function WalletExitPage({ params }: { params: Promise<{ gro
   const { groupId } = await params;
   const g = await loadWalletExit(groupId).catch(() => null);
   if (!g) notFound();
-  return <WalletExitView initial={g} />;
+  const now = new Date().toISOString();
+  return <WalletExitView initial={{ ...g, runs: g.runs.map((r) => publicRunState(r, now)) }} />;
 }

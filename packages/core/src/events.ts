@@ -52,6 +52,8 @@ export type PlanContext = {
   tax?: { bps: number; maxFeeTokens: number | null; inQuote: boolean } | null;
   /** The volume concentration check when the plan was made. Absent on older runs. */
   volumeCheck?: PlanVolumeCheck | null;
+  /** Whether the tranche times and sizes were moved by schedule obfuscation, and why not when they were not. */
+  schedule?: { obfuscated: boolean; note: string } | null;
 };
 
 export type FillRecord = {
