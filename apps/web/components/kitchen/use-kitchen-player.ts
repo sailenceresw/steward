@@ -38,6 +38,16 @@ export function useKitchenPlayer(count: number, opts: { autoplay?: boolean; loop
   const last = useRef<number | null>(null);
   const state = useRef({ index: 0, progress: 0 });
 
+  // Autoplay can turn off after mount, once the view learns the visitor prefers reduced motion.
+  const mounted = useRef(false);
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    setPlaying(!!opts.autoplay);
+  }, [opts.autoplay]);
+
   useEffect(() => {
     const on = () => setHidden(document.visibilityState === "hidden");
     on();
