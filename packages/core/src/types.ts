@@ -41,6 +41,8 @@ export type Quote = {
   jupiterImpactPct: number | null;
   router: string;
   feeBps: number;
+  /** Jupiter's own slippage estimate for this order, in bps, when it returns one. */
+  slippageBps?: number | null;
 };
 
 export type Mandate = {
