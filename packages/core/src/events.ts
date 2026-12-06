@@ -54,6 +54,8 @@ export type PlanContext = {
   volumeCheck?: PlanVolumeCheck | null;
   /** Whether the tranche times and sizes were moved by schedule obfuscation, and why not when they were not. */
   schedule?: { obfuscated: boolean; note: string } | null;
+  /** When the token graduated from the StonkFun bonding curve to its pool, for the launch cooldown. */
+  graduatedAt?: string | null;
 };
 
 export type FillRecord = {
@@ -129,7 +131,7 @@ export type RunState = {
   /** Set when the run is one token of a whole-wallet exit. */
   groupId: string | null;
   /** When the mandate's trigger fired and why. Null while armed, and for runs without a trigger. */
-  triggered: { at: string; reason: string } | null;
+  triggered: { at: string; reason: string; kind?: string } | null;
   /** What the last hourly check saw while the run was armed. */
   lastWatch: WatchCheck | null;
   /** The main pool's reserve and token price at the last tick that saved one, for the LP pull alarm. */
@@ -212,7 +214,7 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
           plannedTokens: t.sizeTokens,
         }));
         // A trigger firing writes a fresh plan made at that moment.
-        if (p.triggered) s.triggered = { at: p.triggered.at, reason: p.triggered.reason };
+        if (p.triggered) s.triggered = { at: p.triggered.at, reason: p.triggered.reason, ...(p.triggered.kind ? { kind: p.triggered.kind } : {}) };
         break;
       case "tick":
         s.lastTickAt = p.at;
@@ -229,7 +231,8 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
         s.guardLog.push(p);
         const t = s.tranches[p.trancheIndex];
         if (t) {
-          t.retries += 1;
+          // A wait that is not the sale's fault (the launch cooldown) does not use up a retry.
+          if (p.countsAsRetry !== false) t.retries += 1;
           t.status = p.skipped ? "skipped" : "blocked";
           if (p.skipped) {
             const next = s.tranches.find((x) => x.index > t.index && (x.status === "pending" || x.status === "blocked"));

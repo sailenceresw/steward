@@ -57,30 +57,33 @@ export function trailLevel(peakUsd: number, trailingPct: number): number {
  * Decides whether an armed exit starts. A price condition needs both sources past the level, so a
  * stale chart or one odd quote cannot start a sale on its own. A missing source never fires it.
  */
-export function triggerDecision(t: ExitTrigger, o: TriggerObservation): { fire: boolean; reason: string } {
+export type TriggerKind = "stop" | "take_profit" | "trailing" | "holders" | "dev";
+
+export function triggerDecision(t: ExitTrigger, o: TriggerObservation): { fire: boolean; reason: string; kind?: TriggerKind } {
   const m = o.marketPriceUsd;
   const p = o.probePriceUsd;
   const both = m !== null && p !== null;
   const prices = both ? `pool ${formatValue(m, "price")}, Jupiter ${formatValue(p, "price")}` : "";
   if (t.priceBelowUsd && both && m < t.priceBelowUsd && p < t.priceBelowUsd) {
-    return { fire: true, reason: `price fell under ${formatValue(t.priceBelowUsd, "price")}: ${prices}` };
+    return { fire: true, kind: "stop", reason: `price fell under ${formatValue(t.priceBelowUsd, "price")}: ${prices}` };
   }
   if (t.priceAboveUsd && both && m > t.priceAboveUsd && p > t.priceAboveUsd) {
-    return { fire: true, reason: `price rose above the take-profit level of ${formatValue(t.priceAboveUsd, "price")}: ${prices}` };
+    return { fire: true, kind: "take_profit", reason: `price rose above the take-profit level of ${formatValue(t.priceAboveUsd, "price")}: ${prices}` };
   }
   const peak = o.peakUsd ?? null;
   const trail = t.trailingPct && peak ? trailLevel(peak, t.trailingPct) : null;
   if (trail !== null && both && m <= trail && p <= trail) {
-    return { fire: true, reason: `price fell ${t.trailingPct}% from its high of ${formatValue(peak!, "price")} to under ${formatValue(trail, "price")}: ${prices}` };
+    return { fire: true, kind: "trailing", reason: `price fell ${t.trailingPct}% from its high of ${formatValue(peak!, "price")} to under ${formatValue(trail, "price")}: ${prices}` };
   }
   if (t.onHolderAlarm && o.holderFlagged) {
-    return { fire: true, reason: `top holders cut their share by ${formatValue(Math.abs(o.holderDeltaPp ?? 0), "pp").replace("+", "")} in seven days` };
+    return { fire: true, kind: "holders", reason: `top holders cut their share by ${formatValue(Math.abs(o.holderDeltaPp ?? 0), "pp").replace("+", "")} in seven days` };
   }
   const dev = o.devSale ?? null;
   if (t.onDevSell && dev && dev.usd >= DEV_SELL_MIN_USD) {
     const w = `${dev.wallet.slice(0, 4)}…${dev.wallet.slice(-4)}`;
     return {
       fire: true,
+      kind: "dev",
       reason: `the creator wallet ${w} sold ${formatValue(dev.usd, "usd")} of it in ${dev.trades} ${dev.trades === 1 ? "swap" : "swaps"} since the run was armed${dev.lastTx ? `, latest ${dev.lastTx.slice(0, 8)}…` : ""}`,
     };
   }

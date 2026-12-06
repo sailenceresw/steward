@@ -112,6 +112,7 @@ export async function previewPlan(scanId: string, mandate: Mandate, now = new Da
     tax: holding.tax ?? null,
     volumeCheck,
     schedule,
+    graduatedAt: holding.launch?.graduatedAt ?? null,
   };
   return { plan, context, holding };
 }
