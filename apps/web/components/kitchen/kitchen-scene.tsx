@@ -2,7 +2,7 @@
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import { GUARD_ORDER, KITCHEN_STATIONS, type KitchenStation, type KitchenStep } from "@steward/core";
 
@@ -51,13 +51,13 @@ const mix = (a: string, b: string, t: number) => "#" + new THREE.Color(a).lerp(n
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 /** The portion: one tranche travelling down the line. */
-function Portion({ step, prev, progress, palette }: { step: KitchenStep | undefined; prev: KitchenStep | undefined; progress: number; palette: Palette }) {
+function Portion({ step, prev, progress, palette }: { step: KitchenStep | undefined; prev: KitchenStep | undefined; progress: RefObject<number>; palette: Palette }) {
   const ref = useRef<THREE.Mesh>(null);
   const from = prev ? X[prev.station] : X.counter;
   const to = step ? X[step.station] : X.counter;
   useFrame(() => {
     if (!ref.current) return;
-    const k = ease(Math.min(1, progress * 2.2));
+    const k = ease(Math.min(1, progress.current * 2.2));
     ref.current.position.x = from + (to - from) * k;
     ref.current.position.y = 1.15 + Math.sin(k * Math.PI) * 0.45;
     ref.current.rotation.y += 0.01;
@@ -149,7 +149,7 @@ function Gauge({ bps, palette }: { bps: number | null; palette: Palette }) {
   );
 }
 
-function Scene({ steps, index, progress, onPick, palette }: { steps: KitchenStep[]; index: number; progress: number; onPick: (s: KitchenStation) => void; palette: Palette }) {
+function Scene({ steps, index, progress, onPick, palette }: { steps: KitchenStep[]; index: number; progress: RefObject<number>; onPick: (s: KitchenStation) => void; palette: Palette }) {
   const step = steps[index];
   const prev = steps[index - 1];
   const portions = useMemo(() => {
@@ -228,7 +228,7 @@ function LabelProbe({ onPositions }: { onPositions: (p: Record<KitchenStation, n
  * The 3D kitchen. Renders only while visible and playing; otherwise it draws on demand, so a paused
  * or off-screen scene costs no frames. Device pixel ratio is capped at 2.
  */
-export default function KitchenScene({ steps, index, progress, playing, visible, onPick, height = 300 }: { steps: KitchenStep[]; index: number; progress: number; playing: boolean; visible: boolean; onPick: (s: KitchenStation) => void; height?: number }) {
+export default function KitchenScene({ steps, index, progress, playing, visible, onPick, height = 300 }: { steps: KitchenStep[]; index: number; progress: RefObject<number>; playing: boolean; visible: boolean; onPick: (s: KitchenStation) => void; height?: number }) {
   const palette = usePalette();
   const [pos, setPos] = useState<Record<KitchenStation, number> | null>(null);
   const current = steps[index]?.station;

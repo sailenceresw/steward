@@ -1,15 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 /** Seconds each step stays on screen at 1x. */
 export const STEP_SECONDS = 2.2;
 export const SPEEDS = [1, 2, 4] as const;
 
 export type KitchenPlayer = {
-  /** Index of the step on screen, and how far through it the playhead is (0 to 1). */
+  /** Index of the step on screen. */
   index: number;
-  progress: number;
+  /**
+   * How far through the current step the playhead is (0 to 1). A ref, not state: it changes every
+   * frame, and only the 3D scene reads it, inside its own frame loop.
+   */
+  progress: RefObject<number>;
   playing: boolean;
   speed: (typeof SPEEDS)[number];
   play: () => void;
@@ -26,13 +30,23 @@ export type KitchenPlayer = {
  */
 export function useKitchenPlayer(count: number, opts: { autoplay?: boolean; loop?: boolean; visible?: boolean } = {}): KitchenPlayer {
   const [index, setIndex] = useState(0);
-  const [progress, setProgress] = useState(0);
+  const progress = useRef(0);
   const [playing, setPlaying] = useState(!!opts.autoplay);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
   const [hidden, setHidden] = useState(false);
   const raf = useRef<number | null>(null);
   const last = useRef<number | null>(null);
   const state = useRef({ index: 0, progress: 0 });
+
+  // Autoplay can turn off after mount, once the view learns the visitor prefers reduced motion.
+  const mounted = useRef(false);
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    setPlaying(!!opts.autoplay);
+  }, [opts.autoplay]);
 
   useEffect(() => {
     const on = () => setHidden(document.visibilityState === "hidden");
@@ -66,9 +80,10 @@ export function useKitchenPlayer(count: number, opts: { autoplay?: boolean; loop
           break;
         }
       }
+      // Re-render only when the step changes, not on every frame.
+      if (i !== state.current.index) setIndex(i);
       state.current = { index: i, progress: p };
-      setIndex(i);
-      setProgress(p);
+      progress.current = p;
       raf.current = requestAnimationFrame(tick);
     };
     raf.current = requestAnimationFrame(tick);
@@ -81,8 +96,8 @@ export function useKitchenPlayer(count: number, opts: { autoplay?: boolean; loop
     (i: number) => {
       const c = Math.max(0, Math.min(count - 1, Math.round(i)));
       state.current = { index: c, progress: 0 };
+      progress.current = 0;
       setIndex(c);
-      setProgress(0);
     },
     [count],
   );

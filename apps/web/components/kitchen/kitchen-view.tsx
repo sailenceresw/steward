@@ -8,21 +8,27 @@ import { SPEEDS, useKitchenPlayer } from "./use-kitchen-player";
 
 const KitchenScene = dynamic(() => import("./kitchen-scene"), { ssr: false, loading: () => <div className="skeleton h-full w-full rounded-xl" /> });
 
-/** True when the browser can draw WebGL. */
+/**
+ * True when the browser can draw WebGL. Creating a context is slow on phones, so this runs only
+ * when the 3D scene is about to load, and the test context is released straight after.
+ */
 function canWebGL(): boolean {
   try {
     const c = document.createElement("canvas");
-    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+    const gl = c.getContext("webgl2") ?? c.getContext("webgl");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return !!gl;
   } catch {
     return false;
   }
 }
 
+/** 2D for reduced motion or when asked; otherwise 3D, subject to the WebGL check at load time. */
 function useMode(force2d?: boolean): "3d" | "2d" | null {
   const [mode, setMode] = useState<"3d" | "2d" | null>(null);
   useEffect(() => {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    const pick = () => setMode(force2d || reduced.matches || !canWebGL() ? "2d" : "3d");
+    const pick = () => setMode(force2d || reduced.matches ? "2d" : "3d");
     pick();
     reduced.addEventListener("change", pick);
     return () => reduced.removeEventListener("change", pick);
@@ -129,9 +135,11 @@ export function KitchenView({
   /** When to load the 3D scene: once it is on screen, or only after the visitor first interacts with the page. The 2D flow plays until then. */
   load3d?: "visible" | "interaction";
 }) {
-  const mode = useMode(force2d);
+  const wanted = useMode(force2d);
+  const [noGL, setNoGL] = useState(false);
+  const mode = noGL ? "2d" : wanted;
   const [box, onScreen] = useOnScreen<HTMLDivElement>();
-  const reduced = mode === "2d";
+  const reduced = wanted === "2d";
   const p = useKitchenPlayer(steps.length, { autoplay: autoplay && !reduced, loop, visible: onScreen });
   // The 3D scene loads the first time the view is on screen and stays loaded after that.
   const [seen, setSeen] = useState(false);
@@ -146,8 +154,10 @@ export function KitchenView({
     };
   }, [touched]);
   useEffect(() => {
-    if (onScreen && touched) setSeen(true);
-  }, [onScreen, touched]);
+    if (!onScreen || !touched || seen || noGL || wanted !== "3d") return;
+    if (canWebGL()) setSeen(true);
+    else setNoGL(true);
+  }, [onScreen, touched, seen, noGL, wanted]);
   const step = steps[p.index];
 
   const pick = (station: KitchenStation) => {
