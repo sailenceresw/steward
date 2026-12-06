@@ -358,6 +358,10 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
 
   // 3. Guard chain. The LP pull alarm compares with the pool snapshot saved before this tick.
   const liq = snap.main ? await a.coingecko.liquidityHour(snap.main, Date.parse(now), s.lastPool) : { hour: { kind: "unavailable" as const, reason: "no Coingecko pool found for this token" }, values: [] };
+  // The volume share guard caps last hour volume at the median hour when the volume looks concentrated in few wallets.
+  const vol = snap.main
+    ? await a.coingecko.volumeHour(snap.main, m.tokenMint, Date.parse(now))
+    : { hour: { volumeH1Usd: null, medianHourlyVolumeUsd: null, traders: null, tradersMissing: "no Coingecko pool found for this token" }, values: [] };
   const gctx: GuardContext = {
     mandate: m,
     trancheIndex: t.index,
@@ -370,6 +374,7 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
     freshImpactBps: freshImpact,
     lastHourVolumeUsd: snap.h1.value,
     liquidity: liq.hour,
+    volume: vol.hour,
     holderAlarm: ctx.holderAlarm,
     alarmAcknowledged: s.alarmAcknowledged,
     killSwitch: s.killSwitch,
@@ -389,7 +394,7 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
       skipped,
       retries: t.retries + 1,
       sizeTokens: size,
-      values: [snap.market, snap.probePrice, quote, snap.h1, ...liq.values].filter(Boolean),
+      values: [snap.market, snap.probePrice, quote, snap.h1, ...liq.values, ...vol.values].filter(Boolean),
     });
     s = await loadRun(runId);
     if (isRunComplete(s)) await w.append("run_finished", { at: now, reason: "all tranches done", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd });

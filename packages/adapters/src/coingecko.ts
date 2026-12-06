@@ -1,4 +1,21 @@
-import { makeSource, sourced, type Candle, type Holder, type LiquidityEvent, type LiquidityHour, type PoolSnapshot, type PoolTrade, type Source, type Sourced, type WalletTrade } from "@steward/core";
+import {
+  derive,
+  makeSource,
+  medianHourlyVolume,
+  sourced,
+  traderStats,
+  type Candle,
+  type Holder,
+  type LiquidityEvent,
+  type LiquidityHour,
+  type PoolSnapshot,
+  type PoolTrade,
+  type Source,
+  type Sourced,
+  type TraderTrade,
+  type VolumeHour,
+  type WalletTrade,
+} from "@steward/core";
 import { TtlCache } from "./cache";
 import { fetchJson, HttpError, RateLimiter } from "./http";
 
@@ -15,6 +32,7 @@ export const TTL = {
   ohlcv: 15 * 60_000,
   tradesRecent: 30_000,
   tradesHistorical: 24 * 3_600_000,
+  traders: 60_000,
   liquidity: 15 * 60_000,
   info: 60 * 60_000,
   megafilter: 10 * 60_000,
@@ -437,6 +455,66 @@ export class CoingeckoGateway {
       },
       values: [reserve, pool.tokenPriceUsd],
     };
+  }
+
+  /**
+   * Trades in a pool over the last 24 hours, following next_cursor for up to
+   * `maxPages` pages of 300. `complete` is false when pages were left, so the trades do not reach
+   * back the whole day. The end time is rounded down to the minute so ticks in one minute share a fetch.
+   */
+  async dayTrades(pool: string, nowMs: number, maxPages = 10): Promise<{ trades: TraderTrade[]; complete: boolean; pages: number; source: Source | null }> {
+    const endpoint = `/onchain/networks/${NET}/pools/${pool}/trades/range`;
+    const to = Math.floor(nowMs / 60_000) * 60;
+    const trades: TraderTrade[] = [];
+    let cursor: string | undefined;
+    let source: Source | null = null;
+    let pages = 0;
+    do {
+      const r = await this.get<any>(endpoint, { from: to - 24 * 3600, to, per_page: 300, cursor }, TTL.traders);
+      source ??= r.source;
+      pages++;
+      for (const t of r.json?.data ?? []) {
+        const a = t.attributes;
+        if (a?.tx_from_address) trades.push({ ts: Math.floor(Date.parse(a.block_timestamp) / 1000), trader: a.tx_from_address });
+      }
+      cursor = r.json?.meta?.next_cursor ?? undefined;
+    } while (cursor && pages < maxPages);
+    return { trades, complete: !cursor, pages, source };
+  }
+
+  /**
+   * Inputs for the volume concentration check (see docs/DATA_SOURCES.md): the main pool's last-hour
+   * volume, the median of its last 24 hourly candles, and unique traders in the last hour against
+   * their median per hour, from one paged fetch of the day's trades.
+   */
+  async volumeHour(pool: PoolInfo, mint: string, nowMs: number): Promise<{ hour: VolumeHour; values: Sourced<unknown>[] }> {
+    const at = new Date(nowMs).toISOString();
+    const nowSec = Math.floor(nowMs / 1000);
+    const values: Sourced<unknown>[] = [pool.volumeH1Usd];
+    let medianUsd: number | null = null;
+    try {
+      const candles = await this.poolOhlcvHourly(pool.address, mint, 26);
+      medianUsd = medianHourlyVolume(candles.value, nowSec);
+      if (medianUsd !== null) values.push(derive("volumeCheck.medianHourlyVolume", medianUsd, [candles], at, { unit: "usd", label: "Median hourly volume, last 24h", key: pool.address }));
+    } catch {
+      // No median: the check reports itself unavailable.
+    }
+    try {
+      const day = await this.dayTrades(pool.address, nowMs);
+      if (!day.source) return { hour: { volumeH1Usd: pool.volumeH1Usd.value, medianHourlyVolumeUsd: medianUsd, traders: null, tradersMissing: "no trades were returned" }, values };
+      const traders = traderStats(day.trades, nowSec, day.complete);
+      const tradesValue = sourced(day.trades.length, day.source, "data", { unit: "count", label: `Pool trades read, last 24h (${day.pages} page${day.pages === 1 ? "" : "s"})` });
+      values.push(tradesValue, derive("volumeCheck.h1Traders", traders.h1Traders, [tradesValue], at, { unit: "count", label: traders.h1Complete ? "Unique traders, last hour" : `Unique traders, from the last ${traders.h1Trades} trades`, key: pool.address }));
+      if (traders.medianHourlyTraders !== null) {
+        values.push(derive("volumeCheck.medianHourlyTraders", traders.medianHourlyTraders, [tradesValue], at, { unit: "count", label: `Median unique traders per hour, over ${traders.coveredHours} hours`, key: pool.address }));
+      }
+      return { hour: { volumeH1Usd: pool.volumeH1Usd.value, medianHourlyVolumeUsd: medianUsd, traders }, values };
+    } catch (err) {
+      return {
+        hour: { volumeH1Usd: pool.volumeH1Usd.value, medianHourlyVolumeUsd: medianUsd, traders: null, tradersMissing: `the trades call failed (${(err as Error).message.slice(0, 80)})` },
+        values,
+      };
+    }
   }
 
   async megafilter(params: Record<string, string | number>): Promise<any[]> {

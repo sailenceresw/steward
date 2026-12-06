@@ -30,7 +30,9 @@ async function fakeAdapters(opts: { enableLive?: boolean; orderTransaction?: str
   const adapters = {
     config: { ...loadConfig(), anthropicApiKey: null, enableLive: !!opts.enableLive },
     store,
-    coingecko: { tokenPools: async () => [pool], poolTradesRange: async () => ({ value: [] }), liquidityHour: async () => ({ hour: { kind: "unavailable", reason: "no liquidity data in this test" }, values: [] }) },
+    coingecko: { tokenPools: async () => [pool], poolTradesRange: async () => ({ value: [] }), liquidityHour: async () => ({ hour: { kind: "unavailable", reason: "no liquidity data in this test" }, values: [] }),
+      volumeHour: async () => ({ hour: { volumeH1Usd: null, medianHourlyVolumeUsd: null, traders: null, tradersMissing: "no trade data in this test" }, values: [] }),
+    },
     jupiter: {
       quoteSell: async (_m: string, tokens: number) => quote(tokens),
       order: async () => ({ order: { transaction: opts.orderTransaction ?? null, requestId: "R", errorMessage: "no route for this size", inAmount: "0", outAmount: "0" }, fetchedAt: at }),
@@ -178,6 +180,16 @@ describe("guards on a live tick", () => {
       guard: "lpPull",
       tweak: (a) => (a.coingecko.liquidityHour = async () => ({ hour: { kind: "events", addedUsd: 0, removedUsd: 2_000_000, removeEvents: 2, depthNowUsd: 3_000_000 }, values: [] })),
       reason: /40\.0% of pool depth was removed in the last hour/,
+    },
+    {
+      guard: "participationCap",
+      // Last hour volume is far above the median hour while the number of traders is not.
+      tweak: (a) =>
+        (a.coingecko.volumeHour = async () => ({
+          hour: { volumeH1Usd: 1_000_000, medianHourlyVolumeUsd: 2_000, traders: { h1Traders: 10, h1Trades: 400, h1Complete: true, medianHourlyTraders: 50, coveredHours: 24, trades: 3000 } },
+          values: [],
+        })),
+      reason: /capped volume budget \$2,000\.00.*volume looks concentrated in few wallets/,
     },
   ];
   for (const c of cases) {
