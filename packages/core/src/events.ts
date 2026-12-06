@@ -89,6 +89,8 @@ export type ProposalLogEntry = {
   by: "claude" | "rules";
 };
 
+export type PoolSnapshot = { at: string; reserveUsd: number; priceUsd: number };
+
 export type RunState = {
   runId: string;
   wallet: string;
@@ -125,6 +127,8 @@ export type RunState = {
   triggered: { at: string; reason: string } | null;
   /** What the last hourly check saw while the run was armed. */
   lastWatch: WatchCheck | null;
+  /** The main pool's reserve and token price at the last tick that saved one, for the LP pull alarm. */
+  lastPool: PoolSnapshot | null;
 };
 
 export type WatchCheck = {
@@ -179,6 +183,7 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
     groupId: null,
     triggered: null,
     lastWatch: null,
+    lastPool: null,
   };
   const sorted = [...events].sort((a, b) => a.created_at.localeCompare(b.created_at));
   for (const e of sorted) {
@@ -206,6 +211,7 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
         break;
       case "tick":
         s.lastTickAt = p.at;
+        if (p.pool) s.lastPool = { at: p.at, reserveUsd: Number(p.pool.reserveUsd), priceUsd: Number(p.pool.priceUsd) };
         if (p.watch) s.lastWatch = { at: p.at, marketPriceUsd: p.watch.marketPriceUsd ?? null, probePriceUsd: p.watch.probePriceUsd ?? null, holderDeltaPp: p.watch.holderDeltaPp ?? null, peakUsd: p.watch.peakUsd ?? null, note: p.watch.note ?? "" };
         if (p.submitting && (p.signature || p.blink)) s.lastSubmission = { trancheIndex: p.trancheIndex, signature: p.signature ?? null, at: p.at, via: p.blink ? "blink" : "app" };
         break;

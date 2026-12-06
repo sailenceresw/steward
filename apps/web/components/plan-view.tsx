@@ -542,7 +542,7 @@ export function PlanView({ scanId, holding, liveEnabled }: { scanId: string; hol
                 {busy !== "confirm" ? <ArrowRight size={16} /> : null}
               </button>
               <p className="text-center text-[0.7rem] text-faint">
-                Every sale passes seven safety checks first. You can pause or stop at any time.
+                Every sale passes eight safety checks first. You can pause or stop at any time.
               </p>
             </div>
           </div>

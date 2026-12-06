@@ -52,7 +52,7 @@ function useOnScreen<T extends Element>() {
 
 const toneClass = (t: KitchenStep["tone"]) => (t === "good" ? "text-good" : t === "warn" ? "text-warn" : t === "bad" ? "text-bad" : "text-text");
 
-/** The 2D version of the same flow: seven stations in a row, the current one lit, the lamps below. */
+/** The 2D version of the same flow: the stations in a row, the current one lit, the lamps below. */
 function Flow2D({ step, onPick }: { step: KitchenStep | undefined; onPick: (s: KitchenStation) => void }) {
   return (
     <div className="rounded-xl border border-line bg-panel-2 p-3">
@@ -74,10 +74,10 @@ function Flow2D({ step, onPick }: { step: KitchenStep | undefined; onPick: (s: K
           );
         })}
       </ol>
-      <div className="mt-2 flex items-center justify-center gap-1.5" aria-label="The seven checks">
+      <div className="mt-2 flex items-center justify-center gap-1.5" aria-label="The eight checks">
         {GUARD_ORDER.map((g) => {
           const l = step?.station === "guards" ? step.lamps?.find((x) => x.guard === g) : undefined;
-          const c = !l || l.state === "idle" ? "bg-panel-3" : l.state === "pass" ? "bg-good" : "bg-bad";
+          const c = !l || l.state === "idle" ? "bg-panel-3" : l.state === "pass" ? "bg-good" : l.state === "unavailable" ? "bg-warn" : "bg-bad";
           return <span key={g} title={l ? `${l.label}: ${l.detail}` : g} className={`size-3 rounded-full ${c}`} />;
         })}
       </div>

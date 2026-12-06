@@ -34,7 +34,14 @@ export function RunLog({ s, highlightAt = null }: { s: RunState; highlightAt?: s
   for (const g of s.guardLog) {
     const n = g.trancheIndex + 1;
     if (g.result.pass) {
-      rows.push({ at: g.at, tag: "CHECKS", cls: "text-good", text: <>Sale #{n}: all {g.trail.length} checks passed</>, detail: g.trail.map((x) => `${blockName(x.guard)}: ${x.detail}`).join("\n") });
+      const missing = g.trail.filter((x) => x.unavailable).length;
+      rows.push({
+        at: g.at,
+        tag: "CHECKS",
+        cls: "text-good",
+        text: missing ? <>Sale #{n}: {g.trail.length - missing} checks passed, {missing} unavailable</> : <>Sale #{n}: all {g.trail.length} checks passed</>,
+        detail: g.trail.map((x) => `${x.unavailable ? "unavailable " : ""}${blockName(x.guard)}: ${x.detail}`).join("\n"),
+      });
     } else {
       const r = g.result;
       rows.push({
@@ -47,7 +54,7 @@ export function RunLog({ s, highlightAt = null }: { s: RunState; highlightAt?: s
             <span className="text-faint"> · {r.reason}</span>
           </>
         ),
-        detail: g.trail.map((x) => `${x.pass ? "pass" : "fail"} ${blockName(x.guard)}: ${x.detail}`).join("\n"),
+        detail: g.trail.map((x) => `${x.unavailable ? "unavailable" : x.pass ? "pass" : "fail"} ${blockName(x.guard)}: ${x.detail}`).join("\n"),
       });
     }
   }

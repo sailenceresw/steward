@@ -8,7 +8,8 @@ import { GUARD_ORDER, KITCHEN_STATIONS, type KitchenStation, type KitchenStep } 
 
 /** Where each station stands on the line, left to right. */
 const X: Record<KitchenStation, number> = { counter: -7.2, pass: -4.9, chef: -2.6, guards: 0.6, grill: 3.9, quality: 5.9, bag: 7.9 };
-const LAMP_X = (i: number) => -0.9 + i * 0.5;
+/** Lamps sit in a row centred on the guards station, one per check. */
+const LAMP_X = (i: number) => X.guards + (i - (GUARD_ORDER.length - 1) / 2) * 0.45;
 
 type Palette = { panel: string; panel2: string; line: string; text: string; muted: string; accent: string; good: string; warn: string; bad: string; bg: string };
 
@@ -94,14 +95,14 @@ function Station({ id, active, palette, onPick, children }: { id: KitchenStation
   );
 }
 
-/** Seven lamps, one per guard: green passed, red stopped the portion, dark not reached. */
+/** One lamp per guard: green passed, red stopped the portion, amber could not check, dark not reached. */
 function Lamps({ step, palette }: { step: KitchenStep | undefined; palette: Palette }) {
   const lamps = step?.station === "guards" ? step.lamps : null;
   return (
     <group position={[0, 0, 0]}>
       {GUARD_ORDER.map((g, i) => {
         const l = lamps?.find((x) => x.guard === g);
-        const color = !l || l.state === "idle" ? palette.line : l.state === "pass" ? palette.good : palette.bad;
+        const color = !l || l.state === "idle" ? palette.line : l.state === "pass" ? palette.good : l.state === "unavailable" ? palette.warn : palette.bad;
         const lit = !!l && l.state !== "idle";
         return (
           <mesh key={g} position={[LAMP_X(i), 1.12, -0.35]}>

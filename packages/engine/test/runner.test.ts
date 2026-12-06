@@ -30,7 +30,7 @@ async function fakeAdapters(opts: { enableLive?: boolean; orderTransaction?: str
   const adapters = {
     config: { ...loadConfig(), anthropicApiKey: null, enableLive: !!opts.enableLive },
     store,
-    coingecko: { tokenPools: async () => [pool], poolTradesRange: async () => ({ value: [] }) },
+    coingecko: { tokenPools: async () => [pool], poolTradesRange: async () => ({ value: [] }), liquidityHour: async () => ({ hour: { kind: "unavailable", reason: "no liquidity data in this test" }, values: [] }) },
     jupiter: {
       quoteSell: async (_m: string, tokens: number) => quote(tokens),
       order: async () => ({ order: { transaction: opts.orderTransaction ?? null, requestId: "R", errorMessage: "no route for this size", inAmount: "0", outAmount: "0" }, fetchedAt: at }),
@@ -54,10 +54,10 @@ const poolWith = (o: { h1: number }) => async () => [
   { address: "POOL", volumeH1Usd: usd(o.h1, "h1"), volumeH24Usd: usd(o.h1 * 24, "h24"), reserveUsd: usd(5_000_000, "reserve"), tokenPriceUsd: usd(1, "price"), priceChangeH1Pct: null },
 ];
 
-async function seedRun(store: FileEventStore, sizes: number[], mode: Mandate["mode"] = "paper", extra: Partial<Mandate> = {}) {
+async function seedRun(store: FileEventStore, sizes: number[], mode: Mandate["mode"] = "paper", extra: Partial<Mandate> = {}, startInMs = -60_000) {
   const runId = `run-${Math.random().toString(36).slice(2)}`;
   const mandate: Mandate = { tokenMint: MINT, sellFraction: 1, deadlineHours: 48, maxImpactBps: 500, maxParticipationPct: 25, mode, ...extra };
-  const tranches = sizes.map((sizeTokens, index) => ({ index, at: new Date(Date.now() - 60_000).toISOString(), sizeTokens, expectedImpactBps: 0, poolAddress: "POOL" }));
+  const tranches = sizes.map((sizeTokens, index) => ({ index, at: new Date(Date.now() + startInMs).toISOString(), sizeTokens, expectedImpactBps: 0, poolAddress: "POOL" }));
   const target = sizes.reduce((a, b) => a + b, 0);
   const plan = { tranches, targetTokens: target, plannedTokens: target, shortfallTokens: 0, impactCapTokens: 1e9, slotsConsidered: sizes.length, deadline: new Date(Date.now() + 86_400_000).toISOString() };
   const context = {
@@ -174,6 +174,11 @@ describe("guards on a live tick", () => {
     { guard: "minPrice", tweak: () => {}, mandate: { minPriceUsd: 2 }, reason: /under the floor/ },
     { guard: "participationCap", tweak: (a) => (a.coingecko.tokenPools = poolWith({ h1: 100 })), reason: /of last hour volume/ },
     { guard: "impactCap", tweak: (a) => (a.jupiter.quoteSell = sizeSensitive()), reason: /over the limit/ },
+    {
+      guard: "lpPull",
+      tweak: (a) => (a.coingecko.liquidityHour = async () => ({ hour: { kind: "events", addedUsd: 0, removedUsd: 2_000_000, removeEvents: 2, depthNowUsd: 3_000_000 }, values: [] })),
+      reason: /40\.0% of pool depth was removed in the last hour/,
+    },
   ];
   for (const c of cases) {
     it(`${c.guard} holds the tranche and records why`, async () => {
@@ -196,6 +201,17 @@ describe("guards on a live tick", () => {
     await (await import("../src/runner")).control(runId, "kill");
     expect((await tick(runId, { force: true })).note).toBe("kill switch is on");
     expect((await loadRun(runId)).fills).toHaveLength(0);
+  });
+
+  it("saves a pool snapshot on an idle tick, at most once per 45 minutes, for the LP pull alarm", async () => {
+    const a = await fakeAdapters();
+    const runId = await seedRun(a.store as FileEventStore, [1000], "paper", {}, 3 * 3_600_000);
+    expect((await tick(runId)).note).toBe("nothing due yet");
+    const s = await loadRun(runId);
+    expect(s.lastPool).toMatchObject({ reserveUsd: 5_000_000, priceUsd: 1 });
+    await tick(runId);
+    const events = await (a.store as FileEventStore).listRun(runId);
+    expect(events.filter((e) => e.type === "tick")).toHaveLength(1);
   });
 });
 

@@ -23,7 +23,7 @@ export const GET = handleAction(async (req: Request, ctx: Ctx) => {
   const description = [
     `Sold ${formatValue(pct, "pct")} of the target over ${s.fills.length} ${s.fills.length === 1 ? "sale" : "sales"} for ${formatValue(s.proceedsUsd, "usd")}.`,
     s.finished ? `Finished: ${s.finished.reason}.` : next ? `Next sale #${next.index + 1} at ${next.at.slice(0, 16).replace("T", " ")} UTC.` : "",
-    "Every sale passes seven safety checks first. Steward never holds your key.",
+    "Every sale passes eight safety checks first. Steward never holds your key.",
   ]
     .filter(Boolean)
     .join(" ");

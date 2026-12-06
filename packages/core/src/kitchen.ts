@@ -14,14 +14,14 @@ export const KITCHEN_STATIONS: Array<{ id: KitchenStation; name: string; does: s
   { id: "counter", name: "Counter", does: "The trader types a rule and a ticket prints." },
   { id: "pass", name: "Pass", does: "The intent agent turns the rule into a mandate: token, deadline, impact cap and trigger." },
   { id: "chef", name: "Head chef", does: "The planner splits the bag into portions placed in the pool's busy hours." },
-  { id: "guards", name: "Seven stations", does: "Every portion passes seven checks. Red stops it and says why." },
+  { id: "guards", name: "Eight stations", does: "Every portion passes eight checks. Red stops it and says why." },
   { id: "grill", name: "Grill", does: "The portion fills on Jupiter, paper or live." },
   { id: "quality", name: "Quality check", does: "The fill is scored in basis points against the same-minute pool price." },
   { id: "bag", name: "Handover", does: "The receipt slides out, with the transaction link on live runs." },
 ];
 
-/** The seven guards in the order the guard chain runs them. */
-export const GUARD_ORDER = ["killSwitch", "deadline", "priceGap", "minPrice", "impactCap", "participationCap", "holderAlarm"] as const;
+/** The eight guards in the order the guard chain runs them. */
+export const GUARD_ORDER = ["killSwitch", "deadline", "priceGap", "minPrice", "impactCap", "participationCap", "lpPull", "holderAlarm"] as const;
 
 export const GUARD_LABELS: Record<string, string> = {
   killSwitch: "Kill switch",
@@ -30,13 +30,14 @@ export const GUARD_LABELS: Record<string, string> = {
   minPrice: "Price floor",
   impactCap: "Impact limit",
   participationCap: "Volume share",
+  lpPull: "LP pull alarm",
   holderAlarm: "Holder alarm",
   minSize: "Under $1",
   jupiterOrder: "Jupiter order",
 };
 
-/** One lamp at a station: lit green, lit red, or dark when the chain stopped before it. */
-export type GuardLamp = { guard: string; label: string; state: "pass" | "fail" | "idle"; detail: string };
+/** One lamp at a station: lit green, lit red, amber when the check could not run, or dark when the chain stopped before it. */
+export type GuardLamp = { guard: string; label: string; state: "pass" | "fail" | "unavailable" | "idle"; detail: string };
 
 export type KitchenStep = {
   /** Position of the source event in the run's log, which is also its place in the Desk log. */
@@ -57,13 +58,13 @@ export type KitchenStep = {
 const short = (a: string) => (a.length > 12 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a);
 const hhmm = (iso: string) => `${iso.slice(5, 10)} ${iso.slice(11, 16)} UTC`;
 
-function lampsFrom(trail: Array<{ guard: string; pass: boolean; detail: string }> | undefined): GuardLamp[] {
+function lampsFrom(trail: Array<{ guard: string; pass: boolean; detail: string; unavailable?: boolean }> | undefined): GuardLamp[] {
   const seen = new Map((trail ?? []).map((t) => [t.guard, t]));
   const lamps: GuardLamp[] = GUARD_ORDER.map((g) => {
     const t = seen.get(g);
-    return { guard: g, label: GUARD_LABELS[g], state: t ? (t.pass ? "pass" : "fail") : "idle", detail: t?.detail ?? "not reached" };
+    return { guard: g, label: GUARD_LABELS[g], state: t ? (t.unavailable ? "unavailable" : t.pass ? "pass" : "fail") : "idle", detail: t?.detail ?? "not reached" };
   });
-  // Blocks outside the seven checks (under $1, a failed Jupiter order) show as an eighth lamp.
+  // Blocks outside the eight checks (under $1, a failed Jupiter order) show as a ninth lamp.
   for (const t of trail ?? []) if (!(GUARD_ORDER as readonly string[]).includes(t.guard)) lamps.push({ guard: t.guard, label: GUARD_LABELS[t.guard] ?? t.guard, state: t.pass ? "pass" : "fail", detail: t.detail });
   return lamps;
 }
@@ -129,7 +130,7 @@ export function kitchenSteps(events: StewardEvent[]): KitchenStep[] {
       }
       case "tranche_sent": {
         const n = (p.trancheIndex ?? 0) + 1;
-        if (p.guardTrail) steps.push({ ...base, station: "guards", title: `Portion #${n} passes all seven stations`, lines: [`${formatValue(p.sizeTokens ?? 0, "tokens")} ${symbol}`], lamps: lampsFrom(p.guardTrail), tone: "good" });
+        if (p.guardTrail) steps.push({ ...base, station: "guards", title: `Portion #${n} passes all eight stations`, lines: [`${formatValue(p.sizeTokens ?? 0, "tokens")} ${symbol}`], lamps: lampsFrom(p.guardTrail), tone: "good" });
         if (p.status === "awaiting_signature") steps.push({ ...base, station: "grill", title: `Portion #${n} waits for the wallet's signature`, lines: ["Live sale: Phantom signs, Steward never holds the key"], tone: "warn" });
         break;
       }

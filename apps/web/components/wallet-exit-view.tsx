@@ -117,7 +117,7 @@ export function WalletExitView({ initial }: { initial: WalletExitState }) {
         <button className="btn" disabled={!!busy || !open || !token} onClick={() => tickAll(false)}>
           {busy === "due" ? <Spinner size={15} /> : <Play size={15} />} Run due sales
         </button>
-        <span className="text-xs text-muted">{token ? (ladder ? "An armed rung only checks its level; a fired rung sells its next sale." : "Each sale still passes all seven checks for its own token.") : "View only: this exit was started in another browser."}</span>
+        <span className="text-xs text-muted">{token ? (ladder ? "An armed rung only checks its level; a fired rung sells its next sale." : "Each sale still passes all eight checks for its own token.") : "View only: this exit was started in another browser."}</span>
       </section>
 
       {error ? <Banner tone="bad">{error}</Banner> : null}

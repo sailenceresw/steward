@@ -196,7 +196,7 @@ export const TOOLS: Tool[] = [
   {
     name: "run_status",
     title: "Get an exit run",
-    description: "A run's progress: tranches, fills scored against the same-minute pool price, sales held back by the seven checks, and supervisor decisions.",
+    description: "A run's progress: tranches, fills scored against the same-minute pool price, sales held back by the eight checks, and supervisor decisions.",
     inputSchema: { type: "object", properties: { runId: { type: "string" } }, required: ["runId"] },
     call: async (a) => {
       const s = await loadRun(str(a.runId, "runId"));

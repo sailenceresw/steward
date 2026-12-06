@@ -1,4 +1,5 @@
 import { formatValue } from "./format";
+import { lpPullCheck, type LiquidityHour } from "./liquidity";
 import { spec, type Spec } from "./specs";
 import type { GuardResult, Mandate } from "./types";
 
@@ -19,6 +20,8 @@ export type GuardContext = {
   freshImpactBps: number | null;
   /** Pool volume over the last hour, all of the token's pools. */
   lastHourVolumeUsd: number | null;
+  /** Liquidity added and removed in the last hour, for the LP pull alarm. Missing means not gathered. */
+  liquidity?: LiquidityHour;
   holderAlarm: boolean;
   alarmAcknowledged: boolean;
   killSwitch: boolean;
@@ -27,7 +30,19 @@ export type GuardContext = {
   effectiveMaxParticipationPct: number;
 };
 
-export type Guard = { name: string; action: "block" | "pause"; spec: Spec<GuardContext> };
+export type Guard = {
+  name: string;
+  action: "block" | "pause";
+  spec: Spec<GuardContext>;
+  /**
+   * For guards that depend on data that may be missing. Returns the trail text when the check could
+   * not run ("check unavailable: ..."), or the detail to show when it passed; null for a plain "ok".
+   * An unavailable check is recorded as such and does not hold the sale back by itself.
+   */
+  note?: (c: GuardContext) => { unavailable: boolean; detail: string } | null;
+};
+
+const NO_LIQUIDITY: LiquidityHour = { kind: "unavailable", reason: "no liquidity data was gathered for this tick" };
 
 export function priceGapBps(ctx: Pick<GuardContext, "probePriceUsd" | "marketPriceUsd">): number | null {
   if (!ctx.probePriceUsd || !ctx.marketPriceUsd) return null;
@@ -99,6 +114,19 @@ export const guards = {
           : `tranche ${formatValue(c.trancheUsd, "usd")} is more than ${formatValue(c.effectiveMaxParticipationPct, "pct")} of last hour volume ${formatValue(c.lastHourVolumeUsd, "usd")}`,
     ),
   },
+  lpPull: {
+    name: "lpPull",
+    action: "block",
+    spec: spec<GuardContext>(
+      "lpPull",
+      (c) => lpPullCheck(c.liquidity ?? NO_LIQUIDITY).status !== "block",
+      (c) => lpPullCheck(c.liquidity ?? NO_LIQUIDITY).detail,
+    ),
+    note: (c) => {
+      const r = lpPullCheck(c.liquidity ?? NO_LIQUIDITY);
+      return { unavailable: r.status === "unavailable", detail: r.detail };
+    },
+  },
   holderAlarm: {
     name: "holderAlarm",
     action: "pause",
@@ -118,10 +146,12 @@ export const defaultGuards: Guard[] = [
   guards.minPrice,
   guards.impactCap,
   guards.participationCap,
+  guards.lpPull,
   guards.holderAlarm,
 ];
 
-export type GuardTrail = Array<{ guard: string; pass: boolean; detail: string }>;
+/** One entry per guard reached. `unavailable` marks a check that could not run; it is not a pass. */
+export type GuardTrail = Array<{ guard: string; pass: boolean; detail: string; unavailable?: boolean }>;
 
 /** Chain of responsibility: runs guards in order and stops at the first failure. */
 export function guardChain(list: Guard[] = defaultGuards) {
@@ -129,7 +159,9 @@ export function guardChain(list: Guard[] = defaultGuards) {
     const trail: GuardTrail = [];
     for (const g of list) {
       const ok = g.spec.isSatisfiedBy(ctx);
-      trail.push({ guard: g.name, pass: ok, detail: ok ? "ok" : g.spec.explain(ctx) });
+      const note = ok ? g.note?.(ctx) : null;
+      if (note?.unavailable) trail.push({ guard: g.name, pass: true, detail: note.detail, unavailable: true });
+      else trail.push({ guard: g.name, pass: ok, detail: ok ? (note?.detail ?? "ok") : g.spec.explain(ctx) });
       if (!ok) return { result: { pass: false, guard: g.name, reason: g.spec.explain(ctx), action: g.action }, trail };
     }
     return { result: { pass: true }, trail };
