@@ -9,6 +9,7 @@ import { describeTrigger, formatValue, isArmed, saleWindow, watchEndsAt, type Ca
 import { RunPriceChart } from "./charts";
 import { loadRunToken } from "@/lib/run-token";
 import { ACTIONS, blockName, GUARD_NAMES } from "./labels";
+import { AllowancePanel, type AllowancePanelInfo } from "./allowance-panel";
 import { BlinkShare } from "./blink-share";
 import { KitchenView } from "./kitchen/kitchen-view";
 import { RunLog } from "./run-log";
@@ -40,7 +41,7 @@ function byLabel(values: Sourced<unknown>[] | undefined, label: string) {
 
 type RunPrices = { candles: Candle[]; source: Source; startMs: number; endMs: number } | null;
 
-export function RunView({ initial, liveEnabled, alertsLink = null, prices = null, kitchen = [] }: { initial: RunState; liveEnabled: boolean; alertsLink?: string | null; prices?: RunPrices; kitchen?: KitchenStep[] }) {
+export function RunView({ initial, liveEnabled, alertsLink = null, prices = null, kitchen = [], allowance = null }: { initial: RunState; liveEnabled: boolean; alertsLink?: string | null; prices?: RunPrices; kitchen?: KitchenStep[]; allowance?: AllowancePanelInfo | null }) {
   const [s, setS] = useState<RunState>(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -294,6 +295,8 @@ export function RunView({ initial, liveEnabled, alertsLink = null, prices = null
           </div>
         </section>
       ) : null}
+
+      {allowance ? <AllowancePanel s={s} info={allowance} canControl={canControl} busy={busy} post={post} onError={setError} /> : null}
 
       {canControl && alarmPause && !s.alarmAcknowledged ? (
         <Banner
