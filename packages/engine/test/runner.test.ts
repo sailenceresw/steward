@@ -86,6 +86,17 @@ describe("tranche runner", () => {
     delete (globalThis as any).__stewardAdapters;
   });
 
+  it("checks a held-back sale again about an hour later, not on every tick, unless forced", async () => {
+    const a = await fakeAdapters();
+    a.coingecko.tokenPools = poolWith({ h1: 100 }) as never;
+    const runId = await seedRun(a.store as FileEventStore, [100, 100]);
+    expect((await tick(runId)).note).toMatch(/blocked by participationCap/);
+    expect((await tick(runId)).note).toBe("sale 1 was held back less than an hour ago; it is checked again about an hour later");
+    expect((await loadRun(runId)).tranches[0].retries).toBe(1);
+    expect((await tick(runId, { force: true })).note).toMatch(/blocked by participationCap/);
+    expect((await loadRun(runId)).tranches[0].retries).toBe(2);
+  });
+
   it("skips a sale under $1 and finishes the run when it was the last one", async () => {
     const a = await fakeAdapters();
     const runId = await seedRun(a.store as FileEventStore, [0.5]);

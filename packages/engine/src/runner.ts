@@ -1,4 +1,5 @@
 import {
+  allowanceStatus,
   applyProposal,
   curveFromReport,
   derive,
@@ -64,6 +65,8 @@ class RunWriter {
 export type TickOutcome = { state: RunState; note: string };
 
 const MIN_TRANCHE_USD = 1;
+/** Held-back sales and armed triggers are checked again after this long, whatever the tick interval. */
+const RECHECK_MS = 50 * 60_000;
 /** A Jupiter transaction can land for about a minute after it is signed. Wait longer than that before building another. */
 const SUBMISSION_SETTLE_MS = 120_000;
 
@@ -90,7 +93,7 @@ async function snapshot(a: Adapters, s: RunState) {
 function poolSnapshotOf(main: PoolInfo, at: string): PoolSnapshot | null {
   const reserveUsd = main.reserveUsd.value;
   const priceUsd = main.tokenPriceUsd.value;
-  return reserveUsd > 0 && priceUsd > 0 ? { at, reserveUsd, priceUsd } : null;
+  return reserveUsd > 0 && priceUsd > 0 ? { at, reserveUsd, priceUsd, pool: main.address } : null;
 }
 
 /** Pool snapshots closer together than this are not saved again on idle ticks. */
@@ -252,7 +255,11 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
   if (s.finished) return { state: s, note: `run finished: ${s.finished.reason}` };
   if (s.pendingSignature) return { state: s, note: "waiting for the wallet to sign the current tranche" };
   if (s.killSwitch) return { state: s, note: "kill switch is on" };
-  if (isArmed(s)) return watchTrigger(runId, s, w, now, opts);
+  if (isArmed(s)) {
+    // The scheduler ticks every few minutes; an armed run is still checked about once an hour.
+    if (!opts.force && s.lastWatch && Date.parse(now) - Date.parse(s.lastWatch.at) < RECHECK_MS) return { state: s, note: "armed: checked less than an hour ago" };
+    return watchTrigger(runId, s, w, now, opts);
+  }
   if (s.paused && !opts.force) return { state: s, note: "run is paused" };
 
   if (Date.parse(now) > Date.parse(s.plan.deadline)) {
@@ -260,6 +267,12 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
     return done("deadline reached");
   }
   const t = nextDueTranche(s, now, opts.force);
+  // A held-back sale is checked again about an hour later, not on every tick, so its retries still
+  // span hours. Waits that do not count as a retry (the launch cooldown) are checked every tick.
+  if (t && !opts.force && t.status === "blocked") {
+    const last = [...s.guardLog].reverse().find((g) => g.trancheIndex === t.index && !g.result.pass && (g as { countsAsRetry?: boolean }).countsAsRetry !== false);
+    if (last && Date.parse(now) - Date.parse(last.at) < RECHECK_MS) return { state: s, note: `sale ${t.index + 1} was held back less than an hour ago; it is checked again about an hour later` };
+  }
   if (!t) {
     if (isRunComplete(s)) {
       await w.append("run_finished", { at: now, reason: "all tranches done", soldTokens: s.soldTokens, proceedsUsd: s.proceedsUsd });
@@ -429,7 +442,9 @@ async function tickOnce(runId: string, opts: { force?: boolean }): Promise<TickO
 
   // Allowance preview: the executor checks the sale against the onchain allowance and simulates its
   // delegated transfer. A refusal holds the sale like a guard block. The fill below stays a paper fill.
-  if (m.mode === "paper" && s.allowance && !s.allowance.revoked) {
+  // Once the executor has stopped (revoke needed or revoked) the run goes on as a plain paper run
+  // without it, so a resumed run is not blocked until the owner revokes.
+  if (m.mode === "paper" && allowanceStatus(s, now) === "active") {
     const use = await useAllowance(a, s, t.index, size, now);
     if (!use.ok) {
       const skipped = t.retries + 1 >= MAX_RETRIES && hasLater;
@@ -706,7 +721,7 @@ export async function control(runId: string, action: "kill" | "resume" | "ack_al
   return s.allowance && !s.allowance.revoked && !s.allowance.revokeNeeded ? flagRevokeNeeded(runId) : s;
 }
 
-/** Hourly job: ticks every run that is not finished, however old. */
+/** Scheduled job (every 5 minutes): ticks every run that is not finished, however old. */
 export async function tickAll(
   wrap: (runId: string, fn: () => Promise<TickOutcome>) => Promise<TickOutcome> = (_id, fn) => fn(),
 ): Promise<Array<{ runId: string; note: string }>> {

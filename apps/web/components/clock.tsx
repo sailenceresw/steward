@@ -2,23 +2,21 @@
 
 import { useEffect, useState } from "react";
 
-/** Minutes until the next hourly tick at the given minute past the hour. Empty until mounted, so server and client markup match. */
-export function NextTick({ minute }: { minute: number }) {
+/** Time of the next scheduled tick, every `everyMinutes` on the clock. Empty until mounted, so server and client markup match. */
+export function NextTick({ everyMinutes }: { everyMinutes: number }) {
   const [label, setLabel] = useState("");
   useEffect(() => {
     const update = () => {
-      const now = new Date();
-      const next = new Date(now);
-      next.setUTCMinutes(minute, 0, 0);
-      if (next <= now) next.setUTCHours(next.getUTCHours() + 1);
-      const mins = Math.ceil((next.getTime() - now.getTime()) / 60_000);
-      setLabel(`${String(next.getUTCHours()).padStart(2, "0")}:${String(minute).padStart(2, "0")} UTC · ${mins}m`);
+      const step = everyMinutes * 60_000;
+      const next = new Date(Math.floor(Date.now() / step) * step + step);
+      const mins = Math.max(1, Math.ceil((next.getTime() - Date.now()) / 60_000));
+      setLabel(`${String(next.getUTCHours()).padStart(2, "0")}:${String(next.getUTCMinutes()).padStart(2, "0")} UTC · ${mins}m`);
     };
     update();
-    const t = setInterval(update, 30_000);
+    const t = setInterval(update, 15_000);
     return () => clearInterval(t);
-  }, [minute]);
-  return <span suppressHydrationWarning>{label || `:${String(minute).padStart(2, "0")} UTC`}</span>;
+  }, [everyMinutes]);
+  return <span suppressHydrationWarning>{label || `every ${everyMinutes} min`}</span>;
 }
 
 /** Running UTC clock for the header. */
