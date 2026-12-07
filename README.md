@@ -8,7 +8,74 @@ Steward is an exit desk for long-tail Solana tokens. For each token in a wallet 
 
 - **Live demo:** https://steward-sigma-lemon.vercel.app (paper mode)
 - **Demo video (under 3 minutes):** placeholder. The link is not recorded yet. The script and the `DEMO_VIDEO_URL` slot are in [docs/DEMO.md](docs/DEMO.md).
-- Built for the Long Tail hackathon (Coingecko x Superteam), Trading & Financial Markets track. Submission text: [docs/SUBMISSION.md](docs/SUBMISSION.md) · video script: [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md)
+- Built for the Long Tail hackathon (Coingecko x Superteam). The judged phone entry is the Seeker Mobile Apps track. Submission text: [docs/SUBMISSION.md](docs/SUBMISSION.md) · video script: [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md) · speaking script: [docs/DEMO.md](docs/DEMO.md)
+
+**Seeker APK:** [v0.1.0 arm64 release](https://github.com/sailenceresw/steward/releases/tag/v0.1.0) · [download app-release.apk](https://github.com/sailenceresw/steward/releases/download/v0.1.0/app-release.apk) (53,446,739 bytes, arm64-v8a, debug-signed so a judge can install it). Devnet signs a memo per sale. Mainnet signs a Jupiter swap. The phone needs this API running, with `COINGECKO_API_KEY` set on the server.
+
+![Sample book: CALM, THIN, and the mark on SLOW](docs/screenshots/seeker-book.png)
+
+![THIN: the pool is being drained](docs/screenshots/seeker-token.png)
+
+![Notification: THIN alert explains the drain](docs/screenshots/seeker-notification.png)
+
+![Sell ladder and the UK capital-gains line](docs/screenshots/seeker-sell.png)
+
+## Run the backend
+
+The phone talks to `apps/api`. The CoinGecko key stays there. A [Render](https://render.com) blueprint is in [`render.yaml`](render.yaml): web service `steward-api`, Node, Frankfurt, free plan, health check `GET /health`.
+
+```bash
+npm ci --include=dev --prefix packages/desk
+npm ci --prefix apps/api
+npm start --prefix apps/api
+```
+
+The process listens on `0.0.0.0` and `PORT` (8787 locally, Render's port in production). Without a key, `GET /health` returns `{ "ok": true }` and the sample book still loads. A historical price returns 503 and names `COINGECKO_API_KEY`. On Render the JSON store is `/tmp/steward-pocket.json`. That disk is wiped when the free instance sleeps.
+
+In the Render dashboard: **New → Blueprint**, connect this repo, and apply `render.yaml`. Render then asks for `COINGECKO_API_KEY`. Paste the Analyst or demo key there. Do not commit it. A demo key also needs `COINGECKO_API_BASE=https://api.coingecko.com/api/v3` and `COINGECKO_KEY_HEADER=x-cg-demo-api-key` changed on that service. `JUPITER_API_KEY` and `EXPO_ACCESS_TOKEN` can stay empty. After the service is live, set `EXPO_PUBLIC_STEWARD_API_URL` to its `https://…onrender.com` URL and rebuild the APK. The phone's Settings screen can still override that URL.
+
+## How CoinGecko API is used
+
+Every CoinGecko call is made by `apps/api`. The key stays on the server. Responses are cached. A shared daily counter stops the proxy when `POCKET_DAILY_BUDGET` is spent. A wallet that has signed the Genesis check and holds a Seeker Genesis Token on mainnet skips that counter for 24 hours.
+
+The figures on the book, ladder, token, plan, and signing screens are on-chain pool data. A mint with a price and no pool address is shown as a price only: the exit value stays blank, because a zero reserve is not a 100% haircut. A mint with no listed coin and no pool returns **No market data** and does not invent a number. HTTP 429 from CoinGecko is shown as "CoinGecko rate limit. Try again in a minute." The proxy gives up after 20 seconds if CoinGecko or an RPC does not answer. Attribution follows the [CoinGecko attribution guide](https://brand.coingecko.com/resources/attribution-guide) and the Long Tail Builder Kit:
+
+- **On-chain data provided by** the official GeckoTerminal lockup, linking to `https://www.geckoterminal.com?utm_source=steward&utm_medium=referral`.
+- **Data by Coingecko API**, with the official CoinGecko wordmark linking to `https://www.coingecko.com/en/api?utm_source=steward&utm_medium=referral`.
+
+The logo files are the brand-kit originals. They are not redrawn.
+
+| Endpoint | Used for |
+| --- | --- |
+| `/coins/list?include_platform=true` | Maps a Solana mint to a CoinGecko coin id. Cached for 24 hours. |
+| `/onchain/simple/networks/solana/token_price/{mint}` | Price when there is no pool. Exit value stays blank. |
+| `/onchain/networks/solana/tokens/{mint}/pools` | Pool price, liquidity, 1h and 24h volume. |
+| `/onchain/networks/solana/tokens/{mint}/info` | Symbol, decimals, mint authority, freeze authority, honeypot flag. |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/hour` | Hourly volume, days to exit, which hours can take a tranche. |
+| `/onchain/networks/solana/tokens/{mint}/top_holders` | Holder race. |
+| `/onchain/networks/solana/pools/{pool}/trades/range` | Whether those holders bought or sold in the last day. |
+| `/onchain/networks/solana/pools/{pool}/liquidity_events` | LP-pull guard. Net removal over 15% of depth blocks the tranche. |
+| `/onchain/wallets/{address}/balances?networks=solana` | Mainnet wallet book, when judge mode is off. |
+| `/coins/{id}/history?date=` | Optional cost basis: the USD price on a date the user picks. Cached for a day. |
+| `GET /v1/watch` | Up to 12 pins. Pool, price, and liquidity-event responses are cached for 15 minutes so a background check inside that window does not call CoinGecko again. The row includes the net percent of depth removed, which is what a liquidity alert explains. |
+
+Jupiter Swap API v2 (`GET /swap/v2/order`) builds the mainnet transaction. The phone signs that transaction and sends it. The proxy does not call `/execute` and never holds a key.
+
+## How Solana Mobile is used
+
+- **Scaffold.** `npx solana-mobile@latest create` with the `expo-kit-wallet` template. Expo, React Native, `@wallet-ui/react-native-kit`, `@solana/kit`.
+- **Connect.** `useMobileWallet().connect()`. The wallet sees the app as Steward. Solana Mobile lists Phantom and Solflare as Mobile Wallet Adapter wallets. MetaMask Mobile can do Solana through MetaMask Connect, and on a phone that path is mainnet-only. It is not an MWA wallet, so Steward does not add a separate MetaMask button. The MetaMask agent CLI does not drive this Android flow.
+- **Sign and send.** Each tranche uses Mobile Wallet Adapter `sign_and_send_transactions`. Judge mode builds a Memo with the template's kit signer. Mainnet mode passes the Jupiter transaction to `signAndSendTransactions`.
+- **Sign a message.** The Genesis perk asks the wallet to sign a one-time challenge. The proxy checks the signature, then reads Seeker Genesis Tokens on mainnet with `@solana-mobile/skr-genesis-token`. A devnet Fake Wallet does not hold one. The screen says so and keeps the shared budget.
+- **.skr.** `@solana-mobile/skr-domain` resolves the wallet's primary Seeker name from mainnet and shows it on the book.
+- **Camera.** `expo-camera` reads a mint QR.
+- **Notifications.** Arming an exit schedules a local notification with a **Sign exit** action. Tapping it opens that tranche and starts the wallet prompt. The proxy poll writes due and blocked alerts. Remote Expo push is optional.
+- **Devnet airdrop.** The Book tab can request 1 SOL so the Fake Wallet can pay the memo fee.
+- **Sell ladder.** Each chunk uses the same sign-and-send path. Judge mode sends `Steward|judge|<symbol>|c<index>|<size>|paper`. Mainnet sends that chunk's Jupiter transaction. The user signs one chunk at a time.
+- **Dust.** Burn and close are wallet transactions. A devnet-only helper creates a throwaway mint and a 1-raw-unit account so a judge can close it and see the rent return. Token-2022 accounts with extensions are not closed.
+- **Notifications.** A price or liquidity alert opens `/sell/<mint>` with the size. It does not sign. The Android notification uses the `watch` channel so it can buzz. Android 13+ permission is requested when the alert is saved. If the user says no, the rule is still stored and the Alerts tab still shows the reason.
+
+The longer notes, the demo script, and the rest of the screenshots stay in [docs/SEEKER.md](docs/SEEKER.md).
 
 ## Backtest: one swap, Steward, Naive DCA, hold
 

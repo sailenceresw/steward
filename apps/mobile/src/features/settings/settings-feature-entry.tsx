@@ -77,7 +77,7 @@ export function SettingsFeatureEntry() {
         <Card className="gap-3 p-5">
           <Card.Title className="text-xl font-bold">Proxy</Card.Title>
           <Card.Description className="leading-relaxed">
-            CoinGecko key stays on this server. Emulator default is http://10.0.2.2:8787. A phone needs your computer's LAN address.
+            CoinGecko key stays on this server. A saved URL here overrides the build-time EXPO_PUBLIC_STEWARD_API_URL. The fallback is http://10.0.2.2:8787 on an emulator.
           </Card.Description>
           <TextInput
             autoCapitalize="none"

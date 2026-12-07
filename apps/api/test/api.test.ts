@@ -51,6 +51,24 @@ async function post(app: ReturnType<typeof createApp>, path: string, body: unkno
 }
 
 describe("proxy", () => {
+  it("answers /health even when the CoinGecko key is missing", async () => {
+    const { app } = appFor();
+    const res = await app.handle(new Request("http://pocket.test/health"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    expect(body.coingecko).toBe("missing-key");
+  });
+
+  it("refuses a historical price without a CoinGecko key", async () => {
+    const { app } = appFor();
+    const res = await app.handle(new Request("http://pocket.test/v1/price-on?mint=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263&date=07-12-2025"));
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body.error).toMatch(/COINGECKO_API_KEY/);
+  });
+
   it("serves a labelled sample book when no CoinGecko key is set", async () => {
     const { address } = wallet();
     const { app } = appFor();

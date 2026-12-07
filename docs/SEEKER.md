@@ -106,9 +106,11 @@ Secrets live only in `apps/api/.env`, which is gitignored. `apps/api/.env.exampl
 | `JUPITER_API_KEY` | Optional. |
 | `POCKET_POLL_MS` | How often the proxy looks for a due or blocked tranche. |
 
-`EXPO_PUBLIC_API_URL` is a URL, not a key. Do not put the CoinGecko key in the mobile env.
+`EXPO_PUBLIC_STEWARD_API_URL` is the proxy URL baked into a phone build. It is not a key. `EXPO_PUBLIC_API_URL` is the older name and is used only when the Steward name is unset. Do not put the CoinGecko key in the mobile env. Settings on the phone can still override the baked-in URL.
 
 ## How CoinGecko API is used
+
+The same section is in the repository [README](../README.md#how-coingecko-api-is-used), which is what the hackathon form reads.
 
 Every CoinGecko call is made by `apps/api`. The key stays on the server. Responses are cached. A shared daily counter stops the proxy when `POCKET_DAILY_BUDGET` is spent. A wallet that has signed the Genesis check and holds a Seeker Genesis Token on mainnet skips that counter for 24 hours.
 
@@ -138,6 +140,8 @@ Jupiter Swap API v2 (`GET /swap/v2/order`) builds the mainnet transaction. The p
 A mainnet simulation of a real order, with `sigVerify` off and no signature, is in [docs/jupiter-simulation.json](docs/jupiter-simulation.json). On 7 Dec 2026 a sell of 100,000,000 BONK (about $195) for the public holder `51yZyDSnec4xnUv7XLRVYcDyV4x3wUtzrDcRaYbmQU5j` came back from router `metis` and `simulateTransaction` succeeded (`err: null`, 94,233 compute units, Jupiter program `JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4`). Nothing was broadcast. The remaining mainnet step is a person signing a small live trade on their own phone.
 
 ## How Solana Mobile is used
+
+The same section is in the repository [README](../README.md#how-solana-mobile-is-used).
 
 - **Scaffold.** `npx solana-mobile@latest create` with the `expo-kit-wallet` template. Expo, React Native, `@wallet-ui/react-native-kit`, `@solana/kit`.
 - **Connect.** `useMobileWallet().connect()`. The wallet sees the app as Steward. Solana Mobile lists Phantom and Solflare as Mobile Wallet Adapter wallets. MetaMask Mobile can do Solana through MetaMask Connect, and on a phone that path is mainnet-only. It is not an MWA wallet, so Steward does not add a separate MetaMask button. The MetaMask agent CLI does not drive this Android flow.

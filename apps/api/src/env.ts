@@ -22,7 +22,8 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     keyHeader: source.COINGECKO_KEY_HEADER?.trim() || "x-cg-pro-api-key",
     dailyBudget: Number(source.POCKET_DAILY_BUDGET ?? 250) || 250,
     port: Number(source.PORT ?? 8787) || 8787,
-    dataFile: source.POCKET_DATA?.trim() || "./data/pocket.json",
+    // Render's free disk is wiped on sleep and restart. /tmp is the ephemeral path the blueprint uses.
+    dataFile: source.POCKET_DATA?.trim() || (source.RENDER ? "/tmp/steward-pocket.json" : "./data/pocket.json"),
     mainnetRpc: source.MAINNET_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com",
     devnetRpc: source.DEVNET_RPC_URL?.trim() || "https://api.devnet.solana.com",
     expoAccessToken: source.EXPO_ACCESS_TOKEN?.trim() ?? "",

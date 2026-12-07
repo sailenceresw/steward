@@ -88,11 +88,16 @@ createServer(async (req, res) => {
     res.writeHead(response.status, headers);
     res.end(bytes);
   } catch (err) {
-    res.writeHead(500, { "content-type": "application/json" });
+    res.writeHead(500, {
+      "content-type": "application/json",
+      "access-control-allow-origin": "*",
+      "access-control-allow-headers": "content-type",
+      "access-control-allow-methods": "GET,POST,OPTIONS",
+    });
     res.end(JSON.stringify({ error: err instanceof Error ? err.message : "proxy error" }));
   }
-}).listen(env.port, () => {
-  console.log(`Steward proxy on :${env.port} (CoinGecko ${env.apiKey ? "configured" : "missing key, sample book"})`);
+}).listen(env.port, "0.0.0.0", () => {
+  console.log(`Steward proxy on 0.0.0.0:${env.port} (CoinGecko ${env.apiKey ? "configured" : "missing key, sample book"})`);
 });
 
 if (env.pollMs > 0) {
