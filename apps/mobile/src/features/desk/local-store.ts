@@ -1,4 +1,5 @@
 import { createMMKV } from 'react-native-mmkv'
+import { defaultApiUrl } from '@/features/desk/prefs'
 
 const storage = createMMKV({ id: 'steward-pocket-retain' })
 
@@ -117,5 +118,5 @@ export function markChecked(at = Date.now()) {
 
 export function readApiUrl(): string {
   const prefs = createMMKV({ id: 'steward-pocket-desk' })
-  return (prefs.getString('apiUrl') || 'http://10.0.2.2:8787').replace(/\/$/, '')
+  return (prefs.getString('apiUrl') || defaultApiUrl()).replace(/\/$/, '')
 }

@@ -6,9 +6,14 @@ const listeners = new Set<() => void>()
 
 export type DeskPrefs = { apiUrl: string; judge: boolean }
 
+/** Build-time proxy. EXPO_PUBLIC_STEWARD_API_URL is inlined by Metro. Settings can still override it. */
+export function defaultApiUrl(): string {
+  return (process.env.EXPO_PUBLIC_STEWARD_API_URL || process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:8787').replace(/\/$/, '')
+}
+
 function read(): DeskPrefs {
   return {
-    apiUrl: (storage.getString('apiUrl') || process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:8787').replace(/\/$/, ''),
+    apiUrl: (storage.getString('apiUrl') || defaultApiUrl()).replace(/\/$/, ''),
     judge: storage.getString('judge') !== '0',
   }
 }

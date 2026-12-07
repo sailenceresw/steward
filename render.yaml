@@ -1,0 +1,39 @@
+# Render Blueprint for the Steward phone proxy.
+# Dashboard: New → Blueprint, connect this repo, then set COINGECKO_API_KEY when Render asks.
+# Free-tier disk is wiped when the instance sleeps or restarts. The JSON store lives in /tmp.
+services:
+  - type: web
+    name: steward-api
+    runtime: node
+    region: frankfurt
+    plan: free
+    buildCommand: npm ci --include=dev --prefix packages/desk && npm ci --prefix apps/api
+    startCommand: npm start --prefix apps/api
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: COINGECKO_API_KEY
+        sync: false
+      - key: COINGECKO_API_BASE
+        value: https://pro-api.coingecko.com/api/v3
+      - key: COINGECKO_KEY_HEADER
+        value: x-cg-pro-api-key
+      - key: POCKET_DAILY_BUDGET
+        value: "250"
+      - key: POCKET_DATA
+        value: /tmp/steward-pocket.json
+      - key: POCKET_POLL_MS
+        value: "30000"
+      - key: MAINNET_RPC_URL
+        value: https://api.mainnet-beta.solana.com
+      - key: DEVNET_RPC_URL
+        value: https://api.devnet.solana.com
+      - key: JUPITER_ORDER_URL
+        value: https://api.jup.ag/swap/v2/order
+      - key: JUPITER_SWAP_URL
+        value: https://api.jup.ag/swap/v2/execute
+      - key: JUPITER_API_KEY
+        sync: false
+      - key: EXPO_ACCESS_TOKEN
+        sync: false
