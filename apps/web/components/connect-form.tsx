@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, ChevronDown, ClipboardPaste, Sparkles } from "lucide-react";
+import { ArrowRight, Check, ClipboardPaste, ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Banner, ProgressBar, Spinner } from "./ui";
 import { WalletConnectLazy } from "./wallet-connect-lazy";
 
@@ -119,8 +119,8 @@ export function ConnectForm() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="eyebrow mb-1 text-accent-text">Order ticket</div>
-          <h2 className="text-lg font-semibold tracking-tight">Check a wallet</h2>
-          <p className="text-sm text-muted">Paste any Solana address. No funds or signature needed.</p>
+          <h2 className="text-xl font-semibold tracking-tight">Price your bag</h2>
+          <p className="text-sm text-muted">Drop in any Solana wallet. See the exit before you take it.</p>
         </div>
         <WalletConnectLazy onAddress={onWalletAddress} />
       </div>
@@ -133,7 +133,7 @@ export function ConnectForm() {
           <input
             id="wallet"
             className="input pr-24 font-mono text-[0.85rem]"
-            placeholder="e.g. 9nXD…VeMC"
+            placeholder="Paste a Solana wallet address"
             value={wallet}
             onChange={(e) => setWallet(e.target.value)}
             autoComplete="off"
@@ -146,7 +146,13 @@ export function ConnectForm() {
           </button>
         </div>
         <div className="mt-2 flex items-center justify-between gap-2 text-xs">
-          {wallet.length > 0 && !valid ? <span className="text-bad">Solana addresses are 32 to 44 letters and digits.</span> : <span className="text-faint">Read-only. Steward never asks for a private key.</span>}
+          {wallet.length > 0 && !valid ? (
+            <span className="text-bad">Solana addresses are 32 to 44 letters and digits.</span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-faint">
+              <ShieldCheck size={12} className="text-good" /> Read-only. No funds, no signature, no private key.
+            </span>
+          )}
           <button type="button" className="inline-flex shrink-0 items-center gap-1 font-medium text-accent-text hover:underline" onClick={() => setWallet(SAMPLE_WALLET)} disabled={busy}>
             <Sparkles size={12} /> Try a sample wallet
           </button>
@@ -154,11 +160,15 @@ export function ConnectForm() {
       </div>
 
       <details className="group mt-4 rounded-xl border border-line bg-panel-2 open:bg-panel">
-        <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-sm font-medium text-muted hover:text-text">
-          <span>
-            Exit limits <span className="font-normal text-faint">· {impactPct}% max price impact, {part}% of volume, {maxHoldings} tokens</span>
+        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-3.5 py-2.5 text-sm text-muted hover:text-text">
+          <span className="mr-1 font-medium">Exit limits</span>
+          <span className="chip num border border-line bg-panel-2 text-[0.7rem] font-medium">impact up to {impactPct}%</span>
+          <span className="chip num border border-line bg-panel-2 text-[0.7rem] font-medium">{part}% of volume</span>
+          <span className="chip num border border-line bg-panel-2 text-[0.7rem] font-medium">{maxHoldings} tokens</span>
+          <span className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-accent-text">
+            <SlidersHorizontal size={13} /> <span className="group-open:hidden">Adjust</span>
+            <span className="hidden group-open:inline">Done</span>
           </span>
-          <ChevronDown size={16} className="transition-transform group-open:rotate-180" />
         </summary>
         <div className="grid gap-4 px-3.5 pb-4 pt-1 sm:grid-cols-3">
           <label className="text-sm">
@@ -188,14 +198,16 @@ export function ConnectForm() {
       <button className="btn btn-primary btn-lg mt-5 w-full" disabled={busy || !wallet}>
         {busy ? (
           <>
-            <Spinner /> Building exit report · <span className="num">{elapsed}s</span>
+            <Spinner /> Reading the pools · <span className="num">{elapsed}s</span>
           </>
         ) : (
           <>
-            Build exit report <ArrowRight size={16} />
+            Show my real exit <ArrowRight size={16} />
           </>
         )}
       </button>
+
+      {!busy ? <p className="mt-2.5 text-center text-[0.7rem] text-faint">One to two minutes. Quotes from Jupiter, market data by Coingecko.</p> : null}
 
       {busy ? (
         <div className="rise mt-4 space-y-3 rounded-xl border border-line bg-panel-2 p-4" aria-live="polite">

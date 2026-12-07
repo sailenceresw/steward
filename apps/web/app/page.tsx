@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { ArrowRight, ArrowUpRight, BarChart3, ChefHat, FileSearch, FlaskConical, Gauge, LineChart, ListChecks, Plug, Scale, Zap } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, ChefHat, FileSearch, FlaskConical, Gauge, LineChart, ListChecks, Plug, Scale, ShieldCheck, Zap } from "lucide-react";
 import results from "@/data/results.json";
 import { TOOLS } from "@/lib/mcp";
 import { getReport, listRuns, recentActivity, recentReports } from "@steward/engine";
@@ -18,10 +18,10 @@ import { sampleRuns } from "@/lib/sample-runs";
 export const dynamic = "force-dynamic";
 
 const FLOW = [
-  { n: "01", title: "Scan", text: "Real exit value from Jupiter quotes at your size, days to exit from hourly volume, holder race from top-holder flows." },
-  { n: "02", title: "Plan", text: "Say the rule in plain English. Tranches go in the busiest hours, each capped by impact and share of volume." },
-  { n: "03", title: "Guard", text: "Every sale passes eight checks first: kill switch, deadline, price gap, floor, impact, volume share, LP pull alarm, holder alarm." },
-  { n: "04", title: "Fill", text: "Paper by default. Live needs your Phantom signature per tranche. Each fill is scored against the same-minute pool price." },
+  { n: "01", title: "Scan", Icon: FileSearch, line: "See what your bag really sells for.", facts: ["Jupiter quotes at your size", "Days to a clean exit", "Who is leaving first"] },
+  { n: "02", title: "Plan", Icon: ListChecks, line: "Say it like a trader. Steward does the math.", facts: ["Rules in plain words", "Sells in the busy hours", "Capped by impact and volume"] },
+  { n: "03", title: "Guard", Icon: ShieldCheck, line: "Eight checks stand between you and a bad fill.", facts: ["Kill switch", "Price floor", "LP pull alarm", "Holder alarm"] },
+  { n: "04", title: "Fill", Icon: Gauge, line: "Paper first. Your key, your call.", facts: ["Paper by default", "Phantom signs live sales", "Scored against the pool"] },
 ];
 
 const REPO = "https://github.com/sailenceresw/steward#kill-test";
@@ -57,23 +57,36 @@ export default async function Home() {
             <span>Solana long tail</span>
             <span>Sell side only</span>
           </div>
-          <h1 className="text-4xl font-semibold leading-[1.04] tracking-tight sm:text-[3.4rem]">
-            The chart says one price.
+          <h1 className="text-balance text-4xl font-semibold leading-[1.04] tracking-tight sm:text-[3.2rem]">
+            Your bag has a price tag.
             <br />
-            <span className="text-gradient">The pool pays another.</span>
+            <span className="text-gradient">The pool has another.</span>
           </h1>
           <p className="max-w-xl text-base leading-relaxed text-muted">
-            Other tools tell you the haircut. Steward works it down: it reads every long-tail token in a wallet, shows what it would really sell for and how long a clean
-            exit takes, then sells in guarded tranches while you watch, or signs each one from a Blink.
+            Steward reads the pool, not the chart. It shows what your long-tail tokens <span className="text-text">really</span> sell for, how long a clean exit takes and
+            whether the big holders are already heading for the door. Then it gets you out in small, guarded sales instead of one swap that eats the price.
           </p>
-          <ol className="grid gap-px overflow-hidden rounded-[10px] border border-line bg-line sm:grid-cols-2">
+          <ol className="grid gap-3 sm:grid-cols-2">
             {FLOW.map((s) => (
-              <li key={s.n} className="bg-panel p-3.5">
-                <div className="flex items-baseline gap-2">
-                  <span className="font-mono text-[0.65rem] text-accent-text">{s.n}</span>
-                  <span className="text-sm font-semibold">{s.title}</span>
+              <li key={s.n} className="card card-hover group relative overflow-hidden p-4">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-accent-text transition-colors group-hover:border-[color-mix(in_srgb,var(--accent)_45%,var(--line))]">
+                    <s.Icon size={17} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-mono text-[0.62rem] uppercase tracking-[0.14em] text-faint">
+                      {s.n} · {s.title}
+                    </div>
+                    <div className="text-[0.95rem] font-semibold leading-snug tracking-tight">{s.line}</div>
+                  </div>
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-muted">{s.text}</p>
+                <ul className="mt-3 flex flex-wrap gap-1.5">
+                  {s.facts.map((f) => (
+                    <li key={f} className="chip border border-line bg-panel-2 text-[0.68rem] font-medium text-muted">
+                      {f}
+                    </li>
+                  ))}
+                </ul>
               </li>
             ))}
           </ol>
@@ -92,9 +105,9 @@ export default async function Home() {
                   <Zap size={15} />
                 </span>
                 <span>
-                  <span className="block text-sm font-semibold">No wallet handy? Open a sample report</span>
+                  <span className="block text-sm font-semibold">No wallet handy? See a real one</span>
                   <span className="block text-xs text-muted">
-                    Instant. A stored report for {shortAddr(sample.wallet)}
+                    Opens instantly. A stored report for {shortAddr(sample.wallet)}
                     {sample.holdings !== null ? <> with {plural(sample.holdings, "token")}</> : null}.
                   </span>
                 </span>
