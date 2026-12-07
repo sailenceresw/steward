@@ -65,6 +65,17 @@ describe("proxy", () => {
     expect(body.rows.some((r: { harderThanQuote: boolean }) => r.harderThanQuote)).toBe(true);
   });
 
+  it("reports the sample pool drain on the watchlist so a liquidity alert can explain it", async () => {
+    const { app } = appFor();
+    const res = await app.handle(new Request("http://pocket.test/v1/watch?mints=ThinMint111111111111111111111111111111111"));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    const thin = body.rows[0];
+    expect(thin.symbol).toBe("THIN");
+    expect(thin.lpRemovedPct).toBeGreaterThan(15);
+    expect(thin.source).toBe("fixture");
+  });
+
   it("plans a plain-English rule, blocks a bad guard, and records a paper fill", async () => {
     const { address } = wallet();
     const { app, advance } = appFor();

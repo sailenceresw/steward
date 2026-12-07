@@ -30,8 +30,11 @@ export type AlertRule = {
 
 export type AlertHit = { kind: "above" | "below" | "liquidity"; detail: string }
 
-/** Deterministic. A missing price or reserve never counts as a hit. */
-export function evaluateAlert(rule: AlertRule, now: { priceUsd: number | null; reserveUsd: number | null }): AlertHit[] {
+/** Deterministic. A missing price or reserve never counts as a hit. An LP-removal percent can. */
+export function evaluateAlert(
+  rule: AlertRule,
+  now: { priceUsd: number | null; reserveUsd: number | null; lpRemovedPct?: number | null },
+): AlertHit[] {
   const hits: AlertHit[] = []
   if (now.priceUsd !== null && now.priceUsd > 0 && rule.aboveUsd && now.priceUsd >= rule.aboveUsd) {
     hits.push({ kind: "above", detail: `Price ${now.priceUsd} is at or above ${rule.aboveUsd}` })
@@ -39,21 +42,18 @@ export function evaluateAlert(rule: AlertRule, now: { priceUsd: number | null; r
   if (now.priceUsd !== null && now.priceUsd > 0 && rule.belowUsd && now.priceUsd <= rule.belowUsd) {
     hits.push({ kind: "below", detail: `Price ${now.priceUsd} is at or below ${rule.belowUsd}` })
   }
-  if (
-    rule.liquidityDropPct &&
-    rule.liquidityDropPct > 0 &&
-    rule.baselineReserveUsd &&
-    rule.baselineReserveUsd > 0 &&
-    now.reserveUsd !== null &&
-    now.reserveUsd >= 0
-  ) {
-    const drop = (100 * (rule.baselineReserveUsd - now.reserveUsd)) / rule.baselineReserveUsd
-    if (drop >= rule.liquidityDropPct) {
-      hits.push({
-        kind: "liquidity",
-        detail: `Pool reserve fell ${drop.toFixed(1)}% from ${rule.baselineReserveUsd} to ${now.reserveUsd}`,
-      })
+  if (rule.liquidityDropPct && rule.liquidityDropPct > 0) {
+    const bits: string[] = []
+    if (rule.baselineReserveUsd && rule.baselineReserveUsd > 0 && now.reserveUsd !== null && now.reserveUsd >= 0) {
+      const drop = (100 * (rule.baselineReserveUsd - now.reserveUsd)) / rule.baselineReserveUsd
+      if (drop >= rule.liquidityDropPct) {
+        bits.push(`Pool reserve fell ${drop.toFixed(1)}% from ${rule.baselineReserveUsd} to ${now.reserveUsd}`)
+      }
     }
+    if (now.lpRemovedPct !== null && now.lpRemovedPct !== undefined && now.lpRemovedPct >= rule.liquidityDropPct) {
+      bits.push(`Liquidity events removed ${now.lpRemovedPct.toFixed(1)}% of pool depth, net of adds, in the last hour`)
+    }
+    if (bits.length) hits.push({ kind: "liquidity", detail: bits.join(". ") })
   }
   return hits
 }

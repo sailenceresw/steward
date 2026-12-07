@@ -1,6 +1,8 @@
 import { ImpactCurve, paperQuotes, riskScore, type Quote } from "@steward-pocket/desk";
-import { CoinGecko, mapPools, mapTokenMeta } from "./coingecko";
-import { assembleRow, fixtureCatalog } from "./market";
+import { CoinGecko, mapLiquidity, mapPools, mapTokenMeta } from "./coingecko";
+import { assembleRow, fixtureCatalog, netLpRemovedPct } from "./market";
+
+const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 export type WatchRow = {
   mint: string;
@@ -12,6 +14,8 @@ export type WatchRow = {
   reserveUsd: number | null;
   volumeH1Usd: number | null;
   volumeH24Usd: number | null;
+  /** Net pool depth removed in the last hour of liquidity events. Null when that sample is missing. */
+  lpRemovedPct: number | null;
   haircutBps: number | null;
   risk: number | null;
   riskLabel: "calm" | "watch" | "hot" | null;
@@ -34,6 +38,7 @@ function fromParts(mint: string, source: WatchRow["source"]): WatchRow {
       reserveUsd: null,
       volumeH1Usd: null,
       volumeH24Usd: null,
+      lpRemovedPct: null,
       haircutBps: null,
       risk: null,
       riskLabel: null,
@@ -58,6 +63,7 @@ function fromParts(mint: string, source: WatchRow["source"]): WatchRow {
     reserveUsd: row.reserveUsd,
     volumeH1Usd: row.volumeH1Usd,
     volumeH24Usd: row.volumeH24Usd,
+    lpRemovedPct: row.lpRemovedPct,
     haircutBps: row.haircutBps,
     risk: risk.score,
     riskLabel: risk.label,
@@ -109,6 +115,7 @@ export async function watchRows(cg: CoinGecko, mints: string[]): Promise<WatchRo
           reserveUsd: null,
           volumeH1Usd: null,
           volumeH24Usd: null,
+          lpRemovedPct: null,
           haircutBps: null,
           risk: null,
           riskLabel: null,
@@ -118,8 +125,14 @@ export async function watchRows(cg: CoinGecko, mints: string[]): Promise<WatchRo
         continue;
       }
       const reserve = pool && pool.reserveUsd > 0 ? pool.reserveUsd : null;
+      const poolId = pool?.address && BASE58.test(pool.address) ? pool.address : "";
+      let lpRemovedPct: number | null = null;
+      if (poolId) {
+        const liqBody = await cg.get(`/onchain/networks/solana/pools/${poolId}/liquidity_events`, { per_page: 50 }, WATCH_TTL).catch(() => null);
+        if (liqBody) lpRemovedPct = netLpRemovedPct(mapLiquidity(liqBody, Math.floor(Date.now() / 1000) - 3600), reserve);
+      }
       const haircut = reserve ? haircutOfHundred(price, reserve) : null;
-      const risk = riskScore({ haircutBps: haircut, reserveUsd: reserve, lpRemovedPct: null, holderFlagged: false });
+      const risk = riskScore({ haircutBps: haircut, reserveUsd: reserve, lpRemovedPct, holderFlagged: false });
       rows.push({
         mint,
         symbol: meta.symbol,
@@ -130,6 +143,7 @@ export async function watchRows(cg: CoinGecko, mints: string[]): Promise<WatchRo
         reserveUsd: reserve,
         volumeH1Usd: pool?.volumeH1Usd ?? null,
         volumeH24Usd: pool?.volumeH24Usd ?? null,
+        lpRemovedPct,
         haircutBps: haircut,
         risk: risk.score,
         riskLabel: risk.label,
@@ -146,6 +160,7 @@ export async function watchRows(cg: CoinGecko, mints: string[]): Promise<WatchRo
         reserveUsd: null,
         volumeH1Usd: null,
         volumeH24Usd: null,
+        lpRemovedPct: null,
         haircutBps: null,
         risk: null,
         riskLabel: null,

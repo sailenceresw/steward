@@ -131,7 +131,7 @@ The logo files are the brand-kit originals. They are not redrawn.
 | `/onchain/networks/solana/pools/{pool}/liquidity_events` | LP-pull guard. Net removal over 15% of depth blocks the tranche. |
 | `/onchain/wallets/{address}/balances?networks=solana` | Mainnet wallet book, when judge mode is off. |
 | `/coins/{id}/history?date=` | Optional cost basis: the USD price on a date the user picks. Cached for a day. |
-| `GET /v1/watch` | Up to 12 pins. Pool and price responses are cached for 15 minutes so a background check inside that window does not call CoinGecko again. |
+| `GET /v1/watch` | Up to 12 pins. Pool, price, and liquidity-event responses are cached for 15 minutes so a background check inside that window does not call CoinGecko again. The row includes the net percent of depth removed, which is what a liquidity alert explains. |
 
 Jupiter Swap API v2 (`GET /swap/v2/order`) builds the mainnet transaction. The phone signs that transaction and sends it. The proxy does not call `/execute` and never holds a key.
 
@@ -149,11 +149,11 @@ A mainnet simulation of a real order, with `sigVerify` off and no signature, is 
 - **Devnet airdrop.** The Book tab can request 1 SOL so the Fake Wallet can pay the memo fee.
 - **Sell ladder.** Each chunk uses the same sign-and-send path. Judge mode sends `Steward|judge|<symbol>|c<index>|<size>|paper`. Mainnet sends that chunk's Jupiter transaction. The user signs one chunk at a time.
 - **Dust.** Burn and close are wallet transactions. A devnet-only helper creates a throwaway mint and a 1-raw-unit account so a judge can close it and see the rent return. Token-2022 accounts with extensions are not closed.
-- **Notifications.** A price or liquidity alert opens `/sell/<mint>` with the size. It does not sign. Android 13+ permission is requested when the alert is saved. If the user says no, the rule is still stored and the Alerts tab still works.
+- **Notifications.** A price or liquidity alert opens `/sell/<mint>` with the size. It does not sign. The Android notification uses the `watch` channel so it can buzz. Android 13+ permission is requested when the alert is saved. If the user says no, the rule is still stored and the Alerts tab still shows the reason.
 
 ## APK
 
-The release APK is arm64-v8a only (`lib/arm64-v8a`), with Hermes minifying the JavaScript and R8 shrinking the native code. A debug APK of this app is 332,139,038 bytes (about 317 MB) because it ships every CPU and unstripped libraries. The release file built on 7 Dec 2026, after the watchlist and sell ladder, is 53,442,155 bytes (51 MB). It is the one to attach to the submission. An x86_64 emulator cannot install the arm64 APK. Install the debug build on an emulator, and the release APK on a phone.
+The release APK is arm64-v8a only (`lib/arm64-v8a`), with Hermes minifying the JavaScript and R8 shrinking the native code. A debug APK that ships every CPU is about 317 MB because the libraries are unstripped. The release file built on 7 Dec 2026, after `npx expo prebuild -p android` linked `expo-task-manager` and `expo-background-fetch`, is 53,446,739 bytes (51 MB). It is signed with the Android debug certificate so a judge can install it. It is the one to attach to the submission. An x86_64 emulator cannot install the arm64 APK. Install a debug build on an emulator, and the release APK on a phone.
 
 From `apps/mobile`, with `ANDROID_HOME` set:
 
@@ -198,22 +198,29 @@ Android 16 emulator, Steward development build, official Fake Wallet APK from th
 | Declined connect | Decline on the Fake Wallet returns to the book with the wallet disconnected. A declined memo is mapped to "The wallet declined the signature. The tranche stays unsigned." That sheet was not opened here, because the fee check stops first when the wallet has no SOL. |
 | Light text | Page titles, the devnet SOL button, and the faucet instructions were cream on the light background. They are now dark ink on a light page and cream on a dark page. |
 
-The debug APK used for the emulator pass is `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk` (332,139,038 bytes). It is not committed. The release APK is arm64-only and is not committed either. Attach it to a GitHub release with the command above.
+A later pass the same day, Android 15 emulator, x86_64 debug build (114,420,952 bytes), Fake Wallet from mobile-wallet-adapter-protocol 3.0.2: connect, sample book (CALM / THIN / SLOW ▼), THIN "The top pool is being drained" at 23.8%, watch pin with that percent, liquidity alert, notification on the `watch` channel, tap-through to Sell with 1,000,000 tokens filled in, UK CGT line, ladder saving, Settings Genesis line, and **Create one demo dust account**. Public devnet airdrop returned HTTP 410, so the memo and the demo dust account both stopped with "Not enough SOL to pay transaction fees on this cluster." No key was created and nothing was signed. White CoinGecko lockups were invisible on the light page; they now sit on a dark chip. The official files are unchanged.
+
+The emulator pass on 7 Dec 2026 used an x86_64 debug build, not the arm64 release file. Neither APK is committed. Attach the release APK to a GitHub release with the command above. The release notes should say: Arm64 release APK for Solana Seeker. Devnet signs a memo per sale; mainnet signs a Jupiter swap. Needs a running Steward API with COINGECKO_API_KEY.
 
 ## Demo and screenshots
 
-The speaking script is [docs/DEMO.md](docs/DEMO.md). Keep it under three minutes. Show the Fake Wallet approve sheet. Open **CALM** for the signature. **THIN** is the moment a guard blocks the sale.
+The speaking script is [docs/DEMO.md](docs/DEMO.md). Keep it under three minutes. The story is a memecoin pool draining, the phone buzzing, the alert explaining why, a tax preview, a ladder sell, then dust cleanup.
 
-Screenshots from the emulator pass are in [docs/screenshots](docs/screenshots):
+**Demo video:** placeholder. The link is not recorded yet. Put it in [docs/DEMO.md](docs/DEMO.md) as `DEMO_VIDEO_URL`.
 
-1. `book-contrast.png` — judge sample book, the memo instructions, CALM quoted $2,000 against $1,940 cleared.
-2. `book-three-tokens.png` — CALM, THIN, and the ▼ on SLOW.
-3. `token.png` — days to exit, haircut, holder race and liquidity on THIN.
-4. `fake-wallet-connect.png` — Mobile Wallet Adapter authorization.
-5. `sign-attempt.png` — the LP-pull guard stopping a tranche before the wallet opens.
-6. `no-market-data.png` — an unknown mint with no invented price.
-7. `airdrop-refused.png` — the public faucet result, with the wallet address left on screen.
-8. `network-error.png` — the book when the proxy is down.
+Screenshots from the emulator pass on 7 Dec 2026 are in [docs/screenshots](docs/screenshots):
+
+1. `seeker-connect.png` — Fake Wallet authorization for Steward on devnet.
+2. `seeker-book.png` — sample book: CALM, THIN, the ▼ on SLOW, and the CoinGecko lockups on a dark chip so the white wordmarks stay readable.
+3. `seeker-token.png` — THIN, "The top pool is being drained," and the 23.8% liquidity-event figure.
+4. `seeker-watch.png` — the pin, pool depth removed, and risk.
+5. `seeker-notification.png` — the shade: THIN alert, and why.
+6. `seeker-alerts.png` — the same sentence on the Alerts tab, with the heads-up still up.
+7. `seeker-sell.png` — the ladder, the upper-bound saving, and the UK capital-gains line.
+8. `seeker-history.png` — history before anything is signed. A signed memo lands here on the next visit.
+9. `seeker-settings.png` — judge mode, the proxy URL, and the Genesis check on a devnet wallet.
+10. `seeker-cleanup.png` — **Create one demo dust account**, stopped by the fee check when the wallet has no SOL.
+11. `seeker-airdrop.png` — the book after the public faucet refused.
 
 ## Tests
 
@@ -221,7 +228,7 @@ Screenshots from the emulator pass are in [docs/screenshots](docs/screenshots):
 npm test
 ```
 
-`packages/desk` covers the ladder, the planner, the guards, and the plain-English rule. `apps/api` covers the sample book, a paper plan that records a signature, the refusal of a live swap on devnet, the shared budget, the signed Genesis check, a rejected mint, a price with no pool (exit value stays blank), no market data, and a CoinGecko 429. Neither suite calls the live CoinGecko or Jupiter hosts. On 7 Dec 2026 that was 9 desk tests and 12 API tests.
+`packages/desk` covers the ladder, the planner, the guards, the plain-English rule, capital gains, alerts, and dust classification. `apps/api` covers the sample book, a paper plan that records a signature, the refusal of a live swap on devnet, the shared budget, the signed Genesis check, a rejected mint, a price with no pool (exit value stays blank), no market data, a CoinGecko 429, and the sample watch row that reports THIN's pool drain. Neither suite calls the live CoinGecko or Jupiter hosts. On 7 Dec 2026 that was 17 desk tests and 13 API tests. `apps/mobile` is typechecked with `tsc --noEmit`.
 
 ## Honest limits
 
@@ -237,6 +244,6 @@ npm test
 - `packages/desk` is the exit math until this tree is merged and the app imports `@steward/core` and `@steward/adapters`.
 - The ladder saving assumes each chunk is the only sale against the current pool. Doing them in order moves the price, so the saving on screen is an upper bound.
 - Capital gains use a £ per $ rate the user types, Section 104 only, and UTC for the 6 April boundary. Same-day and 30-day matching are warnings, not a full HMRC computation. It is not tax advice. Allowance £3,000 and rates 18% and 24% are the GOV.UK figures for 2026/27, checked 7 Dec 2026.
-- Background fetch needs a build that includes `expo-task-manager`. Opening the app runs the same 15-minute check either way. The operating system may delay the background run.
+- Background fetch needs a build from `npx expo prebuild -p android` after `expo-task-manager` and `expo-background-fetch` are in the app config. That prebuild is what links them. Opening the app runs the same check either way. The operating system may delay the background run. `expo-background-fetch` prints a deprecation warning and points at `expo-background-task`; this build still uses the packages named above.
 - Dust values use the mint's on-chain decimals and the proxy price. A mint with no price and at least 1 token is treated as value and needs the extra confirm.
 - "Why it might be dumping" does not yet include a single-trade figure. The trades sample is not on the token payload, so that reason stays off rather than being invented. One-hour and 24-hour price-change percents are shown when the pool payload includes them on the watchlist; the token explanation uses liquidity, volume, and holders.

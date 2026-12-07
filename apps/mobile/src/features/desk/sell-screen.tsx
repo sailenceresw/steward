@@ -1,8 +1,9 @@
 import { ImpactCurve, allowanceSentence, bedAndBreakfastWarning, compareLadder, disposeFromPool, estimateCgt, paperQuotes, priceLadder, sameDayWarning, type CostPool } from '@steward-pocket/desk'
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
 import { fetchPriceOn, fetchToken, sellChunk } from '@/features/desk/api'
+import { tokenAmount } from '@/features/desk/format'
 import { pushHistory, readGbpPerUsd, readGainsThisYear, readHistory, readPool, writeGbpPerUsd, writePool } from '@/features/desk/local-store'
 import { signTranche } from '@/features/desk/sign-tranche'
 import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
@@ -19,6 +20,9 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
   })
   const row = token.data?.row
   const [size, setSize] = useState(tokens && Number(tokens) > 0 ? tokens : '')
+  useEffect(() => {
+    if (tokens && Number(tokens) > 0) setSize(tokens)
+  }, [mint, tokens])
   const [parts, setParts] = useState('3')
   const [step, setStep] = useState('0')
   const [busy, setBusy] = useState<number | null>(null)
@@ -161,7 +165,7 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
           {compared.chunks.map((chunk) => (
             <View key={chunk.index} className="gap-2 border-t border-[#3A332C] pt-3">
               <Text className="text-sm text-[#F4EFE6]">
-                Chunk {chunk.index + 1} · {chunk.tokens.toPrecision(4)} tokens · about ${chunk.outUsd.toFixed(2)} · impact {chunk.impactBps.toFixed(0)} bps
+                Chunk {chunk.index + 1} · {tokenAmount(chunk.tokens)} tokens · about ${chunk.outUsd.toFixed(2)} · impact {chunk.impactBps.toFixed(0)} bps
                 {chunk.targetPriceUsd ? ` · target $${chunk.targetPriceUsd.toPrecision(4)}` : ''}
               </Text>
               {tax && chunk.index === 0 ? (
@@ -180,9 +184,10 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
       ) : (
         <Text className="text-sm leading-5 text-[#6F6558] dark:text-[#A39888]">Enter a size. A pool with depth is needed before the ladder can estimate impact.</Text>
       )}
+      {note ? <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{note}</Text> : null}
       <View className="gap-2">
-        <Text className="text-base font-bold text-[#1C1916] dark:text-[#F4EFE6]">Cost basis</Text>
-        <Text className="text-sm leading-5 text-[#6F6558] dark:text-[#A39888]">Section 104 pool, stored only on this phone. Same-day buys should be entered on their own. The 30-day rule is a warning: a buy you have not made yet cannot be matched.</Text>
+        <Text className="text-base font-bold text-[#1C1916] dark:text-[#F4EFE6]">UK capital gains preview</Text>
+        <Text className="text-sm leading-5 text-[#6F6558] dark:text-[#A39888]">Section 104 pool, the £3,000 annual exempt amount, and 18% or 24%. Stored only on this phone. Same-day buys should be entered on their own. The 30-day rule is a warning: a buy you have not made yet cannot be matched. Estimate, not tax advice.</Text>
         <TextInput className="rounded-2xl bg-[#1C1916] px-4 py-3 text-[#F4EFE6]" keyboardType="decimal-pad" onChangeText={setCostTokens} placeholder="Tokens in the pool" placeholderTextColor="#6F6558" value={costTokens} />
         <TextInput className="rounded-2xl bg-[#1C1916] px-4 py-3 text-[#F4EFE6]" keyboardType="decimal-pad" onChangeText={setCostGbp} placeholder="Total cost £" placeholderTextColor="#6F6558" value={costGbp} />
         <TextInput className="rounded-2xl bg-[#1C1916] px-4 py-3 text-[#F4EFE6]" keyboardType="decimal-pad" onChangeText={(value) => { setFx(value); if (Number(value) > 0) writeGbpPerUsd(Number(value)) }} placeholder="£ per $" placeholderTextColor="#6F6558" value={fx} />
@@ -201,7 +206,6 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
         {tax ? tax.warnings.map((warning) => <Text key={warning} className="text-xs leading-5 text-[#6F6558] dark:text-[#A39888]">{warning}</Text>) : null}
         {basisNote ? <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{basisNote}</Text> : null}
       </View>
-      {note ? <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{note}</Text> : null}
       {!desk.account ? <Text className="text-sm text-[#E07A5F]">Connect a wallet on the Book tab before signing.</Text> : null}
       <Attribution />
     </ShellUiPage>

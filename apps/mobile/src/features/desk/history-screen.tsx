@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useFocusEffect } from 'expo-router'
+import { useCallback, useState } from 'react'
 import { Linking, Share, Text, View } from 'react-native'
+import { tokenAmount } from '@/features/desk/format'
 import { readHistory, type HistoryEntry } from '@/features/desk/local-store'
 import { Attribution, DeskButton } from '@/features/desk/ui'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
@@ -13,12 +15,15 @@ function explorer(signature: string, paper: boolean) {
 function card(entry: HistoryEntry) {
   const saved = entry.savedUsd !== null && entry.savedUsd > 0 ? ` About $${entry.savedUsd.toFixed(2)} less impact than folding this chunk into one sale.` : ''
   const value = entry.usd !== null ? `$${entry.usd.toFixed(2)}` : 'value not recorded'
-  return `${entry.symbol} ${entry.tokens.toPrecision(4)} tokens, ${value}.${entry.paper ? ' Devnet memo, not a swap.' : ''}${saved}`
+  return `${entry.symbol} ${tokenAmount(entry.tokens)} tokens, ${value}.${entry.paper ? ' Devnet memo, not a swap.' : ''}${saved}`
 }
 
 export function HistoryScreen() {
-  const [rows] = useState(readHistory)
+  const [rows, setRows] = useState(readHistory)
   const [shared, setShared] = useState<string | null>(null)
+  useFocusEffect(useCallback(() => {
+    setRows(readHistory())
+  }, []))
 
   return (
     <ShellUiPage contentContainerClassName="pb-8">

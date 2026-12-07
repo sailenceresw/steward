@@ -95,6 +95,7 @@ export type WatchRow = {
   reserveUsd: number | null
   volumeH1Usd: number | null
   volumeH24Usd: number | null
+  lpRemovedPct: number | null
   haircutBps: number | null
   risk: number | null
   riskLabel: 'calm' | 'watch' | 'hot' | null

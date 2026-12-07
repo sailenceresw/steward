@@ -82,7 +82,7 @@ export function SettingsFeatureEntry() {
           <TextInput
             autoCapitalize="none"
             autoCorrect={false}
-            className="rounded-xl border border-[#3A332C] px-3 py-3 text-base text-[#F4EFE6]"
+            className="rounded-xl border border-[#3A332C] bg-[#1C1916] px-3 py-3 text-base text-[#F4EFE6]"
             onChangeText={setUrl}
             value={url}
           />
@@ -94,7 +94,7 @@ export function SettingsFeatureEntry() {
             Holders skip the shared daily CoinGecko budget. The check uses @solana-mobile/skr-genesis-token on mainnet, after you sign a message. A devnet Fake Wallet will not hold one. That is a normal result, not a crash.
           </Card.Description>
           {desk.account ? (
-            <Text className="text-sm leading-5 text-[#F4EFE6]">
+            <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">
               {onDevice.isLoading
                 ? 'Checking mainnet…'
                 : onDevice.data?.error
@@ -112,7 +112,7 @@ export function SettingsFeatureEntry() {
             onPress={() => void verifyGenesis()}
             tone="ghost"
           />
-          {genesisNote ? <Text className="text-sm leading-5 text-[#F4EFE6]">{genesisNote}</Text> : null}
+          {genesisNote ? <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{genesisNote}</Text> : null}
         </Card>
         <Link asChild href="/settings/cluster">
           <Pressable accessibilityRole="button">

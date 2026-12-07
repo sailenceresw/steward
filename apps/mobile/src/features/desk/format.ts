@@ -30,6 +30,15 @@ export function when(iso: string): string {
   return new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
+/** Large bags stay in digits. toPrecision() turns 333,300 into 3.333e+5. */
+export function tokenAmount(value: number): string {
+  if (!Number.isFinite(value)) return '0'
+  const abs = Math.abs(value)
+  if (abs >= 100) return value.toLocaleString('en-US', { maximumFractionDigits: 0 })
+  if (abs >= 1) return value.toLocaleString('en-US', { maximumFractionDigits: 2 })
+  return value.toPrecision(4)
+}
+
 export function shortMint(mint: string): string {
   if (mint.length < 12) return mint
   return `${mint.slice(0, 4)}…${mint.slice(-4)}`

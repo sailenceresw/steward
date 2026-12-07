@@ -43,12 +43,12 @@ export async function scheduleTrancheNotification(title: string, body: string, a
   }
   const when = new Date(at)
   if (Number.isNaN(when.getTime()) || when.getTime() <= Date.now() + 5_000) {
-    await Notifications.scheduleNotificationAsync({ content, trigger: null })
+    await Notifications.scheduleNotificationAsync({ content, trigger: { channelId: 'tranches' } })
     return
   }
   await Notifications.scheduleNotificationAsync({
     content,
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, channelId: 'tranches', date: when },
   })
 }
 
@@ -67,7 +67,8 @@ export async function notifyWatch(title: string, body: string, mint: string, tok
       sound: 'default',
       title,
     },
-    trigger: null,
+    // A null trigger lands on Android's silent fallback channel. The watch channel is the one that can buzz.
+    trigger: { channelId: 'watch' },
   })
 }
 

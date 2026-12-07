@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
 import { fetchWatch } from '@/features/desk/api'
+import { checkWatchAlerts } from '@/features/desk/background-watch'
 import { pinWatch, readAlerts, readWatch, saveAlert, unpinWatch, type PriceAlert } from '@/features/desk/local-store'
 import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
 import { ensureNotificationPermission } from '@/features/desk/notify'
@@ -61,7 +62,15 @@ export function WatchScreen() {
     }
     saveAlert(alert)
     setEditing(null)
-    setNote(allowed ? 'Alert saved. Checks run at most every 15 minutes, and again when you open the app. Nothing is signed for you.' : 'Alert saved on this phone. Notifications are off, so open Alerts to allow them.')
+    const fired = await checkWatchAlerts({ force: true }).catch(() => [])
+    const why = fired.find((notice) => notice.mint === mint)
+    setNote(
+      why
+        ? `${why.body} Open Alerts for the same note. A tap opens sell and does not sign.`
+        : allowed
+          ? 'Alert saved. Checks run at most every 15 minutes, and again when you open the app. Nothing is signed for you.'
+          : 'Alert saved on this phone. Notifications are off, so open Alerts to allow them.',
+    )
   }
 
   return (
@@ -97,6 +106,7 @@ export function WatchScreen() {
             </Text>
             <Text className="text-sm text-[#A39888]">
               Pool {row?.reserveUsd !== null && row?.reserveUsd !== undefined ? `$${Math.round(row.reserveUsd).toLocaleString('en-US')}` : 'unknown'}
+              {row?.lpRemovedPct !== null && row?.lpRemovedPct !== undefined ? ` · ${row.lpRemovedPct.toFixed(1)}% depth removed` : ''}
               {row?.risk !== null && row?.risk !== undefined ? ` · risk ${row.risk} ${row.riskLabel}` : ''}
             </Text>
             {row?.reason ? <Text className="text-sm text-[#E8A54B]">{row.reason}</Text> : null}

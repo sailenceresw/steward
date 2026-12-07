@@ -49,12 +49,7 @@ export function assembleRow(parts: MarketParts): Omit<ExitRow, "quoteRank" | "ex
   const quotes = quotesFor(parts);
   const source: ImpactSource = parts.quotes && parts.quotes.length ? parts.impactSource : "paper-reserve";
   const race = parts.holders.length ? holderRace(parts.holders, parts.netChange) : null;
-  let lp: number | null = null;
-  if (parts.liquidity && parts.pool) {
-    const net = parts.liquidity.removedUsd - parts.liquidity.addedUsd;
-    const before = parts.pool.reserveUsd + Math.max(0, net);
-    lp = before > 0 ? (100 * Math.max(0, net)) / before : 0;
-  }
+  const lp = netLpRemovedPct(parts.liquidity, parts.pool?.reserveUsd ?? null);
   return buildExitRow({
     mint: parts.mint,
     symbol: parts.meta.symbol,
@@ -71,6 +66,17 @@ export function assembleRow(parts: MarketParts): Omit<ExitRow, "quoteRank" | "ex
     holder: race,
     lpRemovedPct: lp,
   });
+}
+
+/** Net liquidity removed in the sample window, as a percent of depth before that removal. */
+export function netLpRemovedPct(
+  liquidity: { removedUsd: number; addedUsd: number } | null | undefined,
+  reserveUsd: number | null | undefined,
+): number | null {
+  if (!liquidity || reserveUsd === null || reserveUsd === undefined || !(reserveUsd >= 0)) return null;
+  const net = liquidity.removedUsd - liquidity.addedUsd;
+  const before = reserveUsd + Math.max(0, net);
+  return before > 0 ? (100 * Math.max(0, net)) / before : 0;
 }
 
 export function rankRows(rows: Array<Omit<ExitRow, "quoteRank" | "exitRank" | "harderThanQuote">>): ExitRow[] {

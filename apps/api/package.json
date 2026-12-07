@@ -12,7 +12,7 @@
   "dependencies": {
     "@solana-mobile/skr-genesis-token": "^1.0.1",
     "@solana/kit": "^8.6.0",
-    "@steward-pocket/desk": "workspace:*",
+    "@steward-pocket/desk": "file:../../packages/desk",
     "bs58": "^6.0.0",
     "tweetnacl": "^1.0.3"
   },

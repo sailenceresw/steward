@@ -59,6 +59,12 @@ describe("alerts and ladder", () => {
     expect(evaluateAlert(rule, { priceUsd: null, reserveUsd: null })).toEqual([]);
     expect(evaluateAlert(rule, { priceUsd: 2, reserveUsd: 7_000 }).map((hit) => hit.kind)).toEqual(["above", "liquidity"]);
     expect(evaluateAlert(rule, { priceUsd: 0.4, reserveUsd: 9_000 }).map((hit) => hit.kind)).toEqual(["below"]);
+    const draining = evaluateAlert(
+      { liquidityDropPct: 15, baselineReserveUsd: 8_000 },
+      { priceUsd: 0.01, reserveUsd: 8_000, lpRemovedPct: 23.8 },
+    );
+    expect(draining.map((hit) => hit.kind)).toEqual(["liquidity"]);
+    expect(draining[0]?.detail).toMatch(/23\.8%/);
   });
 
   it("splits a sale and shows the impact saved versus one trade", () => {

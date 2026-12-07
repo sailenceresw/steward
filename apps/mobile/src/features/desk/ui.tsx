@@ -17,11 +17,16 @@ export function Attribution() {
     <View className="gap-3">
       <Pressable accessibilityRole="link" className="flex-row flex-wrap items-center gap-2" onPress={() => void Linking.openURL(GECKOTERMINAL)}>
         <Text className="text-xs text-[#6F6558] dark:text-[#A39888]">On-chain data provided by</Text>
-        <Image accessibilityIgnoresInvertColors resizeMode="contain" source={require('@/assets/attribution/geckoterminal.png')} style={{ height: 22, width: 132 }} />
+        {/* Official lockup is white on transparent. A dark chip keeps it readable on a light page. */}
+        <View className="rounded-md bg-[#12100E] px-2 py-1">
+          <Image accessibilityIgnoresInvertColors resizeMode="contain" source={require('@/assets/attribution/geckoterminal.png')} style={{ height: 22, width: 132 }} />
+        </View>
       </Pressable>
       <Pressable accessibilityRole="link" className="flex-row flex-wrap items-center gap-2" onPress={() => void Linking.openURL(COINGECKO_API)}>
         <Text className="text-xs text-[#6F6558] dark:text-[#A39888]">{ATTRIBUTION}</Text>
-        <Image accessibilityIgnoresInvertColors resizeMode="contain" source={require('@/assets/attribution/coingecko.png')} style={{ height: 18, width: 108 }} />
+        <View className="rounded-md bg-[#12100E] px-2 py-1">
+          <Image accessibilityIgnoresInvertColors resizeMode="contain" source={require('@/assets/attribution/coingecko.png')} style={{ height: 18, width: 108 }} />
+        </View>
       </Pressable>
     </View>
   )

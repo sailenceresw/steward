@@ -4,10 +4,10 @@ Steward is an exit desk for long-tail Solana tokens. For each token in a wallet 
 
 **The result in one paragraph.** We replayed the last week for 14 long-tail Solana tokens. Selling a $10,000 bag in one swap would have lost more than half of it in 6 of them: a median loss of 82%, and 100% at worst. (In two of those pools Jupiter would not quote the full size, so the backtest extrapolates from its largest quote and caps the loss at the whole bag: read it as "the pool could not take this sale".) In those six pools Steward's plan would not sell past its 2% impact cap, and the report said up front how many days a clean exit needed. We also ran Naive DCA: the same bag sold in equal hourly slices to the deadline, whatever the volume or impact. In the five pools where the plan sold the whole bag, the two landed close, from Naive DCA 2.0% ahead to Steward 0.3% ahead, because small slices pay less impact. Across all 14 tokens Steward came out ahead in 6, Naive DCA in 4, and 4 landed within 1%. All six of Steward's wins came from tokens its caps held back while the price ended higher, so they reflect that week's prices as much as the plan. Steward doesn't promise a better price. It stops you selling into a pool that can't take the size, and tells you so before you try. (Figures from `apps/web/data/results.json`, generated 6 December 2026; rerun with `pnpm results --same-tokens`.)
 
-- **Native Seeker app:** `apps/mobile` (Expo, Mobile Wallet Adapter). Setup, CoinGecko use, and the demo script are in [docs/SEEKER.md](docs/SEEKER.md). The proxy is `apps/api`. Phone exit math is `packages/desk` until it imports `@steward/core`.
+- **Native Seeker app:** `apps/mobile` (Expo, Mobile Wallet Adapter). This is the Seeker Mobile Apps track entry. Setup, CoinGecko use, and Solana Mobile use are in [docs/SEEKER.md](docs/SEEKER.md). The demo story is [docs/DEMO.md](docs/DEMO.md). The proxy is `apps/api`. Phone exit math is `packages/desk` until it imports `@steward/core`.
 
 - **Live demo:** https://steward-sigma-lemon.vercel.app (paper mode)
-- **Demo video (under 3 minutes):** link added once recorded
+- **Demo video (under 3 minutes):** placeholder. The link is not recorded yet. The script and the `DEMO_VIDEO_URL` slot are in [docs/DEMO.md](docs/DEMO.md).
 - Built for the Long Tail hackathon (Coingecko x Superteam), Trading & Financial Markets track. Submission text: [docs/SUBMISSION.md](docs/SUBMISSION.md) · video script: [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md)
 
 ## Backtest: one swap, Steward, Naive DCA, hold
