@@ -139,6 +139,40 @@ describe("TTL cache", () => {
     expect(a.value + b.value).toBe(14);
     expect(loads).toBe(1);
   });
+
+  it("reloads when a caller needs fresher data than the stored entry's own TTL", async () => {
+    const cache = new TtlCache();
+    let loads = 0;
+    const load = async () => ++loads;
+    await cache.getOrLoad("k", 15 * 60_000, load);
+    await new Promise((r) => setTimeout(r, 15));
+    expect((await cache.getOrLoad("k", 15 * 60_000, load)).value).toBe(1);
+    expect((await cache.getOrLoad("k", 5, load)).value).toBe(2);
+  });
+});
+
+describe("LP pull inputs", () => {
+  const at = new Date().toISOString();
+  const src = { provider: "coingecko" as const, endpoint: "/t", params: {}, fetchedAt: at };
+  const pool = (address: string) => ({ address, reserveUsd: { id: "r", value: 100_000, source: src }, tokenPriceUsd: { id: "p", value: 1, source: src } }) as never;
+  const event = (ts: number, kind: string, usd: number) => ({ attributes: { block_timestamp: new Date(ts * 1000).toISOString(), kind, volume_in_usd: String(usd) } });
+
+  it("pages liquidity events back a full hour, so an older remove in a busy hour still counts", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const calls = stubFetch([
+      { body: { data: Array.from({ length: 50 }, (_, i) => event(now - 60 - i, "add", 1)), meta: { next_cursor: "c2" } } },
+      { body: { data: [event(now - 1800, "remove", 40_000), event(now - 4000, "remove", 99_999)], meta: { next_cursor: "c3" } } },
+    ]);
+    const r = await new CoingeckoGateway("k", "https://cg.test").liquidityHour(pool("P"), Date.now(), null);
+    expect(calls).toHaveLength(2);
+    expect(r.hour).toMatchObject({ kind: "events", removedUsd: 40_000, removeEvents: 1 });
+  });
+
+  it("treats a saved snapshot from a different pool as unavailable", async () => {
+    stubFetch([{ status: 404, body: {} }]);
+    const r = await new CoingeckoGateway("k", "https://cg.test").liquidityHour(pool("NEW"), Date.now(), { at, reserveUsd: 500_000, priceUsd: 1, pool: "OLD" });
+    expect(r.hour).toMatchObject({ kind: "unavailable", reason: expect.stringMatching(/different pool/) });
+  });
 });
 
 describe("redactUrl", () => {

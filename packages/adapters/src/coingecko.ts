@@ -397,14 +397,14 @@ export class CoingeckoGateway {
   }
 
   /** Add and remove events for a pool, newest first. Null when the DEX is not tracked. */
-  async liquidityEvents(pool: string, maxPages = 4): Promise<Sourced<LiquidityEvent[]> | null> {
+  async liquidityEvents(pool: string, maxPages = 4, opts: { ttlMs?: number; sinceTs?: number } = {}): Promise<Sourced<LiquidityEvent[]> | null> {
     const endpoint = `/onchain/networks/${NET}/pools/${pool}/liquidity_events`;
     const out: LiquidityEvent[] = [];
     let cursor: string | undefined;
     let source: Source | null = null;
     try {
       for (let page = 0; page < maxPages; page++) {
-        const r = await this.get<any>(endpoint, { per_page: 50, cursor }, TTL.liquidity);
+        const r = await this.get<any>(endpoint, { per_page: 50, cursor }, opts.ttlMs ?? TTL.liquidity);
         source ??= r.source;
         for (const e of r.json?.data ?? []) {
           const a = e.attributes;
@@ -412,6 +412,8 @@ export class CoingeckoGateway {
         }
         cursor = r.json?.meta?.next_cursor ?? undefined;
         if (!cursor) break;
+        // Events come newest first: stop once a page reaches back past the window asked for.
+        if (opts.sinceTs !== undefined && out.length && Math.min(...out.map((e) => e.ts)) < opts.sinceTs) break;
       }
     } catch (err) {
       if (err instanceof HttpError && (err.status === 400 || err.status === 404)) return null;
@@ -429,9 +431,10 @@ export class CoingeckoGateway {
     const reserve = pool.reserveUsd;
     let noEvents = "Coingecko does not track liquidity events for this pool";
     try {
-      const ev = await this.liquidityEvents(pool.address, 1);
+      const since = Math.floor(nowMs / 1000) - 3600;
+      // The guard needs the last hour as it is now: a one minute cache, and enough pages to reach an hour back.
+      const ev = await this.liquidityEvents(pool.address, 6, { ttlMs: 60_000, sinceTs: since });
       if (ev) {
-        const since = Math.floor(nowMs / 1000) - 3600;
         const hour = ev.value.filter((e) => e.ts >= since);
         const sum = (k: LiquidityEvent["kind"]) => hour.filter((e) => e.kind === k).reduce((a, e) => a + e.volumeUsd, 0);
         return {
@@ -444,6 +447,8 @@ export class CoingeckoGateway {
       noEvents = `the liquidity events call failed (${(err as Error).message.slice(0, 80)})`;
     }
     if (!previous) return { hour: { kind: "unavailable", reason: `${noEvents}, and no earlier pool snapshot has been saved for this run yet` }, values: [] };
+    // Reserves of two different pools say nothing about a pull.
+    if (previous.pool && previous.pool !== pool.address) return { hour: { kind: "unavailable", reason: `${noEvents}, and the saved snapshot is from a different pool` }, values: [] };
     return {
       hour: {
         kind: "snapshots",
