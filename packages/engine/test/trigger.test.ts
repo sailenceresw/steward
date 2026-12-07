@@ -1,7 +1,7 @@
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isArmed, makeSource, reduceRun, sourced, watchEndsAt, type Mandate, type StewardEvent } from "@steward/core";
 import { FileEventStore, loadConfig, type Adapters } from "@steward/adapters";
 import { fixtureReport } from "../../evals/src/grounding";
@@ -57,6 +57,24 @@ async function armedRun(scanId: string, holdings: ReturnType<typeof fixtureRepor
   throw new Error("no fixture holding could be planned");
 }
 
+/**
+ * The scheduler checks an armed run about once an hour, however often it ticks. Each check here runs
+ * an hour after the last, on a fake clock.
+ */
+let clock = Date.now();
+function hourlyTick(runId: string) {
+  clock += 3_600_000;
+  vi.setSystemTime(clock);
+  return tick(runId);
+}
+beforeEach(() => {
+  // The clock only moves forward: the file store never stamps an event earlier than the last one.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  clock += 3_600_000;
+  vi.setSystemTime(clock);
+});
+afterEach(() => vi.useRealTimers());
+
 describe("armed exits", () => {
   beforeEach(() => {
     delete (globalThis as any).__stewardAdapters;
@@ -68,7 +86,7 @@ describe("armed exits", () => {
 
     prices.pool = price;
     prices.quote = price;
-    let out = await tick(runId);
+    let out = await hourlyTick(runId);
     expect(out.note).toMatch(/^armed:/);
     let s = await loadRun(runId);
     expect(isArmed(s)).toBe(true);
@@ -77,11 +95,11 @@ describe("armed exits", () => {
 
     // The chart dropped but Jupiter still pays above the level: one source is not enough.
     prices.pool = price * 0.7;
-    out = await tick(runId);
+    out = await hourlyTick(runId);
     expect(out.note).toMatch(/^armed:/);
 
     prices.quote = price * 0.7;
-    out = await tick(runId);
+    out = await hourlyTick(runId);
     expect(out.note).toMatch(/^trigger fired: price fell under/);
     s = await loadRun(runId);
     expect(isArmed(s)).toBe(false);
@@ -112,9 +130,9 @@ describe("take profit and trailing stop", () => {
     const { runId, price } = await armedRun(report.scanId, report.holdings, () => 0, (p) => ({ priceAboveUsd: p * 1.5, priceBelowUsd: p * 0.5, watchHours: 48 }));
     prices.pool = price * 1.6;
     prices.quote = price * 1.4;
-    expect((await tick(runId)).note).toMatch(/^armed:/);
+    expect((await hourlyTick(runId)).note).toMatch(/^armed:/);
     prices.quote = price * 1.55;
-    expect((await tick(runId)).note).toMatch(/^trigger fired: price rose above the take-profit level/);
+    expect((await hourlyTick(runId)).note).toMatch(/^trigger fired: price rose above the take-profit level/);
   });
 
   it("measures a trailing stop from the highest hourly close since arming, even between checks", async () => {
@@ -122,7 +140,7 @@ describe("take profit and trailing stop", () => {
     const { runId, price } = await armedRun(report.scanId, report.holdings, () => 0, () => ({ trailingPct: 20, watchHours: 48 }));
     prices.pool = price;
     prices.quote = price;
-    expect((await tick(runId)).note).toMatch(/^armed:/);
+    expect((await hourlyTick(runId)).note).toMatch(/^armed:/);
     expect((await loadRun(runId)).lastWatch?.peakUsd).toBe(price);
 
     // The price ran to 2x between checks and came back to 1.7x: 15% off the high, not yet 20%.
@@ -131,14 +149,14 @@ describe("take profit and trailing stop", () => {
     candles.push([hourS - 7200, price * 3, price * 3, price * 3, price * 3, 1], [hourS, price, price * 2.1, price, price * 2, 1]);
     prices.pool = price * 1.7;
     prices.quote = price * 1.7;
-    expect((await tick(runId)).note).toMatch(/^armed:/);
+    expect((await hourlyTick(runId)).note).toMatch(/^armed:/);
     expect((await loadRun(runId)).lastWatch!.peakUsd! / price).toBeCloseTo(2, 6);
 
     // The candles are gone but the high is kept from the last check.
     candles.length = 0;
     prices.pool = price * 1.59;
     prices.quote = price * 1.58;
-    expect((await tick(runId)).note).toMatch(/^trigger fired: price fell 20% from its high/);
+    expect((await hourlyTick(runId)).note).toMatch(/^trigger fired: price fell 20% from its high/);
   });
 });
 
@@ -153,11 +171,11 @@ describe("creator wallet trigger", () => {
     const mint = (await loadRun(runId)).mandate!.tokenMint;
     const sell = (usd: number, tx: string) => ({ ts: Math.floor(Date.now() / 1000), txHash: tx, pool: "POOL", dex: "x", fromMint: mint, toMint: "USDC", fromAmount: 10, toAmount: usd, priceFromUsd: usd / 10, priceToUsd: 1, volumeUsd: usd });
 
-    expect((await tick(runId)).note).toBe("armed: the creator wallet has not sold since arming");
+    expect((await hourlyTick(runId)).note).toBe("armed: the creator wallet has not sold since arming");
     dev.trades.push(sell(30, "SMALL"));
-    expect((await tick(runId)).note).toBe("armed: the creator wallet sold $30.00 since arming, under the $100.00 line");
+    expect((await hourlyTick(runId)).note).toBe("armed: the creator wallet sold $30.00 since arming, under the $100.00 line");
     dev.trades.push({ ...sell(500, "BIGSALE1234"), ts: Math.floor(Date.now() / 1000) + 60 });
-    const out = await tick(runId);
+    const out = await hourlyTick(runId);
     const fired = "trigger fired: the creator wallet DevW…1111 sold $530.00 of it in 2 swaps since the run was armed, latest BIGSALE1…";
     expect(out.note.slice(0, fired.length)).toBe(fired);
   });
@@ -166,7 +184,7 @@ describe("creator wallet trigger", () => {
     const { report, dev } = await setup();
     dev.wallet = null;
     const { runId } = await armedRun(report.scanId, report.holdings, () => 0, () => ({ onDevSell: true, watchHours: 48 }));
-    expect((await tick(runId)).note).toBe("armed: the creator wallet could not be checked");
+    expect((await hourlyTick(runId)).note).toBe("armed: the creator wallet could not be checked");
   });
 });
 

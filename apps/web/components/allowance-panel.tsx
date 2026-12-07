@@ -105,7 +105,7 @@ export function AllowancePanel({ s, info, canControl, busy, post, onError }: { s
           <div>
             <div className="text-xs text-muted">Approved</div>
             <Val v={latest(al.values, "Allowance amount (tokens left to sell)")} />
-            <div className="text-xs text-muted">worth <Val v={latest(al.values, "Allowance value at the plan price")} />, cap <Val v={latest(al.values, "Allowance cap (STEWARD_ALLOWANCE_MAX_USD)")} /></div>
+            <div className="text-xs text-muted">worth <Val v={latest(al.values, "Allowance value (higher of today's and the plan price)") ?? latest(al.values, "Allowance value at the plan price")} />, cap <Val v={latest(al.values, "Allowance cap (STEWARD_ALLOWANCE_MAX_USD)")} /></div>
           </div>
           <div>
             <div className="text-xs text-muted">Left</div>

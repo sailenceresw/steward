@@ -76,9 +76,11 @@ describe("schedule obfuscation", () => {
     expect(sum(out2)).toBeCloseTo(500, 9);
   });
 
-  it("keeps the planned sizes when the caps cannot hold the total", () => {
-    const out = obfuscateSchedule({ ...base([100, 100], 2), capTokensAt: () => 90 });
+  it("keeps the plan whole, times and sizes, when the caps cannot hold the total", () => {
+    const input = { ...base([100, 100], 2), capTokensAt: () => 90 };
+    const out = obfuscateSchedule(input);
     expect(out.map((t) => t.sizeTokens)).toEqual([100, 100]);
+    expect(out.map((t) => t.at)).toEqual(input.tranches.map((t) => t.at));
   });
 
   it("clamps times to now and to the deadline", () => {
@@ -89,10 +91,23 @@ describe("schedule obfuscation", () => {
     ];
     for (const salt of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const out = obfuscateSchedule({ tranches: t, seeds: seedsFrom(salt, 2), nowMs: start, deadlineMs: start + 3 * HOUR, capTokensAt: () => 1e9 });
-      for (const x of out) {
+      out.forEach((x, i) => {
         expect(Date.parse(x.at)).toBeGreaterThanOrEqual(start);
-        expect(Date.parse(x.at)).toBeLessThanOrEqual(start + 3 * HOUR - DEADLINE_MARGIN_MS);
-      }
+        // Never later than planned unless the new time is well before the deadline.
+        const moved = Date.parse(x.at);
+        const planned = Date.parse(t[i].at);
+        if (moved > planned) expect(moved).toBeLessThanOrEqual(start + 3 * HOUR - DEADLINE_MARGIN_MS);
+        expect(moved).toBeLessThanOrEqual(start + 3 * HOUR);
+      });
+    }
+  });
+
+  it("never moves a sale later when that would leave less than one hourly tick before the deadline", () => {
+    // Last tranche 30 minutes before the deadline: a later move would risk missing the last tick.
+    const last: Tranche[] = [{ index: 0, at: new Date(start + 2 * HOUR + 30 * 60_000).toISOString(), sizeTokens: 10, expectedImpactBps: 1, poolAddress: "P" }];
+    for (let salt = 1; salt <= 40; salt++) {
+      const out = obfuscateSchedule({ tranches: last, seeds: seedsFrom(salt, 1), nowMs: start, deadlineMs: start + 3 * HOUR, capTokensAt: () => 1e9 });
+      expect(Date.parse(out[0].at)).toBeLessThanOrEqual(Date.parse(last[0].at));
     }
   });
 
@@ -139,6 +154,18 @@ describe("what the public run page shows", () => {
     expect(p.plan!.tranches.map((t) => t.at)).toEqual(["2026-12-01T11:00:00.000Z", "2026-12-01T12:00:00.000Z"]);
     // The owner's state is untouched.
     expect(s.tranches[0].at).toBe("2026-12-01T10:51:00.000Z");
+  });
+
+  it("shows upcoming sales as an even share of what is left, not their varied sizes", () => {
+    const varied = [
+      { ...moved[0], sizeTokens: 10.9 },
+      { ...moved[1], sizeTokens: 9.1 },
+    ];
+    const v = reduceRun("r", [ev("mandate_confirmed", { mandate, wallet: "W" }, 0), ev("plan_created", { plan: { tranches: varied, targetTokens: 20, plannedTokens: 20, shortfallTokens: 0, impactCapTokens: 1e9, slotsConsidered: 4, deadline: "2026-12-01T14:00:00.000Z" }, context: {} }, 1)]);
+    const p = publicRunState(v, "2026-12-01T10:30:00.000Z");
+    expect(p.tranches.map((t) => t.sizeTokens)).toEqual([10, 10]);
+    expect(p.plan!.tranches.map((t) => t.sizeTokens)).toEqual([10, 10]);
+    expect(v.tranches.map((t) => t.sizeTokens)).toEqual([10.9, 9.1]);
   });
 
   it("leaves sales that are already due as they are", () => {

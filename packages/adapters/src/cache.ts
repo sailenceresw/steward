@@ -7,7 +7,8 @@ export class TtlCache {
 
   async getOrLoad<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<{ value: T; cachedAt: number }> {
     const hit = this.entries.get(key);
-    if (hit && Date.now() - hit.at < hit.ttl) {
+    // The stricter of the stored and the asked-for TTL wins, so a caller that needs fresh data never gets an older entry.
+    if (hit && Date.now() - hit.at < Math.min(hit.ttl, ttlMs)) {
       this.hits++;
       return { value: hit.value as T, cachedAt: hit.at };
     }

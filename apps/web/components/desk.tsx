@@ -61,7 +61,7 @@ export function StatusBar({ cfg }: { cfg: StewardConfig }) {
         <Seg label="Data" value="Coingecko Pro" tone={cfg.coingeckoApiKey ? "good" : "bad"} title="Market, pool, holder and wallet data from the Coingecko API." />
         <Seg label="Alerts" value={cfg.telegramBotToken && cfg.telegramBotUsername ? "Telegram" : "off"} tone={cfg.telegramBotToken && cfg.telegramBotUsername ? "good" : "off"} title="Telegram alerts for fills, held-back sales, signature requests and holder alarms." />
         <Seg label="Ledger" value={supabase ? "Supabase events" : "Local file"} tone={supabase ? "good" : "accent"} title="Every run is an append-only list of events." />
-        <Seg label="Next tick" value={supabase ? <NextTick minute={2} /> : "manual"} tone={supabase ? "good" : "off"} title={supabase ? "A scheduled job ticks open runs at two minutes past every hour." : "Runs tick when you press Run now or keep the page open."} />
+        <Seg label="Next tick" value={supabase ? <NextTick everyMinutes={5} /> : "manual"} tone={supabase ? "good" : "off"} title={supabase ? "A scheduled job ticks open runs every 5 minutes. A sale runs on the first tick after its time; held-back sales and triggers are checked about once an hour." : "Runs tick when you press Run now or keep the page open."} />
       </div>
     </div>
   );

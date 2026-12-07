@@ -101,7 +101,8 @@ export type ProposalLogEntry = {
   by: "claude" | "rules";
 };
 
-export type PoolSnapshot = { at: string; reserveUsd: number; priceUsd: number };
+/** `pool` is absent on snapshots saved before it was recorded. */
+export type PoolSnapshot = { at: string; reserveUsd: number; priceUsd: number; pool?: string };
 
 export type RunState = {
   runId: string;
@@ -226,7 +227,7 @@ export function reduceRun(runId: string, events: StewardEvent[]): RunState {
         break;
       case "tick":
         s.lastTickAt = p.at;
-        if (p.pool) s.lastPool = { at: p.at, reserveUsd: Number(p.pool.reserveUsd), priceUsd: Number(p.pool.priceUsd) };
+        if (p.pool) s.lastPool = { at: p.at, reserveUsd: Number(p.pool.reserveUsd), priceUsd: Number(p.pool.priceUsd), ...(p.pool.pool ? { pool: String(p.pool.pool) } : {}) };
         if (p.watch) s.lastWatch = { at: p.at, marketPriceUsd: p.watch.marketPriceUsd ?? null, probePriceUsd: p.watch.probePriceUsd ?? null, holderDeltaPp: p.watch.holderDeltaPp ?? null, peakUsd: p.watch.peakUsd ?? null, note: p.watch.note ?? "" };
         if (p.submitting && (p.signature || p.blink)) s.lastSubmission = { trancheIndex: p.trancheIndex, signature: p.signature ?? null, at: p.at, via: p.blink ? "blink" : "app" };
         break;
