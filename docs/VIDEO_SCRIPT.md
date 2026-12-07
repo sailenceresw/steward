@@ -5,7 +5,7 @@ Record at 1440 x 900 or larger, dark theme, browser zoom 100%. Speak slowly; eac
 Before recording:
 
 - Make one real live sale of about $5 with your own wallet on a live run, so step 5 has a real Solana Explorer link. Keep the run page open in a tab.
-- Open these tabs in order: the home page, a sample report, the plan page for one token from it, a paper run on its Kitchen view (`/run/<id>?tab=kitchen`), the live run, the Results page.
+- Open these tabs in order: the home page, a sample report, the plan page for one token from it, a paper run on its Replay tab (`/run/<id>?tab=replay`), the live run, the Results page.
 
 ---
 
@@ -27,11 +27,11 @@ Before recording:
 
 **Say:** "Or just say it. 'Sell half if it rises above this price, trailing stop twenty percent.' Steward turns the rule into settings you confirm. The planner sizes each sale to the smaller of the impact cap and a share of that hour's usual volume, and places the sales in the pool's busiest hours, from Coingecko's hourly candles."
 
-## 4. A guarded tranche in the Kitchen view (1:30 to 2:05)
+## 4. A guarded sale in the replay (1:30 to 2:05)
 
-**Screen:** the paper run's Kitchen view. Press Play at 2x. Let it reach the eight stations, then the grill and the quality check. Click a station to jump to the Desk log entry.
+**Screen:** the paper run's Replay tab. Press Play at 2x. Let it reach the eight checks, then the fill and the score. Press a stage to jump to the Desk log entry.
 
-**Say:** "Here is a real run, played from its event log. The order, the ticket, the head chef's plan. Then eight stations: kill switch, deadline, a price check, your floor, a fresh impact quote, share of last hour's volume, an alarm for liquidity pulled from the pool, and the holder alarm. If the volume looks concentrated in a few wallets, the volume share uses a normal hour instead. Any red light stops the portion and says why; amber means the data was not there. The grill fills it on Jupiter, and the quality check scores it in basis points against everyone else's trades in the same minute. Every step links back to the Desk log."
+**Say:** "Here is a real run, played from its event log. The rule, the mandate, the plan. Then eight checks: kill switch, deadline, a price check, your floor, a fresh impact quote, share of last hour's volume, an alarm for liquidity pulled from the pool, and the holder alarm. If the volume looks concentrated in a few wallets, the volume share uses a normal hour instead. Any red light stops the sale and says why; amber means the data was not there. The sale fills on Jupiter, and the score rates it in basis points against everyone else's trades in the same minute. Every step links back to the Desk log."
 
 ## 5. A live fill on Solana (2:05 to 2:25)
 

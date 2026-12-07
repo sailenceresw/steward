@@ -44,15 +44,15 @@ How the backtest works: prices come from Coingecko hourly candles and pool trade
 1. Open the demo and press **Open a sample report**. It loads instantly from the event log.
 2. Read the **exit ladder**: every token with its rank by Jupiter impact alone next to its Steward rank. A ▼ marks a token that is harder to sell than its quote says.
 3. Press **Plan exit** on a token, type a rule in plain English and start a paper exit. Press **Run next sale now** and open the **Desk log**: the supervisor call, all eight checks and the fill, in order.
-4. Open **Kitchen view** on the run page. The run's event log plays as an order through a kitchen: counter, pass, head chef, eight guard stations, grill, quality check, handover. Every step is one real event; pick a station to open its Desk log entry. The home page and the Method page play two recorded paper exits the same way.
+4. Open **Replay** on the run page. The run's event log plays stage by stage: rule, mandate, plan, eight checks, fill, score, receipt. Every step is one real event; press a stage to open its Desk log entry. The home page and the Method page play two recorded paper exits the same way.
 5. On the run page, **Share as a Blink** gives a card that renders in any Blink client. On a live run the same card lets the run's wallet sign the next sale.
 6. Open **Results**: the table above, row by row, with every figure traced to its source. Steward's edge is refusing to dump, not a better price.
 
 Other entries in this track measure the haircut. Steward works it down: it plans the exit, guards every sale and records each one in an append-only log.
 
-![Kitchen view: a real paper exit of ZEC playing from its event log, station by station](docs/screenshots/kitchen.gif)
+![Replay: a real paper exit of ZEC playing from its event log, stage by stage](docs/screenshots/replay.gif)
 
-![Desk home: the order ticket, the kitchen loop of a recorded exit and the gap chart](docs/screenshots/home.png)
+![Desk home: the order ticket, the replay of a recorded exit and the gap chart](docs/screenshots/home.png)
 
 | Exit report | Plan builder |
 | --- | --- |
@@ -66,7 +66,7 @@ The desk opens dark. The sun button in the header switches to a light desk, and 
 
 - **Every figure is grounded.** Each number comes from an API response or is derived from one, and carries its endpoint, parameters and fetch time; hover any underlined figure to see them. Text written by the Claude agents (narration, analyst notes, supervisor reasons) may only refer to figures as `{{v:id}}` placeholders. `checkGrounding` rejects any digit outside a placeholder and any unknown id. A reply that fails is dropped, or replaced by the rule-based fallback.
 - **Non-custodial signing.** The server never holds a key. In live mode Phantom signs every sale, or the run's own wallet signs it from a Blink. The server only builds the transaction, after all eight checks, and reads the fill back from chain.
-- **Append-only event log.** Every report, plan, check, supervisor call and fill is an event. In Supabase the events table grants insert and select only, even to the service role, so nothing is edited or deleted. A run's state is rebuilt from its events, and the Kitchen view replays them.
+- **Append-only event log.** Every report, plan, check, supervisor call and fill is an event. In Supabase the events table grants insert and select only, even to the service role, so nothing is edited or deleted. A run's state is rebuilt from its events, and the Replay tab plays them back.
 - **MCP server.** `/api/mcp` lets Claude, Cursor or any MCP client read reports, preview plans and follow runs. Every tool is read-only or preview-only: it cannot start a run or move funds. See [Use Steward from your own agent (MCP)](#use-steward-from-your-own-agent-mcp).
 - **Token-2022 rent reclaim.** The cleanup page closes empty token accounts for both token programs and returns the rent to the wallet. It reads the real lamports in each account, leaves Token-2022 accounts with withheld fees or confidential balances open, never touches an account that holds tokens, and simulates every transaction before Phantom signs. See [Wallet cleanup](#wallet-cleanup-reclaim-rent).
 
@@ -90,7 +90,7 @@ The desk opens dark. The sun button in the header switches to a light desk, and 
 6. **Blinks.** Every run is a Solana Action (`/api/actions/run/<id>`, mapped from `/run/*` in `/actions.json`). The card shows progress. On a live run, the run's own wallet can sign the next tranche from any Blink client. The server builds the tranche with the same guards, refuses orders that would need a Jupiter co-signature, records the handout before returning it, and confirms the fill from chain through the action callback. If the callback never arrives, the next attempt scans the wallet's recent transactions for the sale before it builds anything new.
 7. **Execution quality.** Scores a wallet's largest swaps of the last 30 days against the other trades in the same pool that minute, so you can see what slippage, fees and timing cost before trusting a new exit.
 8. **Share cards.** A report or run link pasted into X, Telegram or Discord unfurls with its result: marked value against what the holdings would sell for and the widest gaps, or a run's status, trigger, share sold and proceeds. The images are drawn from the stored report or the run's event log, with Coingecko and Jupiter credited.
-9. **Exit kitchen.** Every run plays as an order through a kitchen, one real event per step, in 3D or in 2D for reduced motion. See [The exit kitchen](#the-exit-kitchen).
+9. **Trade replay.** Every run replays stage by stage from its event log, one real event per step. See [Trade replay](#trade-replay).
 
 ## Quick start
 
@@ -209,23 +209,23 @@ StonkFun supplies only the launch record. Prices, volume, holders and timing sti
 
 `pnpm launch-study` takes the StonkFun launches of the last 30 days that graduated to a pool, spreads a sample of up to 60 across the month, and follows each through its main pool's hourly candles on Coingecko. For every hour it asks whether a $1,000 position could be sold within 24 hours at 10% of the pool's volume. The exit "closes" at the last hour the answer was yes. It writes `apps/web/data/launch-study.json`, which the Results page shows: how many closed within a day and a week, how many never opened, the median time open and the median fall from peak. The core function (`exitWindow` in `packages/core/src/launch-study.ts`) is pure and tested. All flags are optional: `--days`, `--max`, `--usd`, `--share`, `--window`.
 
-## The exit kitchen
+## Trade replay
 
-A sale moves through Steward the way an order moves through a kitchen, and the Kitchen view on every run page plays it that way:
+Every run page has a **Replay** tab that plays the run's event log as the stages of an exit:
 
-| Station | Event | What it shows |
+| Stage | Event | What it shows |
 | --- | --- | --- |
-| Counter | `mandate_confirmed` | the rule as typed |
-| Pass | `mandate_confirmed` | the ticket: token, share, deadline, impact cap, volume share, floor, trigger, mode |
-| Head chef | `plan_created`, `proposal` | the portions and their hours; the plan made again when a trigger fires; supervisor calls |
-| Eight stations | `guard_blocked`, `tranche_sent` | one lamp per guard: green passed, red stopped the portion with its reason, dark not reached |
-| Grill | `fill_recorded`, `tranche_sent` | the fill on Jupiter, paper or live; a live sale waiting for its signature |
-| Quality check | `fill_recorded` | the fill's score in bps against the same-minute pool VWAP |
-| Handover | `run_finished` | the receipt, with the Solana Explorer link on live runs |
+| Rule | `mandate_confirmed` | the rule as typed |
+| Mandate | `mandate_confirmed`, `tick` | token, share, deadline, impact cap, volume share, floor, trigger, mode; the wait for a trigger |
+| Plan | `plan_created`, `proposal` | the sales and their hours; the plan rebuilt when a trigger fires; supervisor calls |
+| 8 checks | `guard_blocked`, `tranche_sent` | one light per check: green passed, red stopped the sale with its reason, amber could not run, dark not reached |
+| Fill | `fill_recorded`, `tranche_sent` | the fill on Jupiter, paper or live; a live sale waiting for its signature |
+| Score | `fill_recorded` | the fill's score in bps against the same-minute pool VWAP |
+| Receipt | `run_finished` | tokens sold and dollars received, with the Solana Explorer link on live runs |
 
-`kitchenSteps()` in `packages/core/src/kitchen.ts` reads the run's events into these steps; every figure on a step is read from its event, and a portion held by the same station tick after tick shows once with a count. The scene is built with `three`, `@react-three/fiber` and `@react-three/drei` from simple shapes in code, coloured from the desk's theme. It loads only when it is on screen (on the home page, after the first interaction), caps DPR at 2, and draws frames only while visible and playing. Reduced motion and browsers without WebGL get a 2D version: the stations, the eight lamps and every step in order. Play, pause, step, speed (1x, 2x, 4x) and a scrubber; `/run/<id>?tab=kitchen` opens the tab directly.
+`replaySteps()` in `packages/core/src/replay.ts` reads the run's events into these steps; every figure on a step is read from its event, and a sale held by the same check tick after tick shows once with a count. Each stage is a button: it jumps to that stage's latest step, and on the run page opens the matching Desk log entry. Play, pause, step, speed (1x, 2x, 4x), a scrubber and the full step list; reduced motion turns autoplay off. `/run/<id>?tab=replay` opens the tab directly.
 
-The home page and the Method page play two real paper exits recorded on 5 December 2026 with live Coingecko and Jupiter data, kept as their unchanged event logs in `apps/web/data/sample-runs/`: a full ZEC exit, and an AAVE exit held at the volume-share station.
+The home page and the Method page play two real paper exits recorded on 5 December 2026 with live Coingecko and Jupiter data, kept as their unchanged event logs in `apps/web/data/sample-runs/`: a full ZEC exit, and an AAVE exit held back by the volume-share check.
 
 ## Whole-wallet exit
 
