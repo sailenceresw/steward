@@ -12,7 +12,7 @@ const STEP: Record<string, number> = { PLAN: 0, WATCH: 0, TRIGGER: 0.5, SUPERVIS
 const time = (iso: string) => `${iso.slice(5, 10)} ${iso.slice(11, 19)}`;
 
 /** Everything the run has done, in time order, newest at the top. Built from the run's events only. */
-/** The run as a log, newest first. A row at `highlightAt` (to the second) is marked and scrolled to, so the Kitchen view can open it. */
+/** The run as a log, newest first. A row at `highlightAt` (to the second) is marked and scrolled to, so the Replay tab can open it. */
 export function RunLog({ s, highlightAt = null }: { s: RunState; highlightAt?: string | null }) {
   const hl = highlightAt ? highlightAt.slice(0, 19) : null;
   useEffect(() => {

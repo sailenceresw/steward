@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GUARD_ORDER, guardChain, kitchenSteps, lpPullCheck, reduceRun, type GuardContext, type LiquidityHour, type Mandate, type StewardEvent } from "../src";
+import { GUARD_ORDER, guardChain, replaySteps, lpPullCheck, reduceRun, type GuardContext, type LiquidityHour, type Mandate, type StewardEvent } from "../src";
 
 const events = (removedUsd: number, addedUsd: number, depthNowUsd: number, removeEvents = 1): LiquidityHour => ({ kind: "events", addedUsd, removedUsd, removeEvents, depthNowUsd });
 
@@ -95,16 +95,16 @@ describe("LP pull alarm in the guard chain", () => {
     expect(run({ ...ctx, liquidity: undefined, holderAlarm: true }).result).toMatchObject({ pass: false, guard: "holderAlarm" });
   });
 
-  it("lights an amber lamp in the Kitchen view for an unavailable check", () => {
+  it("lights an amber lamp in the trade replay for an unavailable check", () => {
     const at = "2026-12-01T01:00:00.000Z";
     const ev = (type: string, payload: unknown, position: number): StewardEvent => ({ id: `e${position}`, run_id: "r", type: type as StewardEvent["type"], payload, created_at: at, position });
     const trail = run({ ...ctx, liquidity: undefined, holderAlarm: true }).trail;
-    const steps = kitchenSteps([
+    const steps = replaySteps([
       ev("mandate_confirmed", { mandate, wallet: "W" }, 0),
       ev("plan_created", { plan: { tranches: [{ index: 0, at, sizeTokens: 100, expectedImpactBps: 50, poolAddress: "P" }], deadline: ctx.deadline }, context: {} }, 1),
       ev("guard_blocked", { at, trancheIndex: 0, result: { pass: false, guard: "holderAlarm", reason: "paused", action: "pause" }, trail, skipped: false, retries: 1, sizeTokens: 100, values: [] }, 2),
     ]);
-    const lamps = steps.find((s) => s.station === "guards")!.lamps!;
+    const lamps = steps.find((s) => s.stage === "checks")!.lamps!;
     expect(lamps.find((l) => l.guard === "lpPull")!.state).toBe("unavailable");
     expect(lamps.find((l) => l.guard === "holderAlarm")!.state).toBe("fail");
   });

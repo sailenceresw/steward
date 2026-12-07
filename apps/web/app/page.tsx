@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { ArrowRight, ArrowUpRight, BarChart3, ChefHat, FileSearch, FlaskConical, Gauge, LineChart, ListChecks, Plug, Scale, ShieldCheck, Zap } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, FileSearch, FlaskConical, Gauge, LineChart, ListChecks, MonitorPlay, Plug, Scale, ShieldCheck, Zap } from "lucide-react";
 import results from "@/data/results.json";
 import { TOOLS } from "@/lib/mcp";
 import { getReport, listRuns, recentActivity, recentReports } from "@steward/engine";
@@ -12,7 +12,7 @@ import { AgentPipeline, LedDot, Panel } from "@/components/desk";
 import { Val } from "@/components/val";
 import { ago } from "@/components/labels";
 import { Banner, plural, shortAddr } from "@/components/ui";
-import { KitchenView } from "@/components/kitchen/kitchen-view";
+import { TradeReplay } from "@/components/replay/trade-replay";
 import { sampleRuns } from "@/lib/sample-runs";
 
 export const dynamic = "force-dynamic";
@@ -119,26 +119,22 @@ export default async function Home() {
       </section>
 
       <Panel
-        title="Watch an exit go through the kitchen"
-        icon={<ChefHat size={13} />}
+        title={`Replay a real exit: ${heroRun.steps[1]?.lines[0]?.split(":")[0] ?? "a token"}, paper, 5 Dec 2026`}
+        icon={<MonitorPlay size={13} />}
         right={
-          <Link href="/about#kitchen" className="inline-flex items-center gap-1 font-mono text-[0.65rem] uppercase tracking-wider text-accent-text hover:underline">
-            Watch a real exit <ArrowUpRight size={11} />
+          <Link href="/about#replay" className="inline-flex items-center gap-1 font-mono text-[0.65rem] uppercase tracking-wider text-accent-text hover:underline">
+            Full replay <ArrowUpRight size={11} />
           </Link>
         }
-        bodyClass="grid gap-4 p-4 sm:p-5 lg:grid-cols-[1fr_2.2fr] lg:items-center"
+        bodyClass="space-y-3 p-4 sm:p-5"
       >
-        <div className="space-y-2 text-sm text-muted">
-          <p>
-            A sale moves through Steward like an order through a kitchen: the rule is the order, the plan splits it into portions, eight stations check each one, the grill fills it on
-            Jupiter, and the quality check scores it against the pool.
-          </p>
-          <p className="text-xs text-faint">This is a real paper exit of {heroRun.steps[1]?.lines[0]?.split(":")[0] ?? "a token"} recorded on 5 December 2026 with live Coingecko and Jupiter data, played from its event log.</p>
-          <Link href="/about#kitchen" className="btn btn-sm">
-            Watch a real exit <ArrowRight size={14} />
+        <TradeReplay steps={heroRun.steps} autoplay loop controls="compact" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[0.7rem] text-faint">Played from the run&apos;s event log. Every number is read from a real event.</p>
+          <Link href="/about#replay" className="btn btn-sm">
+            Watch a full exit <ArrowRight size={14} />
           </Link>
         </div>
-        <KitchenView steps={heroRun.steps} autoplay loop controls={false} height={230} load3d="interaction" />
       </Panel>
 
       {thinnest && chartFrom ? (

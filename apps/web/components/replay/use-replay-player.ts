@@ -6,12 +6,12 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 export const STEP_SECONDS = 2.2;
 export const SPEEDS = [1, 2, 4] as const;
 
-export type KitchenPlayer = {
+export type ReplayPlayer = {
   /** Index of the step on screen. */
   index: number;
   /**
    * How far through the current step the playhead is (0 to 1). A ref, not state: it changes every
-   * frame, and only the 3D scene reads it, inside its own frame loop.
+   * frame, and the view reads it only when it needs it.
    */
   progress: RefObject<number>;
   playing: boolean;
@@ -26,9 +26,9 @@ export type KitchenPlayer = {
 
 /**
  * Plays a list of steps on a clock. Stops at the last step unless `loop` is set. Pauses while the
- * tab is hidden or `visible` is false, so an off-screen scene costs nothing.
+ * tab is hidden or `visible` is false, so an off-screen replay costs nothing.
  */
-export function useKitchenPlayer(count: number, opts: { autoplay?: boolean; loop?: boolean; visible?: boolean } = {}): KitchenPlayer {
+export function useReplayPlayer(count: number, opts: { autoplay?: boolean; loop?: boolean; visible?: boolean } = {}): ReplayPlayer {
   const [index, setIndex] = useState(0);
   const progress = useRef(0);
   const [playing, setPlaying] = useState(!!opts.autoplay);

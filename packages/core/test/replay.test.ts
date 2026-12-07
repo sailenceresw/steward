@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EVENT_TYPES, GUARD_ORDER, kitchenSteps, type StewardEvent } from "../src";
+import { EVENT_TYPES, GUARD_ORDER, replaySteps, type StewardEvent } from "../src";
 
 const ev = (position: number, type: StewardEvent["type"], payload: unknown): StewardEvent => ({ id: `e${position}`, run_id: "R", type, payload, created_at: `2026-12-01T00:0${position}:00.000Z`, position });
 const trail = (failAt?: string) => {
@@ -25,11 +25,11 @@ const events: StewardEvent[] = [
   ev(8, "run_finished", { at: "2026-12-01T19:00:00.000Z", reason: "all tranches done", soldTokens: 1000, proceedsUsd: 2050 }),
 ];
 
-describe("exit kitchen", () => {
-  const steps = kitchenSteps(events);
+describe("trade replay", () => {
+  const steps = replaySteps(events);
 
   it("plays the log in order, one or two steps per event, each tied to a real event", () => {
-    expect(steps.map((s) => s.station)).toEqual(["counter", "pass", "chef", "pass", "chef", "chef", "guards", "guards", "grill", "quality", "bag"]);
+    expect(steps.map((s) => s.stage)).toEqual(["rule", "mandate", "plan", "mandate", "plan", "plan", "checks", "checks", "fill", "score", "receipt"]);
     for (const s of steps) {
       expect(EVENT_TYPES).toContain(s.eventType);
       expect(events.find((e) => e.id === s.eventId)?.type).toBe(s.eventType);
@@ -41,15 +41,15 @@ describe("exit kitchen", () => {
     expect(steps[1].lines).toContain("CYPH: sell 50.0% within 24 h");
     expect(steps[1].lines.join(" ")).toContain("Waits when the price rises above $2");
     expect(steps[2].lines).toContain("#1 around 12-01 14:00 UTC: 1,000 CYPH, est. impact 35 bps");
-    expect(steps[4].title).toBe("Trigger fired: head chef plans again");
+    expect(steps[4].title).toBe("Trigger fired: plan rebuilt");
     expect(steps[8].lines[0]).toBe("1,000 CYPH for $2,050.00");
-    expect(steps[9].title).toBe("Quality check: +13 bps against the pool");
+    expect(steps[9].title).toBe("Score: +13 bps against the pool");
     expect(steps[10].lines[0]).toBe("Sold 1,000 CYPH for $2,050.00");
   });
 
-  it("lights the stations green up to a block, red at it, and dark after it", () => {
+  it("lights the checks green up to a block, red at it, and dark after it", () => {
     const held = steps[6];
-    expect(held.title).toBe("Portion #1 held back at Volume share");
+    expect(held.title).toBe("Sale #1 held back by Volume share");
     expect(held.lamps!.map((l) => l.state)).toEqual(["pass", "pass", "pass", "pass", "pass", "fail", "idle", "idle"]);
     expect(steps[7].lamps!.every((l) => l.state === "pass")).toBe(true);
     expect(steps[7].lamps).toHaveLength(8);
@@ -57,28 +57,31 @@ describe("exit kitchen", () => {
 
   it("links live fills to Solana Explorer and leaves paper fills unlinked", () => {
     expect(steps[8].link).toBeNull();
-    const live = kitchenSteps([...events.slice(0, 7), ev(7, "fill_recorded", { ...events[7].payload, mode: "live", signature: "5sig" }), events[8]]);
-    expect(live.find((s) => s.station === "grill")?.link).toBe("https://explorer.solana.com/tx/5sig");
+    const live = replaySteps([...events.slice(0, 7), ev(7, "fill_recorded", { ...events[7].payload, mode: "live", signature: "5sig" }), events[8]]);
+    expect(live.find((s) => s.stage === "fill")?.link).toBe("https://explorer.solana.com/tx/5sig");
     expect(live.at(-1)?.link).toBe("https://explorer.solana.com/tx/5sig");
   });
 
-  it("says when a station could not check, instead of claiming all eight passed", () => {
+  it("says when a check could not run, instead of claiming all eight passed", () => {
     const amber = trail().map((x) => (x.guard === "lpPull" ? { ...x, unavailable: true, detail: "check unavailable" } : x));
-    const s = kitchenSteps([...events.slice(0, 6), ev(6, "tranche_sent", { at: "2026-12-01T15:00:00.000Z", trancheIndex: 0, sizeTokens: 1000, guardTrail: amber })]);
-    expect(s.find((x) => x.eventType === "tranche_sent")!.title).toBe("Portion #1 passes, 1 station could not check");
-    expect(steps.find((x) => x.eventType === "tranche_sent")!.title).toBe("Portion #1 passes all eight stations");
+    const s = replaySteps([...events.slice(0, 6), ev(6, "tranche_sent", { at: "2026-12-01T15:00:00.000Z", trancheIndex: 0, sizeTokens: 1000, guardTrail: amber })]);
+    expect(s.find((x) => x.eventType === "tranche_sent")!.title).toBe("Sale #1 passes, 1 check could not run");
+    expect(steps.find((x) => x.eventType === "tranche_sent")!.title).toBe("Sale #1 passes all eight checks");
+    const seven = trail().filter((x) => x.guard !== "lpPull");
+    const old = replaySteps([...events.slice(0, 6), ev(6, "tranche_sent", { at: "2026-12-01T15:00:00.000Z", trancheIndex: 0, sizeTokens: 1000, guardTrail: seven })]);
+    expect(old.find((x) => x.eventType === "tranche_sent")!.title).toBe("Sale #1 passes all 7 checks that ran");
   });
 
-  it("shows an even share per portion when the schedule was moved, not the varied sizes", () => {
+  it("shows an even share per sale when the schedule was moved, not the varied sizes", () => {
     const varied = { ...plan, tranches: [{ ...plan.tranches[0], sizeTokens: 1083.2 }, { ...plan.tranches[1], sizeTokens: 916.8 }] };
-    const s = kitchenSteps([events[0], ev(1, "plan_created", { plan: varied, context: { symbol: "CYPH", schedule: { obfuscated: true, note: "moved" } } })]);
+    const s = replaySteps([events[0], ev(1, "plan_created", { plan: varied, context: { symbol: "CYPH", schedule: { obfuscated: true, note: "moved" } } })]);
     const lines = s.find((x) => x.eventType === "plan_created")!.lines.join(" | ");
     expect(lines).not.toMatch(/1,083|916/);
     expect(lines).toMatch(/about 1,000/);
   });
 
   it("returns nothing for an empty log", () => {
-    expect(kitchenSteps([])).toEqual([]);
+    expect(replaySteps([])).toEqual([]);
   });
 });
 
@@ -89,7 +92,7 @@ describe("repeated holds", () => {
       ev(11 + i * 3, "proposal", { at: "x", trancheIndex: 1, proposal: { action: "continue", reason: "" }, applied: { action: "continue" }, by: "rules" }),
       ev(12 + i * 3, "guard_blocked", { at: `2026-12-01T15:0${i}:00.000Z`, trancheIndex: 1, result: { pass: false, guard: "participationCap", reason: "too big for the hour", action: "block" }, trail: trail("participationCap"), skipped: false }),
     ];
-    const steps = kitchenSteps([...events.slice(0, 2), ...block(0), ...block(1), ...block(2)]);
+    const steps = replaySteps([...events.slice(0, 2), ...block(0), ...block(1), ...block(2)]);
     const held = steps.filter((s) => s.eventType === "guard_blocked");
     expect(held).toHaveLength(1);
     expect(held[0].lines[1]).toBe("Checked 3 times in a row, held each time; last check 12-01 15:02 UTC");

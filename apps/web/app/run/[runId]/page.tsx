@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { allowanceInfo, loadRun, runPriceCandles, telegramLink } from "@steward/engine";
 import { getAdapters, loadConfig } from "@steward/adapters";
-import { kitchenSteps, publicRunState } from "@steward/core";
+import { replaySteps, publicRunState } from "@steward/core";
 import { Providers } from "@/components/providers";
 import { RunView } from "@/components/run-view";
 
@@ -15,7 +15,7 @@ export default async function RunPage({ params }: { params: Promise<{ runId: str
   const [prices, events] = await Promise.all([runPriceCandles(state).catch(() => null), getAdapters().store.listRun(runId).catch(() => [])]);
   return (
     <Providers>
-      <RunView initial={publicRunState(state, new Date().toISOString())} liveEnabled={loadConfig().enableLive} alertsLink={telegramLink({ kind: "run", runId })} prices={prices} kitchen={kitchenSteps(events)} allowance={safeAllowanceInfo()} />
+      <RunView initial={publicRunState(state, new Date().toISOString())} liveEnabled={loadConfig().enableLive} alertsLink={telegramLink({ kind: "run", runId })} prices={prices} replay={replaySteps(events)} allowance={safeAllowanceInfo()} />
     </Providers>
   );
 }
