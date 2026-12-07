@@ -48,6 +48,9 @@ importers:
       bs58:
         specifier: ^6.0.0
         version: 6.0.0
+      tsx:
+        specifier: ^4.20.6
+        version: 4.23.15
       tweetnacl:
         specifier: ^1.0.3
         version: 1.0.3
@@ -55,9 +58,6 @@ importers:
       '@types/node':
         specifier: ^22.15.0
         version: 22.20.7
-      tsx:
-        specifier: ^4.20.6
-        version: 4.23.15
       typescript:
         specifier: 5.9.3
         version: 5.9.3
