@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest";
+import { createApp } from "./app";
+import type { FetchLike } from "./coingecko";
+import { readEnv } from "./env";
+import { memoryStore } from "./store";
+import { indexSolanaPlatforms, nativeSol, parseTokenAccounts, SolanaCoinIndex, unpriced } from "./tokens";
+
+const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const JUP = "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN";
+const BONK = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+const WIF = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm";
+const PYUSD = "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo";
+const ILLIQUID = "11111111111111111111111111111111iLLiqid";
+const UNKNOWN = "11111111111111111111111111111111unknown";
+const WALLET = "51yZyDSnec4xnUv7XLRVYcDyV4x3wUtzrDcRaYbmQU5j";
+
+function account(mint: string, ui: string, decimals: number) {
+  return { account: { data: { parsed: { info: { mint, tokenAmount: { uiAmountString: ui, decimals, amount: "1" } } } } } };
+}
+
+describe("token coverage", () => {
+  it("indexes listed Solana mints and leaves unknown ones out", async () => {
+    const index = new SolanaCoinIndex();
+    const map = indexSolanaPlatforms([
+      { id: "solana", platforms: { solana: "So11111111111111111111111111111111111111112" } },
+      { id: "usd-coin", platforms: { solana: USDC, ethereum: "0xabc" } },
+      { id: "no-solana", platforms: { ethereum: "0xdef" } },
+      { id: "", platforms: { solana: BONK } },
+    ]);
+    expect(map.get(USDC)).toBe("usd-coin");
+    expect(map.has(BONK)).toBe(false);
+    const id = await index.coinId(USDC, async () => map);
+    expect(id).toBe("usd-coin");
+    expect(await index.coinId("missing", async () => map)).toBeNull();
+  });
+
+  it("reads SPL, Token-2022 and native SOL, and does not invent a price", () => {
+    const spl = parseTokenAccounts({ value: [account(USDC, "25", 6), account(BONK, "0", 5)] }, "spl");
+    expect(spl.map((h) => h.mint)).toEqual([USDC]);
+    const ext = parseTokenAccounts({ value: [account(PYUSD, "3", 6)] }, "token-2022");
+    expect(ext[0]?.program).toBe("token-2022");
+    expect(nativeSol(2_000_000_000)?.balance).toBe(2);
+    expect(nativeSol(0)).toBeNull();
+    const blank = unpriced(ext[0]!, "No market data");
+    expect(blank.priced).toBe(false);
+    expect(blank.balanceTokens).toBe(3);
+  });
+
+  it("prices a realistic wallet and keeps an unknown mint as no market data", async () => {
+    const fetchImpl: FetchLike = async (url, init) => {
+      const href = String(url);
+      if (href.includes("api.mainnet-beta.solana.com")) {
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        return rpc(body);
+      }
+      if (href.includes("/coins/list")) {
+        return {
+          status: 200,
+          body: [
+            { id: "solana", platforms: { solana: "So11111111111111111111111111111111111111112" } },
+            { id: "usd-coin", platforms: { solana: USDC } },
+            { id: "jupiter-exchange-solana", platforms: { solana: JUP } },
+            { id: "bonk", platforms: { solana: BONK } },
+            { id: "dogwifcoin", platforms: { solana: WIF } },
+          ],
+        };
+      }
+      const mint = decodeURIComponent(href.split("/tokens/")[1]?.split("/")[0] ?? href.split("/token_price/")[1] ?? "");
+      if (mint === UNKNOWN) return { status: 404, body: {} };
+      if (href.includes("/pools") && mint === ILLIQUID) return pool(ILLIQUID, 0.0000004, 30, 2);
+      if (href.includes("/info")) {
+        return { status: 200, body: { data: { attributes: { symbol: mint === PYUSD ? "PYUSD" : "TOK", name: "Token", decimals: 6, mint_authority: null, freeze_authority: null, is_honeypot: "false" } } } };
+      }
+      if (href.includes("/pools")) return pool(mint || BONK, mint === BONK ? 0.000002 : 1, 5_000_000, 100_000);
+      if (href.includes("ohlcv") || href.includes("top_holders") || href.includes("trades") || href.includes("liquidity") || href.includes("token_price")) return { status: 404, body: {} };
+      return { status: 404, body: {} };
+
+      function pool(mint: string, price: number, reserve: number, vol: number) {
+        return {
+          status: 200,
+          body: {
+            data: [
+              {
+                attributes: { address: `pool-${mint.slice(0, 4)}`, name: "POOL", base_token_price_usd: String(price), reserve_in_usd: String(reserve), volume_usd: { h1: String(vol), h24: String(vol) } },
+                relationships: { base_token: { data: { id: `solana_${mint}` } }, dex: { data: { id: "raydium" } } },
+              },
+            ],
+          },
+        };
+      }
+      function rpc(body: { method?: string; params?: any[] }) {
+        if (body.method === "getBalance") return { status: 200, body: { result: { value: 1_500_000_000 } } };
+        const program = body.params?.[1]?.programId;
+        const rows =
+          program === "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+            ? [account(PYUSD, "10", 6)]
+            : [account(USDC, "20", 6), account(JUP, "5", 6), account(BONK, "1000000", 5), account(WIF, "3", 6), account(ILLIQUID, "1000000", 6), account(UNKNOWN, "7", 9)];
+        return { status: 200, body: { result: { value: rows } } };
+      }
+    };
+
+    const app = createApp({
+      env: { ...readEnv({}), apiKey: "test", dailyBudget: 500, pollMs: 0, mainnetRpc: "https://api.mainnet-beta.solana.com", devnetRpc: "https://api.devnet.solana.com" },
+      store: memoryStore(),
+      fetch: async (url, init) => fetchImpl(url, init ?? {}),
+      genesis: async () => ({ holds: false, mints: [] }),
+      now: () => Date.parse("2026-12-07T12:00:00.000Z"),
+    });
+    const res = await app.handle(new Request(`http://pocket.test/v1/book?wallet=${WALLET}&mode=live&cluster=mainnet`));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    const symbols = body.rows.map((r: { symbol: string }) => r.symbol);
+    expect(symbols).toContain("SOL");
+    expect(body.rows.find((r: { symbol: string }) => r.symbol === "SOL").quotedUsd).toBeGreaterThan(0);
+    expect(body.unpriced.map((r: { mint: string }) => r.mint)).toContain(UNKNOWN);
+    const unknown = body.unpriced.find((r: { mint: string }) => r.mint === UNKNOWN);
+    expect(unknown.reason).toMatch(/No market data/);
+    expect(unknown.balanceTokens).toBe(7);
+    const illiquid = body.rows.find((r: { mint: string }) => r.mint === ILLIQUID);
+    expect(illiquid.realisableUsd).toBeLessThan(illiquid.quotedUsd);
+    const token2022 = body.rows.find((r: { mint: string }) => r.mint === PYUSD);
+    expect(token2022.quotedUsd).toBeGreaterThan(0);
+  });
+});

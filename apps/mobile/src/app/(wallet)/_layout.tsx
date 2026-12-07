@@ -1,0 +1,68 @@
+import { Stack } from 'expo-router/stack'
+
+import { useTheme } from '@/features/shell/data-access/use-theme'
+import { ShellUiHeaderTitle } from '@/features/shell/ui/shell-ui-page-header'
+
+export default function WalletLayout() {
+  const { foregroundColor, navigationHeaderOptions, tintColor } = useTheme()
+
+  return (
+    <Stack screenOptions={{ gestureEnabled: true, ...navigationHeaderOptions }}>
+      <Stack.Screen
+        name="index"
+        options={{
+          headerTitle: () => (
+            <ShellUiHeaderTitle foregroundColor={foregroundColor} icon="book-outline" tintColor={tintColor} title="Book" />
+          ),
+          title: 'Book',
+        }}
+      />
+      <Stack.Screen
+        name="token/[mint]"
+        options={{
+          headerTitle: () => (
+            <ShellUiHeaderTitle foregroundColor={foregroundColor} icon="pricetag-outline" tintColor={tintColor} title="Token" />
+          ),
+          title: 'Token',
+        }}
+      />
+      <Stack.Screen
+        name="plan"
+        options={{
+          headerTitle: () => (
+            <ShellUiHeaderTitle foregroundColor={foregroundColor} icon="create-outline" tintColor={tintColor} title="Plan" />
+          ),
+          title: 'Plan',
+        }}
+      />
+      <Stack.Screen
+        name="run/[id]"
+        options={{
+          headerTitle: () => (
+            <ShellUiHeaderTitle foregroundColor={foregroundColor} icon="checkmark-circle-outline" tintColor={tintColor} title="Sign" />
+          ),
+          title: 'Sign',
+        }}
+      />
+      <Stack.Screen name="activity" options={{ title: 'Activity' }} />
+      <Stack.Screen
+        name="sell/[mint]"
+        options={{
+          headerTitle: () => (
+            <ShellUiHeaderTitle foregroundColor={foregroundColor} icon="swap-horizontal-outline" tintColor={tintColor} title="Sell" />
+          ),
+          title: 'Sell',
+        }}
+      />
+      <Stack.Screen
+        name="cleanup"
+        options={{
+          headerTitle: () => (
+            <ShellUiHeaderTitle foregroundColor={foregroundColor} icon="trash-outline" tintColor={tintColor} title="Clean up" />
+          ),
+          title: 'Clean up',
+        }}
+      />
+    </Stack>
+  )
+}

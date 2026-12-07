@@ -1,0 +1,137 @@
+import type { BookResponse, GuardOutcome, RunView, SignRequest, TokenResponse } from '@/features/desk/types'
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message)
+  }
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(url, init)
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : ''
+    if (/malformed|unknown protocol|invalid url/i.test(raw)) {
+      throw new ApiError('That proxy URL is not valid. Open Settings and set the proxy again.', 0)
+    }
+    throw new ApiError('The proxy did not answer. Open Settings and check the proxy URL.', 0)
+  }
+  const body = (await res.json().catch(() => null)) as { error?: string } | null
+  if (!res.ok) throw new ApiError(body?.error || `Proxy ${res.status}`, res.status)
+  return body as T
+}
+
+export function fetchBook(apiUrl: string, wallet: string, mode: 'judge' | 'live', cluster: 'devnet' | 'mainnet') {
+  const q = new URLSearchParams({ wallet, mode, cluster })
+  return request<BookResponse>(`${apiUrl}/v1/book?${q}`)
+}
+
+export function fetchToken(apiUrl: string, mint: string, wallet: string, mode: 'judge' | 'live', positionUsd = 2000) {
+  const q = new URLSearchParams({ wallet, mode, positionUsd: String(positionUsd) })
+  return request<TokenResponse>(`${apiUrl}/v1/tokens/${mint}?${q}`)
+}
+
+export function planExit(apiUrl: string, body: Record<string, unknown>) {
+  return request<{ kind: 'question'; question: string } | { kind: 'plan'; run: RunView; source: string }>(`${apiUrl}/v1/plan`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function createRun(apiUrl: string, body: Record<string, unknown>) {
+  return request<{ kind: 'run'; run: RunView; source: string }>(`${apiUrl}/v1/runs`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function fetchRun(apiUrl: string, id: string) {
+  return request<{ run: RunView }>(`${apiUrl}/v1/runs/${id}`)
+}
+
+export function checkTranche(apiUrl: string, id: string, index: number, acknowledgeHolder = false) {
+  return request<{ outcome: GuardOutcome; sign: SignRequest | null }>(`${apiUrl}/v1/runs/${id}/tranches/${index}/check`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ acknowledgeHolder }),
+  })
+}
+
+export function recordTranche(apiUrl: string, id: string, index: number, signature: string) {
+  return request<{ recorded: boolean; run: RunView }>(`${apiUrl}/v1/runs/${id}/tranches/${index}/record`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ signature }),
+  })
+}
+
+export function fetchAlerts(apiUrl: string, wallet: string) {
+  return request<{ alerts: Array<{ id: string; kind: 'due' | 'blocked'; title: string; body: string; createdAt: string; runId: string }> }>(
+    `${apiUrl}/v1/alerts?wallet=${wallet}`,
+  )
+}
+
+export function registerDevice(apiUrl: string, wallet: string, pushToken: string) {
+  return request<{ ok: boolean }>(`${apiUrl}/v1/devices`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ wallet, pushToken }),
+  })
+}
+
+export type WatchRow = {
+  mint: string
+  symbol: string
+  name: string
+  priced: boolean
+  priceUsd: number | null
+  change24hPct: number | null
+  reserveUsd: number | null
+  volumeH1Usd: number | null
+  volumeH24Usd: number | null
+  haircutBps: number | null
+  risk: number | null
+  riskLabel: 'calm' | 'watch' | 'hot' | null
+  reason?: string
+  source: 'coingecko' | 'fixture'
+}
+
+export function fetchWatch(apiUrl: string, mints: string[]) {
+  const q = new URLSearchParams({ mints: mints.join(',') })
+  return request<{ rows: WatchRow[]; ttlMs: number }>(`${apiUrl}/v1/watch?${q}`)
+}
+
+export function fetchPriceOn(apiUrl: string, mint: string, date: string) {
+  const q = new URLSearchParams({ mint, date })
+  return request<{ priced: boolean; priceUsd?: number; reason?: string }>(`${apiUrl}/v1/price-on?${q}`)
+}
+
+export function sellChunk(apiUrl: string, body: Record<string, unknown>) {
+  return request<{ sign: SignRequest }>(`${apiUrl}/v1/sell-chunk`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function genesisChallenge(apiUrl: string, wallet: string) {
+  return request<{ nonce: string; message: string }>(`${apiUrl}/v1/genesis/challenge`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ wallet }),
+  })
+}
+
+export function genesisVerify(apiUrl: string, nonce: string, signatureBase64: string) {
+  return request<{ perk: boolean; reason: string; mints: string[] }>(`${apiUrl}/v1/genesis/verify`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ nonce, signatureBase64 }),
+  })
+}

@@ -1,0 +1,129 @@
+import { Image, Linking, Pressable, Text, View } from 'react-native'
+import { bps, days, price, shortMint, usd } from '@/features/desk/format'
+import { ATTRIBUTION, type ExitRow, type GuardTrailEntry } from '@/features/desk/types'
+
+const GECKOTERMINAL = 'https://www.geckoterminal.com?utm_source=steward&utm_medium=referral'
+const COINGECKO_API = 'https://www.coingecko.com/en/api?utm_source=steward&utm_medium=referral'
+
+/**
+ * On-chain pools, holders, trades and liquidity follow the CoinGecko attribution
+ * guide for GeckoTerminal data: the words "On-chain data provided by" sit next
+ * to the official lockup, which links to GeckoTerminal. The hackathon kit also
+ * asks for "Data by Coingecko API", with the official wordmark linking to the API.
+ * The logo files are the brand-kit originals, unmodified.
+ */
+export function Attribution() {
+  return (
+    <View className="gap-3">
+      <Pressable accessibilityRole="link" className="flex-row flex-wrap items-center gap-2" onPress={() => void Linking.openURL(GECKOTERMINAL)}>
+        <Text className="text-xs text-[#6F6558] dark:text-[#A39888]">On-chain data provided by</Text>
+        <Image accessibilityIgnoresInvertColors resizeMode="contain" source={require('@/assets/attribution/geckoterminal.png')} style={{ height: 22, width: 132 }} />
+      </Pressable>
+      <Pressable accessibilityRole="link" className="flex-row flex-wrap items-center gap-2" onPress={() => void Linking.openURL(COINGECKO_API)}>
+        <Text className="text-xs text-[#6F6558] dark:text-[#A39888]">{ATTRIBUTION}</Text>
+        <Image accessibilityIgnoresInvertColors resizeMode="contain" source={require('@/assets/attribution/coingecko.png')} style={{ height: 18, width: 108 }} />
+      </Pressable>
+    </View>
+  )
+}
+
+export function ModeBanner({ label, note }: { label: string; note?: string }) {
+  return (
+    <View className="gap-1 rounded-2xl border border-[#E8A54B] bg-[#2A2118] px-4 py-3">
+      <Text className="text-xs font-bold tracking-wide text-[#E8A54B]">{label}</Text>
+      {note ? <Text className="text-sm leading-5 text-[#F4EFE6]">{note}</Text> : null}
+    </View>
+  )
+}
+
+export function RowCard({ row, onPress }: { row: ExitRow; onPress: () => void }) {
+  const haircut = row.haircutBps !== null && row.haircutBps > 50
+  return (
+    <Pressable accessibilityRole="button" className="gap-3 rounded-2xl bg-[#1C1916] px-4 py-4" onPress={onPress}>
+      <View className="flex-row items-center justify-between gap-3">
+        <View className="flex-1">
+          <Text className="text-lg font-bold text-[#F4EFE6]">
+            {row.symbol} {row.harderThanQuote ? '▼' : ''}
+          </Text>
+          <Text className="text-xs text-[#A39888]">{shortMint(row.mint)}</Text>
+        </View>
+        <Text className="text-xs text-[#A39888]">
+          quote #{row.quoteRank} · exit #{row.exitRank}
+        </Text>
+      </View>
+      <View className="flex-row justify-between">
+        <Money label="Quoted" value={usd(row.quotedUsd)} />
+        <Money label="Would clear" value={usd(row.realisableUsd)} tone={haircut ? 'bad' : 'ok'} />
+        <Money label="Days out" value={days(row.daysToExit)} />
+      </View>
+      <Text className="text-xs text-[#A39888]">
+        {row.realisableUsd === null
+          ? 'Price only. No pool depth, so the exit value is unknown.'
+          : `${row.impactSource === 'jupiter' ? 'Impact from Jupiter' : 'Paper impact from pool reserve'} · haircut ${bps(row.haircutBps)}`}
+      </Text>
+    </Pressable>
+  )
+}
+
+function Money({ label, value, tone = 'plain' }: { label: string; value: string; tone?: 'plain' | 'ok' | 'bad' }) {
+  const color = tone === 'bad' ? 'text-[#E07A5F]' : tone === 'ok' ? 'text-[#8FBF9F]' : 'text-[#F4EFE6]'
+  return (
+    <View className="gap-1">
+      <Text className="text-xs text-[#A39888]">{label}</Text>
+      <Text className={`text-base font-semibold ${color}`}>{value}</Text>
+    </View>
+  )
+}
+
+export function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <View className="min-w-[30%] flex-1 gap-1 rounded-xl bg-[#1C1916] px-3 py-3">
+      <Text className="text-xs text-[#A39888]">{label}</Text>
+      <Text className="text-base font-semibold text-[#F4EFE6]">{value}</Text>
+    </View>
+  )
+}
+
+export function GuardList({ trail }: { trail: GuardTrailEntry[] }) {
+  return (
+    <View className="gap-2">
+      {trail.map((entry) => (
+        <View key={entry.guard} className="rounded-xl bg-[#1C1916] px-3 py-2">
+          <Text className={`text-sm font-semibold ${entry.pass ? 'text-[#8FBF9F]' : 'text-[#E07A5F]'}`}>
+            {entry.pass ? (entry.unavailable ? 'Skipped' : 'Pass') : 'Stop'} · {entry.guard}
+          </Text>
+          <Text className="text-sm leading-5 text-[#F4EFE6]">{entry.detail}</Text>
+        </View>
+      ))}
+    </View>
+  )
+}
+
+export function DeskButton({
+  label,
+  onPress,
+  disabled,
+  tone = 'primary',
+}: {
+  label: string
+  onPress: () => void
+  disabled?: boolean
+  tone?: 'primary' | 'ghost' | 'onDark'
+}) {
+  const filled = tone === 'primary'
+  const labelColor = tone === 'onDark' ? 'text-[#F4EFE6]' : filled ? 'text-[#1C1916]' : 'text-[#1C1916] dark:text-[#F4EFE6]'
+  return (
+    <Pressable
+      accessibilityRole="button"
+      className={`items-center rounded-2xl px-4 py-4 ${filled ? 'bg-[#E8A54B]' : 'border border-[#3A332C] bg-transparent'} ${disabled ? 'opacity-50' : ''}`}
+      disabled={disabled}
+      onPress={onPress}
+    >
+      <Text className={`text-base font-bold ${labelColor}`}>{label}</Text>
+    </Pressable>
+  )
+}
+
+export function priceText(value: number) {
+  return price(value)
+}

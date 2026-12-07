@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Release APK for a judge's arm64 phone. JS is minified by Hermes. Native code is
+# R8-shrunk and only arm64-v8a is packaged, so this is far smaller than a debug APK.
+# The Expo prebuild release type is signed with the debug keystore so the file
+# installs without a private upload key. Do not ship that key to the dApp Store.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ ! -d android ]]; then
+  npx expo prebuild -p android --no-install
+fi
+cd android
+./gradlew assembleRelease \
+  -PreactNativeArchitectures=arm64-v8a \
+  -Pandroid.enableMinifyInReleaseBuilds=true \
+  -Pandroid.enableShrinkResourcesInReleaseBuilds=true
+APK=app/build/outputs/apk/release/app-release.apk
+ls -lh "$APK"
+echo "Release APK: $(pwd)/$APK"

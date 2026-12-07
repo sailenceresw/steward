@@ -1,0 +1,140 @@
+import type { Address } from '@solana/kit'
+import { useQuery } from '@tanstack/react-query'
+import { useRouter } from 'expo-router'
+import { useState } from 'react'
+import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { ClusterUiSelect } from '@/features/cluster/ui/cluster-ui-select'
+import { fetchBook } from '@/features/desk/api'
+import { airdropDevnetSol } from '@/features/desk/sign-tranche'
+import { Attribution, DeskButton, ModeBanner, RowCard } from '@/features/desk/ui'
+import type { UnpricedHolding } from '@/features/desk/types'
+import { useDesk } from '@/features/desk/use-desk'
+import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
+import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-primary-skr-domain'
+import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-button'
+import { ellipsify } from '@/features/wallet/util/ellipsify'
+
+function UnpricedCard({ row, onPress }: { row: UnpricedHolding; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" className="gap-1 rounded-2xl border border-[#3A332C] bg-[#1C1916] px-4 py-4" onPress={onPress}>
+      <Text className="text-lg font-bold text-[#F4EFE6]">{row.symbol}</Text>
+      <Text className="text-sm text-[#A39888]">
+        {row.balanceTokens.toLocaleString('en-US', { maximumFractionDigits: 4 })} tokens · {row.program === 'token-2022' ? 'Token-2022' : row.program === 'native' ? 'Native SOL' : 'SPL'}
+      </Text>
+      <Text className="text-sm leading-5 text-[#E8A54B]">No market data. {row.reason}</Text>
+    </Pressable>
+  )
+}
+
+function SeekerName({ address }: { address: Address }) {
+  const domain = useGetPrimarySkrDomain(address)
+  if (domain.isLoading) return null
+  if (domain.isError) {
+    return <Text className="text-xs leading-5 text-[#6F6558] dark:text-[#A39888]">.skr names are read on mainnet. This lookup did not finish, and the rest of the app still works.</Text>
+  }
+  if (!domain.data) {
+    return <Text className="text-xs leading-5 text-[#6F6558] dark:text-[#A39888]">No .skr name on this wallet. A Seeker name shows here when the wallet holds one on mainnet.</Text>
+  }
+  const name = domain.data.endsWith('.skr') ? domain.data : `${domain.data}.skr`
+  return <Text className="text-sm font-semibold text-[#E8A54B]">{name}</Text>
+}
+
+export function BookScreen() {
+  const desk = useDesk()
+  const router = useRouter()
+  const [airdropNote, setAirdropNote] = useState<string | null>(null)
+  const [airdropBusy, setAirdropBusy] = useState(false)
+  const book = useQuery({
+    enabled: !!desk.account,
+    queryFn: () => fetchBook(desk.apiUrl, desk.account!.address, desk.mode, desk.cluster),
+    queryKey: ['book', desk.apiUrl, desk.account?.address, desk.mode, desk.cluster],
+  })
+
+  async function airdrop() {
+    if (!desk.account) return
+    setAirdropBusy(true)
+    setAirdropNote(null)
+    try {
+      const signature = await airdropDevnetSol(desk.client, desk.account.address)
+      setAirdropNote(`Devnet SOL requested. ${ellipsify(signature, 8)}`)
+    } catch (err) {
+      setAirdropNote(err instanceof Error ? err.message : 'Airdrop failed')
+    } finally {
+      setAirdropBusy(false)
+    }
+  }
+
+  return (
+    <ShellUiPage contentContainerClassName="pb-8">
+      <View className="gap-2">
+        <Text className="text-xs font-bold tracking-wide text-[#E8A54B]">STEWARD · FOR SEEKER</Text>
+        <Text className="text-3xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">What it really sells for</Text>
+        <Text className="text-base leading-6 text-[#6F6558] dark:text-[#A39888]">
+          Quoted value is the mark. The exit value is what a sale of this size clears after impact.
+        </Text>
+      </View>
+      <ClusterUiSelect contentWidth={280} triggerClassName="min-w-36 rounded-xl px-3 py-2" />
+      {desk.account ? <SeekerName address={desk.account.address} /> : null}
+      {desk.account ? (
+        <Text selectable className="text-xs text-[#6F6558] dark:text-[#A39888]">
+          {desk.account.address}
+        </Text>
+      ) : null}
+      {desk.account ? (
+        <ModeBanner
+          label={book.data?.label ?? (desk.mode === 'judge' ? 'JUDGE MODE · DEVNET' : 'MAINNET')}
+          note={
+            book.data?.note ??
+            (desk.mode === 'judge'
+              ? 'Paper book and paper fills. The wallet signature is a real devnet memo. Jupiter has no devnet.'
+              : 'Live balances. Each tranche is a Jupiter swap you sign yourself.')
+          }
+        />
+      ) : (
+        <View className="gap-4">
+          <ModeBanner
+            label="CONNECT A WALLET"
+            note="Use the Fake Wallet, Phantom, or Solflare on devnet. Connect, then request devnet SOL so a tranche can be signed. MetaMask Mobile does not speak Mobile Wallet Adapter, so it will not appear here."
+          />
+          <WalletUiConnectButton connect={desk.connect} size="lg">
+            Connect wallet
+          </WalletUiConnectButton>
+        </View>
+      )}
+      {desk.account && desk.cluster === 'devnet' ? (
+        <DeskButton disabled={airdropBusy} label={airdropBusy ? 'Requesting devnet SOL…' : 'Request 1 devnet SOL'} onPress={airdrop} tone="ghost" />
+      ) : null}
+      <View className="flex-row flex-wrap gap-2">
+        <DeskButton label="Watchlist" onPress={() => router.push('/watch')} tone="ghost" />
+        <DeskButton label="Exit rank" onPress={() => router.push('/ladder')} tone="ghost" />
+        <DeskButton label="Scan" onPress={() => router.push('/scan')} tone="ghost" />
+        <DeskButton label="Clean up dust" onPress={() => router.push('/cleanup')} tone="ghost" />
+      </View>
+      {airdropNote ? <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{airdropNote}</Text> : null}
+      {book.isLoading ? (
+        <View className="items-center gap-2 py-6">
+          <ActivityIndicator color="#E8A54B" />
+          <Text className="text-sm text-[#6F6558] dark:text-[#A39888]">Reading balances and CoinGecko pools</Text>
+        </View>
+      ) : null}
+      {book.error ? <Text className="text-sm leading-5 text-[#E07A5F]">{book.error.message} Proxy: {desk.apiUrl}</Text> : null}
+      {book.data && book.data.rows.length === 0 && (book.data.unpriced?.length ?? 0) === 0 && !book.isLoading ? (
+        <Text className="text-base leading-6 text-[#1C1916] dark:text-[#F4EFE6]">This wallet has no token balances to show.</Text>
+      ) : null}
+      {book.data?.rows.map((row) => (
+        <RowCard key={row.mint} onPress={() => router.push({ pathname: '/token/[mint]', params: { mint: row.mint } })} row={row} />
+      ))}
+      {book.data?.unpriced?.map((row) => (
+        <UnpricedCard key={`${row.program}-${row.mint}`} onPress={() => router.push({ pathname: '/token/[mint]', params: { mint: row.mint } })} row={row} />
+      ))}
+      {book.data?.budget ? (
+        <Text className="text-xs text-[#6F6558] dark:text-[#A39888]">
+          {book.data.budget.perk
+            ? 'Genesis perk: this wallet skips the shared daily CoinGecko budget.'
+            : `Shared CoinGecko budget ${book.data.budget.used}/${book.data.budget.limit} today.`}
+        </Text>
+      ) : null}
+      <Attribution />
+    </ShellUiPage>
+  )
+}

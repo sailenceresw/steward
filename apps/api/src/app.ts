@@ -1,0 +1,781 @@
+import {
+  ImpactCurve,
+  parseRule,
+  planExit,
+  runGuards,
+  type ExitRow,
+  type GuardContext,
+  type LiquidityHour,
+  type Mandate,
+} from "@steward-pocket/desk";
+import { chargeCall, budgetView } from "./budget";
+import { CoinGecko, CoinGeckoError, holderNetFromTrades, mapHolders, mapLiquidity, mapOhlcv, mapPools, mapTokenMeta, mapWalletBalances, type FetchLike } from "./coingecko";
+import type { Env } from "./env";
+import { jupiterQuotes, jupiterSwap } from "./jupiter";
+import { assembleRow, fixtureCatalog, fixtureRows, hourlyForPlan, PAPER_BOOK, quotesFor, rankRows, type MarketParts } from "./market";
+import { type RunRecord, type Store, type TrancheState } from "./store";
+import { verifyWalletMessage } from "./verify";
+import type { GenesisResult } from "./genesis";
+import { indexSolanaPlatforms, nativeSol, parseTokenAccounts, SolanaCoinIndex, TOKEN_2022, TOKEN_PROGRAM, unpriced, type ChainHolding, type UnpricedHolding } from "./tokens";
+import { watchRows } from "./watch";
+
+export const ATTRIBUTION = "Data by Coingecko API";
+
+const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+export type PushFn = (token: string, title: string, body: string) => Promise<void>;
+
+export type AppDeps = {
+  env: Env;
+  store: Store;
+  fetch: FetchLike;
+  now?: () => number;
+  genesis?: (wallet: string) => Promise<GenesisResult>;
+  push?: PushFn;
+};
+
+type Built = { parts: MarketParts; row: Omit<ExitRow, "quoteRank" | "exitRank" | "harderThanQuote"> };
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "access-control-allow-origin": "*",
+      "access-control-allow-headers": "content-type",
+      "access-control-allow-methods": "GET,POST,OPTIONS",
+    },
+  });
+}
+
+function fail(status: number, error: string): Response {
+  return json({ error }, status);
+}
+
+async function readBody(req: Request): Promise<any> {
+  const text = await req.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw Object.assign(new Error("Request body is not JSON"), { status: 400 });
+  }
+}
+
+function liquidityOf(parts: MarketParts): LiquidityHour {
+  if (!parts.liquidity || !parts.pool) {
+    return { kind: "unavailable", reason: "CoinGecko did not return liquidity events for this pool" };
+  }
+  return {
+    kind: "events",
+    addedUsd: parts.liquidity.addedUsd,
+    removedUsd: parts.liquidity.removedUsd,
+    depthNowUsd: parts.pool.reserveUsd,
+  };
+}
+
+function guardContext(run: RunRecord, tranche: TrancheState, nowIso: string, fresh: { probe: number | null; impact: number | null; paper: boolean }): GuardContext {
+  return {
+    mandate: run.mandate,
+    now: nowIso,
+    deadline: run.deadline,
+    trancheUsd: tranche.sizeTokens * run.row.priceUsd,
+    probePriceUsd: fresh.probe,
+    marketPriceUsd: run.row.priceUsd > 0 ? run.row.priceUsd : null,
+    freshImpactBps: fresh.impact,
+    lastHourVolumeUsd: run.row.volumeH1Usd,
+    liquidity: run.liquidity,
+    holderAlarm: run.row.holder?.flagged ?? false,
+    alarmAcknowledged: run.acknowledgedHolder,
+    killSwitch: run.killed,
+    paperPriceGap: fresh.paper,
+  };
+}
+
+function impactNow(run: RunRecord, size: number): { probe: number | null; impact: number | null } {
+  try {
+    const curve = new ImpactCurve(run.quotes, run.row.impactSource);
+    return { probe: run.mode === "judge" ? run.row.priceUsd : curve.refPriceUsd, impact: curve.impactAt(size) };
+  } catch {
+    return { probe: null, impact: null };
+  }
+}
+
+export function createApp(deps: AppDeps) {
+  const now = deps.now ?? Date.now;
+  const billed = { wallet: "" };
+  const coins = new SolanaCoinIndex();
+  const cg = new CoinGecko({
+    apiKey: deps.env.apiKey,
+    baseUrl: deps.env.apiBase,
+    keyHeader: deps.env.keyHeader,
+    fetch: deps.fetch,
+    onFetch: () => chargeCall(deps.store, billed.wallet, deps.env.dailyBudget, now()),
+  });
+
+  async function softGet(path: string, params: Record<string, string | number | undefined>, ttl: number) {
+    try {
+      return await cg.get(path, params, ttl);
+    } catch (err) {
+      if (soft(err)) return null;
+      throw err;
+    }
+  }
+
+  async function loadParts(mint: string, balanceTokens: number, liveImpact: boolean): Promise<Built> {
+    const [infoBody, poolsBody] = await Promise.all([
+      softGet(`/onchain/networks/solana/tokens/${mint}/info`, {}, 60 * 60_000),
+      softGet(`/onchain/networks/solana/tokens/${mint}/pools`, { page: 1 }, 60_000),
+    ]);
+    try {
+      await coins.coinId(mint, async () => indexSolanaPlatforms(await cg.get("/coins/list", { include_platform: "true" }, 24 * 60 * 60_000)));
+    } catch (err) {
+      if (err instanceof Error && err.name === "BudgetError") throw err;
+    }
+    const meta = infoBody ? mapTokenMeta(infoBody, mint) : { symbol: "?", name: mint, decimals: 0, mintAuthority: null, freezeAuthority: null, honeypot: null };
+    let pool = poolsBody ? (mapPools(poolsBody, mint)[0] ?? null) : null;
+    if (!pool) {
+      const priceBody = await softGet(`/onchain/simple/networks/solana/token_price/${mint}`, {}, 60_000);
+      const price = Number((priceBody as any)?.data?.attributes?.token_prices?.[mint]);
+      if (price > 0) pool = { address: "", name: "", dex: "", priceUsd: price, reserveUsd: 0, volumeH1Usd: 0, volumeH24Usd: 0 };
+    }
+    if (!pool || !(pool.priceUsd > 0)) {
+      throw Object.assign(new Error("No market data"), { name: "NoMarketData" });
+    }
+    if (balanceTokens <= 0 && pool && pool.priceUsd > 0) {
+      balanceTokens = 0;
+    }
+    const since = Math.floor(now() / 1000) - 3600;
+    // A simple token_price hit has a price and no pool address. Do not call pool routes with an empty id.
+    const poolId = pool?.address && BASE58.test(pool.address) ? pool.address : "";
+    const [ohlcvBody, holdersBody, tradesBody, liqBody] = await Promise.all([
+      poolId ? cg.get(`/onchain/networks/solana/pools/${poolId}/ohlcv/hour`, { aggregate: 1, limit: 168, currency: "usd", token: mint, include_empty_intervals: "true" }, 15 * 60_000).catch((e) => (soft(e) ? null : Promise.reject(e))) : null,
+      cg.get(`/onchain/networks/solana/tokens/${mint}/top_holders`, { holders: 20 }, 10 * 60_000).catch((e) => (soft(e) ? null : Promise.reject(e))),
+      poolId
+        ? cg
+            .get(
+              `/onchain/networks/solana/pools/${poolId}/trades/range`,
+              { from: new Date(now() - 86_400_000).toISOString().slice(0, 16), to: new Date(now()).toISOString().slice(0, 16), token: mint, per_page: 300 },
+              60_000,
+            )
+            .catch((e) => (soft(e) ? null : Promise.reject(e)))
+        : null,
+      poolId
+        ? cg.get(`/onchain/networks/solana/pools/${poolId}/liquidity_events`, { per_page: 50 }, 60_000).catch((e) => (soft(e) ? null : Promise.reject(e)))
+        : null,
+    ]);
+    const holders = holdersBody ? mapHolders(holdersBody) : [];
+    const parts: MarketParts = {
+      mint,
+      meta,
+      balanceTokens,
+      pool,
+      candles: ohlcvBody ? mapOhlcv(ohlcvBody) : [],
+      holders,
+      netChange: tradesBody ? holderNetFromTrades(tradesBody, mint, holders) : {},
+      liquidity: liqBody ? mapLiquidity(liqBody, since) : null,
+      quotes: null,
+      impactSource: "paper-reserve",
+    };
+    if (liveImpact && meta.decimals > 0 && balanceTokens > 0) {
+      const sizes = [0.01, 0.1, 0.25, 1].map((f) => balanceTokens * f);
+      const quotes = await jupiterQuotes({
+        quoteUrl: deps.env.jupiterQuoteUrl,
+        apiKey: deps.env.jupiterApiKey,
+        mint,
+        decimals: meta.decimals,
+        sizes,
+        fetch: deps.fetch,
+      });
+      if (quotes) {
+        parts.quotes = quotes;
+        parts.impactSource = "jupiter";
+      }
+    }
+    return { parts, row: assembleRow(parts) };
+  }
+
+  function snapshotRun(id: string, wallet: string, rule: string, defaultsUsed: string[], mandate: Mandate, built: Built): RunRecord {
+    const { hourlyUsd, assumed } = hourlyForPlan({ ...built.row, quoteRank: 0, exitRank: 0, harderThanQuote: false }, built.parts.candles);
+    let plan;
+    try {
+      plan = planExit({
+        mandate,
+        positionTokens: built.row.balanceTokens,
+        priceUsd: built.row.priceUsd,
+        impact: new ImpactCurve(quotesFor(built.parts), built.row.impactSource),
+        hourlyUsd,
+        now: new Date(now()).toISOString(),
+        poolAddress: built.row.poolAddress ?? "",
+      });
+    } catch (err) {
+      throw Object.assign(new Error(err instanceof Error ? err.message : "Could not price this exit"), { status: 422 });
+    }
+    const paper = mandate.mode === "judge";
+    const tranches: TrancheState[] = plan.tranches.map((t) => ({ ...t, status: "pending", paper }));
+    return {
+      id,
+      wallet,
+      mode: mandate.mode,
+      rule,
+      defaultsUsed,
+      mandate,
+      row: { ...built.row, quoteRank: 0, exitRank: 0, harderThanQuote: false },
+      quotes: quotesFor(built.parts),
+      hourlyUsd,
+      decimals: built.parts.meta.decimals,
+      liquidity: liquidityOf(built.parts),
+      tranches,
+      deadline: plan.deadline,
+      createdAt: new Date(now()).toISOString(),
+      acknowledgedHolder: false,
+      killed: false,
+      lastRefreshAt: new Date(now()).toISOString(),
+      volumeAssumed: assumed,
+    };
+  }
+
+  async function resolveBuilt(mint: string, mode: "judge" | "live", positionUsd: number | undefined, balanceTokens: number | undefined): Promise<{ built: Built; source: "coingecko" | "fixture" }> {
+    if (!cg.configured) {
+      const parts = fixtureCatalog().find((p) => p.mint === mint);
+      if (!parts) throw Object.assign(new Error("Set COINGECKO_API_KEY on the proxy. This sample book only includes CALM, THIN and SLOW."), { status: 503 });
+      return { built: { parts, row: assembleRow(parts) }, source: "fixture" };
+    }
+    let tokens = balanceTokens ?? 0;
+    if (!(tokens > 0)) {
+      const probe = await loadParts(mint, 1, false);
+      const price = probe.row.priceUsd;
+      if (!(price > 0)) throw Object.assign(new Error("CoinGecko has no pool price for this mint"), { status: 404 });
+      tokens = (positionUsd && positionUsd > 0 ? positionUsd : 2_000) / price;
+      probe.parts.balanceTokens = tokens;
+      probe.row = assembleRow(probe.parts);
+      if (mode === "live") {
+        return { built: await loadParts(mint, tokens, true), source: "coingecko" };
+      }
+      return { built: probe, source: "coingecko" };
+    }
+    return { built: await loadParts(mint, tokens, mode === "live"), source: "coingecko" };
+  }
+
+  async function devnetHoldings(wallet: string): Promise<UnpricedHolding[]> {
+    const chain = await readWalletTokens(deps.fetch, deps.env.devnetRpc, wallet);
+    return chain.map((holding) => unpriced(holding, "Devnet token. CoinGecko prices mainnet mints, so this balance has no market data."));
+  }
+
+  async function book(wallet: string, mode: "judge" | "live", cluster: string): Promise<Record<string, unknown>> {
+    const budget = budgetView(deps.store, wallet, deps.env.dailyBudget, now());
+    if (mode === "live" && cluster !== "mainnet") {
+      throw Object.assign(new Error("A live book reads mainnet balances. Jupiter has no devnet. Switch the wallet to mainnet, or stay in judge mode."), { status: 409 });
+    }
+    if (!cg.configured) {
+      return {
+        mode,
+        bookKind: "fixture",
+        label: "SAMPLE BOOK · NOT LIVE COINGECKO",
+        note: "Sample numbers, not a live CoinGecko response. On devnet the wallet signs a memo, not a swap. Open CALM: its guards pass, then one tap signs and sends that memo. THIN is the guard example and will be blocked.",
+        attribution: ATTRIBUTION,
+        rows: fixtureRows(),
+        unpriced: [],
+        budget,
+        fetchedAt: new Date(now()).toISOString(),
+      };
+    }
+    if (mode === "judge") {
+      const built: Built[] = [];
+      const errors: string[] = [];
+      for (const item of PAPER_BOOK) {
+        try {
+          const probe = await loadParts(item.mint, 1, false);
+          const price = probe.row.priceUsd;
+          if (!(price > 0)) throw new Error("no price");
+          probe.parts.balanceTokens = item.positionUsd / price;
+          if (probe.parts.meta.symbol === "?") probe.parts.meta.symbol = item.symbol;
+          if (!probe.parts.meta.name || probe.parts.meta.name === "?") probe.parts.meta.name = item.name;
+          probe.row = assembleRow(probe.parts);
+          built.push(probe);
+        } catch (err) {
+          if (err instanceof Error && err.name === "BudgetError") throw err;
+          errors.push(`${item.symbol}: ${err instanceof Error ? err.message : "failed"}`);
+        }
+      }
+      if (!built.length) throw Object.assign(new Error(errors.join("; ") || "CoinGecko returned no paper-book tokens"), { status: 502 });
+      return {
+        mode,
+        bookKind: "paper",
+        label: "JUDGE MODE · DEVNET · PAPER BOOK",
+        note: "Illustrative $2,500 positions against live CoinGecko pools. They are not in the devnet wallet. Fills are paper. The signature is a real devnet memo. Jupiter has no devnet, so impact is estimated from pool reserve.",
+        attribution: ATTRIBUTION,
+        rows: rankRows(built.map((b) => b.row)),
+        unpriced: await devnetHoldings(wallet).catch(() => [] as UnpricedHolding[]),
+        errors,
+        budget: budgetView(deps.store, wallet, deps.env.dailyBudget, now()),
+        fetchedAt: new Date(now()).toISOString(),
+      };
+    }
+    const rpcUrl = cluster === "mainnet" ? deps.env.mainnetRpc : deps.env.devnetRpc;
+    let holdings: ChainHolding[] = [];
+    const errors: string[] = [];
+    try {
+      holdings = await readWalletTokens(deps.fetch, rpcUrl, wallet);
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : "Could not read token accounts");
+      try {
+        const balances = mapWalletBalances(await cg.get(`/onchain/wallets/${wallet}/balances`, { networks: "solana", per_page: 50, sort: "value_usd_desc" }, 60_000));
+        holdings = balances.map((b) => ({ mint: b.mint, balance: b.balance, decimals: b.decimals, program: "spl" as const }));
+      } catch (fallback) {
+        if (fallback instanceof Error && fallback.name === "BudgetError") throw fallback;
+        errors.push(fallback instanceof Error ? fallback.message : "CoinGecko wallet balances failed");
+      }
+    }
+    const priced: Built[] = [];
+    const quiet: UnpricedHolding[] = [];
+    const ordered = [...holdings].sort((a, b) => b.balance - a.balance);
+    for (const [index, holding] of ordered.entries()) {
+      if (index >= 24) {
+        quiet.push(unpriced(holding, "Not loaded in this refresh. Open the token to fetch it."));
+        continue;
+      }
+      try {
+        const built = await loadParts(holding.mint, holding.balance, true);
+        if (holding.program === "native") {
+          built.parts.meta.symbol = "SOL";
+          built.parts.meta.name = "Solana";
+          built.row = assembleRow(built.parts);
+        } else if (holding.mint === "So11111111111111111111111111111111111111112") {
+          built.parts.meta.symbol = "WSOL";
+          built.parts.meta.name = "Wrapped SOL";
+          built.row = assembleRow(built.parts);
+        }
+        priced.push(built);
+      } catch (err) {
+        if (err instanceof Error && err.name === "BudgetError") throw err;
+        if (err instanceof Error && err.name === "NoMarketData") {
+          quiet.push(unpriced(holding, "No market data"));
+          continue;
+        }
+        errors.push(`${holding.mint.slice(0, 4)}: ${err instanceof Error ? err.message : "failed"}`);
+        quiet.push(unpriced(holding, "Could not load market data"));
+      }
+    }
+    return {
+      mode,
+      bookKind: "wallet",
+      label: "MAINNET WALLET",
+      note: "Every SPL and Token-2022 account in the wallet, plus SOL. Listed coins use the CoinGecko platform map. Everything else uses on-chain pools. A mint with neither is shown as no market data, not as a zero.",
+      attribution: ATTRIBUTION,
+      rows: rankRows(priced.map((b) => b.row)),
+      unpriced: quiet,
+      errors,
+      budget: budgetView(deps.store, wallet, deps.env.dailyBudget, now()),
+      fetchedAt: new Date(now()).toISOString(),
+    };
+  }
+
+  async function handle(req: Request): Promise<Response> {
+    if (req.method === "OPTIONS") return json({ ok: true });
+    const url = new URL(req.url);
+    try {
+      billed.wallet = url.searchParams.get("wallet") ?? "";
+      if (req.method === "GET" && url.pathname === "/health") {
+        return json({ ok: true, coingecko: cg.configured ? "configured" : "missing-key", attribution: ATTRIBUTION });
+      }
+      if (req.method === "GET" && url.pathname === "/v1/budget") {
+        return json({ ...budgetView(deps.store, billed.wallet, deps.env.dailyBudget, now()), attribution: ATTRIBUTION });
+      }
+      if (req.method === "GET" && url.pathname === "/v1/book") {
+        const wallet = requireWallet(billed.wallet);
+        const mode = url.searchParams.get("mode") === "live" ? "live" : "judge";
+        const cluster = url.searchParams.get("cluster") === "mainnet" ? "mainnet" : "devnet";
+        return json(await book(wallet, mode, cluster));
+      }
+      if (req.method === "GET" && url.pathname.startsWith("/v1/tokens/")) {
+        const mint = decodeURIComponent(url.pathname.slice("/v1/tokens/".length));
+        if (!BASE58.test(mint) && !fixtureCatalog().some((p) => p.mint === mint)) return fail(400, "That is not a mint address");
+        const mode = url.searchParams.get("mode") === "live" ? "live" : "judge";
+        const positionUsd = Number(url.searchParams.get("positionUsd") ?? 2000);
+        let built: Built;
+        let source: "coingecko" | "fixture";
+        try {
+          const resolved = await resolveBuilt(mint, mode, positionUsd, undefined);
+          built = resolved.built;
+          source = resolved.source;
+        } catch (err) {
+          if (err instanceof Error && err.name === "NoMarketData") {
+            return json({
+              source: "coingecko",
+              attribution: ATTRIBUTION,
+              label: "NO MARKET DATA",
+              priced: false,
+              reason: "No listed coin and no on-chain pool for this mint. Nothing here is a price.",
+              mint,
+              fetchedAt: new Date(now()).toISOString(),
+            });
+          }
+          throw err;
+        }
+        const [row] = rankRows([built.row]);
+        return json({
+          source,
+          attribution: ATTRIBUTION,
+          label: source === "fixture" ? "SAMPLE · NOT LIVE COINGECKO" : mode === "judge" ? "JUDGE MODE · PAPER IMPACT" : "LIVE",
+          row,
+          decimals: built.parts.meta.decimals,
+          security: {
+            mintAuthority: built.parts.meta.mintAuthority,
+            freezeAuthority: built.parts.meta.freezeAuthority,
+            honeypot: built.parts.meta.honeypot,
+          },
+          budget: budgetView(deps.store, billed.wallet, deps.env.dailyBudget, now()),
+          fetchedAt: new Date(now()).toISOString(),
+        });
+      }
+      if (req.method === "POST" && url.pathname === "/v1/genesis/challenge") {
+        const body = await readBody(req);
+        const wallet = requireWallet(body.wallet);
+        const nonce = crypto.randomUUID();
+        const message = `Steward\nGenesis perk\nwallet: ${wallet}\nnonce: ${nonce}`;
+        deps.store.update((db) => {
+          db.nonces.push({ nonce, wallet, message, expires: now() + 10 * 60_000, used: false });
+        });
+        return json({ nonce, message });
+      }
+      if (req.method === "POST" && url.pathname === "/v1/genesis/verify") {
+        const body = await readBody(req);
+        const found = deps.store.read().nonces.find((n) => n.nonce === body.nonce);
+        if (!found || found.used || found.expires < now()) return fail(400, "That challenge expired. Ask for a new one.");
+        if (!verifyWalletMessage(found.wallet, found.message, String(body.signatureBase64 ?? ""))) return fail(401, "The wallet signature does not match the challenge.");
+        deps.store.update((db) => {
+          const n = db.nonces.find((x) => x.nonce === found.nonce);
+          if (n) n.used = true;
+        });
+        const check = deps.genesis ?? ((wallet: string) => import("./genesis").then((m) => m.checkGenesis(wallet, deps.env.mainnetRpc)));
+        const result = await check(found.wallet);
+        if (result.holds) {
+          deps.store.update((db) => {
+            db.perks = db.perks.filter((p) => p.wallet !== found.wallet);
+            db.perks.push({ wallet: found.wallet, mints: result.mints, until: now() + 24 * 3_600_000 });
+          });
+        }
+        return json({
+          wallet: found.wallet,
+          perk: result.holds,
+          mints: result.mints,
+          reason: result.holds ? "Seeker Genesis Token verified on mainnet. This wallet skips the shared daily CoinGecko budget for 24 hours." : result.reason ?? "No Seeker Genesis Token on this wallet. Mainnet only. Devnet and the Fake Wallet keep the shared budget.",
+          budget: budgetView(deps.store, found.wallet, deps.env.dailyBudget, now()),
+        });
+      }
+      if (req.method === "POST" && url.pathname === "/v1/plan" || req.method === "POST" && url.pathname === "/v1/runs") {
+        const body = await readBody(req);
+        billed.wallet = String(body.wallet ?? "");
+        const wallet = requireWallet(billed.wallet);
+        const mint = String(body.mint ?? "");
+        const mode = body.mode === "live" ? "live" : "judge";
+        const cluster = body.cluster === "mainnet" ? "mainnet" : "devnet";
+        if (mode === "live" && cluster !== "mainnet") return fail(409, "Live mode signs a Jupiter swap, and Jupiter has no devnet. Use judge mode on devnet, or switch the wallet to mainnet.");
+        const parsed = parseRule(String(body.rule ?? ""), {
+          holdings: Array.isArray(body.holdings) ? body.holdings : [],
+          selectedMint: mint || null,
+          mode,
+        });
+        if (parsed.kind === "question") return json({ kind: "question", question: parsed.question, attribution: ATTRIBUTION });
+        const { built, source } = await resolveBuilt(parsed.mandate.tokenMint, mode, Number(body.positionUsd) || undefined, Number(body.balanceTokens) || undefined);
+        if (url.pathname === "/v1/plan") {
+          const draft = snapshotRun("draft", wallet, String(body.rule ?? ""), parsed.defaultsUsed, parsed.mandate, built);
+          return json({ kind: "plan", source, attribution: ATTRIBUTION, run: publicRun(draft), budget: budgetView(deps.store, wallet, deps.env.dailyBudget, now()) });
+        }
+        const id = crypto.randomUUID();
+        const run = snapshotRun(id, wallet, String(body.rule ?? ""), parsed.defaultsUsed, parsed.mandate, built);
+        deps.store.update((db) => {
+          db.runs.unshift(run);
+        });
+        return json({ kind: "run", source, attribution: ATTRIBUTION, run: publicRun(run) }, 201);
+      }
+      const tranche = url.pathname.match(/^\/v1\/runs\/([^/]+)\/tranches\/(\d+)\/(check|record)$/);
+      if (tranche && req.method === "POST") {
+        const id = tranche[1]!;
+        const index = Number(tranche[2]);
+        const action = tranche[3];
+        const body = await readBody(req);
+        const run = deps.store.read().runs.find((r) => r.id === id);
+        if (!run) return fail(404, "No exit with that id");
+        const item = run.tranches.find((t) => t.index === index);
+        if (!item) return fail(404, "No tranche with that index");
+        if (body.acknowledgeHolder) {
+          deps.store.update((db) => {
+            const r = db.runs.find((x) => x.id === id);
+            if (r) r.acknowledgedHolder = true;
+          });
+        }
+        const current = deps.store.read().runs.find((r) => r.id === id)!;
+        const currentTranche = current.tranches.find((t) => t.index === index)!;
+        if (action === "check") {
+          let fresh = impactNow(current, currentTranche.sizeTokens);
+          let paper = current.mode === "judge" || current.row.impactSource !== "jupiter";
+          if (current.mode === "live") {
+            const sizes = [Math.max(currentTranche.sizeTokens * 0.01, currentTranche.sizeTokens / 100), currentTranche.sizeTokens];
+            const quotes = await jupiterQuotes({
+              quoteUrl: deps.env.jupiterQuoteUrl,
+              apiKey: deps.env.jupiterApiKey,
+              mint: current.mandate.tokenMint,
+              decimals: current.decimals,
+              sizes,
+              fetch: deps.fetch,
+            }).catch(() => null);
+            if (quotes && quotes.length) {
+              try {
+                const curve = new ImpactCurve(quotes, "jupiter");
+                fresh = { probe: curve.refPriceUsd, impact: curve.impactAt(currentTranche.sizeTokens) };
+                paper = false;
+              } catch {
+                fresh = { probe: null, impact: null };
+                paper = false;
+              }
+            } else {
+              fresh = { probe: null, impact: null };
+              paper = false;
+            }
+          }
+          const outcome = runGuards(guardContext(current, currentTranche, new Date(now()).toISOString(), { ...fresh, paper }));
+          if (!outcome.pass) {
+            deps.store.update((db) => {
+              const t = db.runs.find((r) => r.id === id)?.tranches.find((x) => x.index === index);
+              if (t && t.status === "pending") {
+                t.status = outcome.action === "block" ? "blocked" : "pending";
+                t.blockReason = outcome.reason;
+              }
+            });
+            return json({ attribution: ATTRIBUTION, outcome, sign: null });
+          }
+          if (current.mode === "judge") {
+            const memo = `Steward|judge|${current.row.symbol}|t${index}|${currentTranche.sizeTokens.toFixed(4)}|paper`;
+            return json({
+              attribution: ATTRIBUTION,
+              outcome,
+              sign: { kind: "devnet-memo", cluster: "devnet", memo, note: "Paper fill. Jupiter has no devnet. Sign this memo on devnet with Mobile Wallet Adapter." },
+            });
+          }
+          const swap = await jupiterSwap({
+            quoteUrl: deps.env.jupiterQuoteUrl,
+            swapUrl: deps.env.jupiterSwapUrl,
+            apiKey: deps.env.jupiterApiKey,
+            mint: current.mandate.tokenMint,
+            decimals: current.decimals,
+            tokens: currentTranche.sizeTokens,
+            user: current.wallet,
+            fetch: deps.fetch,
+          });
+          if (!swap) return fail(502, "Jupiter did not build a swap. Live swaps are mainnet-only.");
+          return json({ attribution: ATTRIBUTION, outcome, sign: { kind: "jupiter-swap", cluster: "mainnet", transaction: swap.transaction, outUsd: swap.outUsd } });
+        }
+        const signature = String(body.signature ?? "");
+        if (!/^[1-9A-HJ-NP-Za-km-z]{32,128}$/.test(signature)) return fail(400, "Missing devnet or mainnet signature");
+        const fresh = impactNow(current, currentTranche.sizeTokens);
+        const outcome = runGuards(guardContext(current, currentTranche, new Date(now()).toISOString(), { ...fresh, paper: current.mode === "judge" }));
+        if (!outcome.pass) return json({ attribution: ATTRIBUTION, outcome, recorded: false }, 409);
+        deps.store.update((db) => {
+          const t = db.runs.find((r) => r.id === id)?.tranches.find((x) => x.index === index);
+          if (!t) return;
+          t.status = "signed";
+          t.signature = signature;
+          t.paper = current.mode === "judge";
+          if (current.mode === "judge") t.paperFillUsd = currentTranche.expectedOutUsd;
+        });
+        const saved = deps.store.read().runs.find((r) => r.id === id)!;
+        return json({ attribution: ATTRIBUTION, outcome, recorded: true, run: publicRun(saved) });
+      }
+      if (req.method === "GET" && url.pathname === "/v1/runs") {
+        const wallet = requireWallet(billed.wallet);
+        return json({ attribution: ATTRIBUTION, runs: deps.store.read().runs.filter((r) => r.wallet === wallet).map(publicRun) });
+      }
+      if (req.method === "GET" && url.pathname.startsWith("/v1/runs/")) {
+        const id = url.pathname.slice("/v1/runs/".length);
+        const run = deps.store.read().runs.find((r) => r.id === id);
+        if (!run) return fail(404, "No exit with that id");
+        return json({ attribution: ATTRIBUTION, run: publicRun(run) });
+      }
+      if (req.method === "POST" && url.pathname.endsWith("/kill") && url.pathname.startsWith("/v1/runs/")) {
+        const id = url.pathname.slice("/v1/runs/".length, -"/kill".length);
+        let found = false;
+        deps.store.update((db) => {
+          const run = db.runs.find((r) => r.id === id);
+          if (run) {
+            run.killed = true;
+            found = true;
+          }
+        });
+        if (!found) return fail(404, "No exit with that id");
+        return json({ ok: true });
+      }
+      if (req.method === "GET" && url.pathname === "/v1/alerts") {
+        const wallet = requireWallet(billed.wallet);
+        return json({ alerts: deps.store.read().alerts.filter((a) => a.wallet === wallet) });
+      }
+      if (req.method === "GET" && url.pathname === "/v1/watch") {
+        const mints = (url.searchParams.get("mints") ?? "").split(",").filter((mint) => BASE58.test(mint) || fixtureCatalog().some((item) => item.mint === mint));
+        if (!mints.length) return fail(400, "Pass mints as a comma-separated list");
+        const rows = await watchRows(cg, mints);
+        return json({ attribution: ATTRIBUTION, ttlMs: 15 * 60_000, rows });
+      }
+      if (req.method === "GET" && url.pathname === "/v1/price-on") {
+        const mint = url.searchParams.get("mint") ?? "";
+        const date = url.searchParams.get("date") ?? "";
+        if (!/^\d{2}-\d{2}-\d{4}$/.test(date)) return fail(400, "Date must be dd-mm-yyyy");
+        if (!cg.configured) return fail(503, "Set COINGECKO_API_KEY on the proxy to look up a historical price.");
+        if (!BASE58.test(mint)) return fail(400, "That is not a mint address");
+        const id = await coins.coinId(mint, async () => indexSolanaPlatforms(await cg.get("/coins/list", { include_platform: "true" }, 24 * 60 * 60_000)));
+        if (!id) return json({ priced: false, reason: "CoinGecko has no coin id for this mint, so there is no historical price.", mint, date });
+        const body = await cg.get(`/coins/${id}/history`, { date, localization: "false" }, 24 * 60 * 60_000);
+        const usd = Number((body as { market_data?: { current_price?: { usd?: number } } })?.market_data?.current_price?.usd);
+        if (!(usd > 0)) return json({ priced: false, reason: "CoinGecko returned no USD price for that date.", mint, date });
+        return json({ priced: true, mint, date, priceUsd: usd, coinId: id, attribution: ATTRIBUTION });
+      }
+      if (req.method === "POST" && url.pathname === "/v1/sell-chunk") {
+        const body = await readBody(req);
+        const wallet = requireWallet(String(body.wallet ?? ""));
+        const mint = String(body.mint ?? "");
+        const symbol = String(body.symbol ?? "TOKEN").slice(0, 16);
+        const tokens = Number(body.tokens);
+        const index = Number(body.chunkIndex ?? 0);
+        const mode = body.mode === "live" ? "live" : "judge";
+        const cluster = body.cluster === "mainnet" ? "mainnet" : "devnet";
+        if (!(tokens > 0)) return fail(400, "Chunk size must be above zero");
+        if (mode === "judge" || cluster !== "mainnet") {
+          const memo = `Steward|judge|${symbol}|c${index}|${tokens.toFixed(4)}|paper`;
+          return json({
+            attribution: ATTRIBUTION,
+            sign: { kind: "devnet-memo", cluster: "devnet", memo, note: "Paper chunk. Jupiter has no devnet. The memo is not a swap." },
+          });
+        }
+        const decimals = Number(body.decimals);
+        if (!(decimals >= 0)) return fail(400, "Decimals are required for a mainnet swap");
+        const swap = await jupiterSwap({
+          quoteUrl: deps.env.jupiterQuoteUrl,
+          swapUrl: deps.env.jupiterSwapUrl,
+          apiKey: deps.env.jupiterApiKey,
+          mint,
+          decimals,
+          tokens,
+          user: wallet,
+          fetch: deps.fetch,
+        });
+        if (!swap) return fail(502, "Jupiter did not build this chunk. Live swaps are mainnet-only.");
+        return json({ attribution: ATTRIBUTION, sign: { kind: "jupiter-swap", cluster: "mainnet", transaction: swap.transaction, outUsd: swap.outUsd } });
+      }
+      if (req.method === "POST" && url.pathname === "/v1/devices") {
+        const body = await readBody(req);
+        const wallet = requireWallet(body.wallet);
+        const pushToken = String(body.pushToken ?? "");
+        if (!pushToken.startsWith("ExponentPushToken")) return fail(400, "Expected an Expo push token");
+        deps.store.update((db) => {
+          db.devices = db.devices.filter((d) => d.wallet !== wallet);
+          db.devices.push({ wallet, pushToken, updatedAt: new Date(now()).toISOString() });
+        });
+        return json({ ok: true });
+      }
+      return fail(404, "Not found");
+    } catch (err) {
+      const status = err instanceof CoinGeckoError ? err.status : err && typeof err === "object" && "status" in err ? Number((err as { status: number }).status) : err instanceof Error && err.name === "BudgetError" ? 429 : 500;
+      const message = err instanceof Error ? err.message : "Proxy error";
+      return fail(Number.isFinite(status) && status >= 400 ? status : 500, message);
+    }
+  }
+
+  async function tick(): Promise<void> {
+    const at = now();
+    const runs = deps.store.read().runs;
+    for (const run of runs) {
+      for (const tranche of run.tranches) {
+        if (tranche.status !== "pending") continue;
+        if (Date.parse(tranche.at) > at) continue;
+        const fresh = impactNow(run, tranche.sizeTokens);
+        const outcome = runGuards(guardContext(run, tranche, new Date(at).toISOString(), { ...fresh, paper: run.mode === "judge" || run.row.impactSource !== "jupiter" }));
+        if (!outcome.pass) {
+          if (tranche.alertedBlock === outcome.reason) continue;
+          const title = `${run.row.symbol} tranche blocked`;
+          const body = outcome.reason;
+          rememberAlert(run, tranche.index, "blocked", title, body, outcome.reason);
+          await send(run.wallet, title, body);
+        } else if (!tranche.alertedDue) {
+          const title = `${run.row.symbol} tranche is due`;
+          const body = run.mode === "judge" ? `Paper tranche ${tranche.index + 1} can be signed on devnet. Tap Sign exit.` : `Tranche ${tranche.index + 1} passed the guards. Tap Sign exit.`;
+          rememberAlert(run, tranche.index, "due", title, body, undefined);
+          await send(run.wallet, title, body);
+        }
+      }
+    }
+  }
+
+  function rememberAlert(run: RunRecord, index: number, kind: "due" | "blocked", title: string, body: string, block: string | undefined) {
+    deps.store.update((db) => {
+      const t = db.runs.find((r) => r.id === run.id)?.tranches.find((x) => x.index === index);
+      if (!t) return;
+      if (kind === "due") t.alertedDue = true;
+      if (kind === "blocked" && block) {
+        t.alertedBlock = block;
+        t.blockReason = block;
+        if (block.includes("kill switch") || block.includes("deadline") || block.startsWith("LP pull") || block.includes("over the limit")) t.status = "blocked";
+      }
+      db.alerts.unshift({ id: crypto.randomUUID(), wallet: run.wallet, runId: run.id, kind, title, body, createdAt: new Date(now()).toISOString() });
+    });
+  }
+
+  async function send(wallet: string, title: string, body: string) {
+    const device = deps.store.read().devices.find((d) => d.wallet === wallet);
+    if (!device || !deps.push) return;
+    await deps.push(device.pushToken, title, body).catch(() => undefined);
+  }
+
+  return { handle, tick, store: deps.store };
+}
+
+async function readWalletTokens(fetchImpl: AppDeps["fetch"], rpcUrl: string, wallet: string): Promise<ChainHolding[]> {
+  async function call(method: string, params: unknown[]): Promise<any> {
+    const res = await fetchImpl(rpcUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    });
+    if (res.status >= 400) throw new Error(`RPC ${res.status}`);
+    const body = res.body as { error?: { message?: string }; result?: any };
+    if (body?.error) throw new Error(body.error.message ?? "RPC error");
+    return body?.result ?? body;
+  }
+  const [spl, token2022, balance] = await Promise.all([
+    call("getTokenAccountsByOwner", [wallet, { programId: TOKEN_PROGRAM }, { encoding: "jsonParsed" }]),
+    call("getTokenAccountsByOwner", [wallet, { programId: TOKEN_2022 }, { encoding: "jsonParsed" }]),
+    call("getBalance", [wallet]),
+  ]);
+  const holdings = [...parseTokenAccounts(spl, "spl"), ...parseTokenAccounts(token2022, "token-2022")];
+  const sol = nativeSol(balance?.value ?? 0);
+  if (sol && sol.balance > 0.0001) holdings.unshift(sol);
+  return holdings;
+}
+
+function requireWallet(wallet: string): string {
+  if (!BASE58.test(wallet)) throw Object.assign(new Error("Connect a wallet first"), { status: 400 });
+  return wallet;
+}
+
+function soft(err: unknown): boolean {
+  return err instanceof CoinGeckoError && (err.status === 400 || err.status === 404);
+}
+
+function publicRun(run: RunRecord) {
+  return {
+    id: run.id,
+    wallet: run.wallet,
+    mode: run.mode,
+    rule: run.rule,
+    defaultsUsed: run.defaultsUsed,
+    mandate: run.mandate,
+    row: run.row,
+    tranches: run.tranches,
+    deadline: run.deadline,
+    createdAt: run.createdAt,
+    volumeAssumed: run.volumeAssumed,
+    label: run.mode === "judge" ? "JUDGE MODE · DEVNET · PAPER FILL" : "MAINNET · JUPITER SWAP",
+    killed: run.killed,
+  };
+}
+
+export type PocketApp = ReturnType<typeof createApp>;
