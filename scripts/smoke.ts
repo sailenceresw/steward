@@ -252,9 +252,9 @@ const CHECKS: Check[] = [
     },
   },
   {
-    name: "GET /api/runs/<missing>/kitchen answers a JSON 404",
+    name: "GET /api/runs/<missing>/replay answers a JSON 404",
     run: async (base) => {
-      const { res, text } = await get(base, "/api/runs/does-not-exist/kitchen");
+      const { res, text } = await get(base, "/api/runs/does-not-exist/replay");
       assert(res.status === 404 && /Run not found/.test(text), `status ${res.status}: ${text.slice(0, 120)}`);
     },
   },

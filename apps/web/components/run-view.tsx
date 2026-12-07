@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, BrainCircuit, ChefHat, SquareTerminal, CircleStop, FastForward, FileText, ListOrdered, OctagonX, Play, PenLine, ShieldCheck, ShieldOff, Sparkles, Users, Wand2 } from "lucide-react";
-import { describeTrigger, formatValue, isArmed, saleWindow, watchEndsAt, type Candle, type KitchenStep, type RunState, type Source, type Sourced } from "@steward/core";
+import { ArrowLeft, BrainCircuit, SquareTerminal, CircleStop, FastForward, FileText, ListOrdered, MonitorPlay, OctagonX, Play, PenLine, ShieldCheck, ShieldOff, Sparkles, Users, Wand2 } from "lucide-react";
+import { describeTrigger, formatValue, isArmed, saleWindow, watchEndsAt, type Candle, type ReplayStep, type RunState, type Source, type Sourced } from "@steward/core";
 import { RunPriceChart } from "./charts";
 import { loadRunToken } from "@/lib/run-token";
 import { ACTIONS, blockName, GUARD_NAMES } from "./labels";
 import { AllowancePanel, type AllowancePanelInfo } from "./allowance-panel";
 import { BlinkShare } from "./blink-share";
-import { KitchenView } from "./kitchen/kitchen-view";
+import { TradeReplay } from "./replay/trade-replay";
 import { RunLog } from "./run-log";
 import { Timeline } from "./timeline";
 import { Badge, Banner, EmptyState, ProgressBar, Spinner, Stepper, TokenAvatar, utc, type Tone } from "./ui";
@@ -33,7 +33,7 @@ const STATUS: Record<string, { tone: Tone; label: string }> = {
   skipped: { tone: "bad", label: "Skipped" },
 };
 
-type TabKey = "log" | "kitchen" | "sales" | "checks" | "supervisor" | "report";
+type TabKey = "log" | "replay" | "sales" | "checks" | "supervisor" | "report";
 
 function byLabel(values: Sourced<unknown>[] | undefined, label: string) {
   return values?.find((v) => v.label === label) ?? null;
@@ -41,24 +41,25 @@ function byLabel(values: Sourced<unknown>[] | undefined, label: string) {
 
 type RunPrices = { candles: Candle[]; source: Source; startMs: number; endMs: number } | null;
 
-export function RunView({ initial, liveEnabled, alertsLink = null, prices = null, kitchen = [], allowance = null }: { initial: RunState; liveEnabled: boolean; alertsLink?: string | null; prices?: RunPrices; kitchen?: KitchenStep[]; allowance?: AllowancePanelInfo | null }) {
+export function RunView({ initial, liveEnabled, alertsLink = null, prices = null, replay = [], allowance = null }: { initial: RunState; liveEnabled: boolean; alertsLink?: string | null; prices?: RunPrices; replay?: ReplayStep[]; allowance?: AllowancePanelInfo | null }) {
   const [s, setS] = useState<RunState>(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [auto, setAuto] = useState(false);
   const [tab, setTab] = useState<TabKey>("log");
-  const [steps, setSteps] = useState<KitchenStep[]>(kitchen);
+  const [steps, setSteps] = useState<ReplayStep[]>(replay);
   const [highlight, setHighlight] = useState<string | null>(null);
-  // ?tab=kitchen opens the Kitchen view directly, for links such as "Watch a real exit".
+  // ?tab=replay opens the Replay tab directly, for links such as "Watch a real exit". Old ?tab=kitchen links still work.
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
-    if (t === "kitchen" || t === "log") setTab(t);
+    if (t === "replay" || t === "kitchen") setTab("replay");
+    else if (t === "log") setTab("log");
   }, []);
-  // The kitchen replays the event log, so fetch it again when the tab opens after new events.
+  // The replay reads the event log, so fetch it again when the tab opens after new events.
   useEffect(() => {
-    if (tab !== "kitchen") return;
-    fetch(`/api/runs/${initial.runId}/kitchen`)
+    if (tab !== "replay") return;
+    fetch(`/api/runs/${initial.runId}/replay`)
       .then((r) => r.json())
       .then((j) => (Array.isArray(j.steps) ? setSteps(j.steps) : null))
       .catch(() => null);
@@ -166,7 +167,7 @@ export function RunView({ initial, liveEnabled, alertsLink = null, prices = null
 
   const TABS: Array<{ key: TabKey; label: string; Icon: typeof ListOrdered; count?: number }> = [
     { key: "log", label: "Desk log", Icon: SquareTerminal },
-    { key: "kitchen", label: "Kitchen view", Icon: ChefHat },
+    { key: "replay", label: "Replay", Icon: MonitorPlay },
     { key: "sales", label: "Sales", Icon: ListOrdered, count: s.tranches.length },
     { key: "checks", label: "Safety checks", Icon: ShieldCheck, count: s.guardLog.length },
     { key: "supervisor", label: "Supervisor", Icon: BrainCircuit, count: s.proposals.length },
@@ -390,9 +391,9 @@ export function RunView({ initial, liveEnabled, alertsLink = null, prices = null
         </div>
 
         {tab === "log" ? <RunLog s={s} highlightAt={highlight} /> : null}
-        {tab === "kitchen" ? (
+        {tab === "replay" ? (
           <div className="p-4 sm:p-5">
-            <KitchenView
+            <TradeReplay
               steps={steps}
               onOpenLog={(step) => {
                 setHighlight(step.at);

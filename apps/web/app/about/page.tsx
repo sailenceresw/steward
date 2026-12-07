@@ -1,7 +1,7 @@
-import { Bot, Calculator, ChefHat, Clock, FlaskConical, Gauge, LineChart, ListOrdered, ShieldCheck, Target, Users } from "lucide-react";
+import { Bot, Calculator, Clock, FlaskConical, Gauge, LineChart, ListOrdered, MonitorPlay, ShieldCheck, Target, Users } from "lucide-react";
 import type { ReactNode } from "react";
-import { KITCHEN_STATIONS } from "@steward/core";
-import { KitchenView } from "@/components/kitchen/kitchen-view";
+import { REPLAY_STAGES } from "@steward/core";
+import { TradeReplay } from "@/components/replay/trade-replay";
 import { sampleRuns } from "@/lib/sample-runs";
 
 export const metadata = { title: "Method" };
@@ -13,7 +13,7 @@ const ROWS: Array<{ Icon: typeof Gauge; title: string; text: ReactNode }> = [
   { Icon: Clock, title: "Days to a clean exit", text: "Each hour can take the smaller of the impact-limited size and your share of that hour's usual volume. Usual volume per hour comes from seven days of hourly pool candles on Coingecko." },
   { Icon: Users, title: "Holder race", text: "Coingecko top holders, minus pool accounts. For the top ten, their token transfers over seven days (swaps and moves to exchanges) rebuild their holding a week ago. The flag trips when their combined share fell by more than two percentage points." },
   { Icon: ListOrdered, title: "Exit plan", text: "The planner fills the busiest hours before the deadline first, keeps every sale under both limits, and tells you if anything would be left over." },
-  { Icon: ShieldCheck, title: "Safety checks", text: "Before every sale: kill switch, deadline, a price check between Jupiter and Coingecko (holds back above 2%), your price floor, a fresh impact quote, share of last hour's volume, and the holder alarm, which pauses the run." },
+  { Icon: ShieldCheck, title: "Safety checks", text: "Before every sale: kill switch, deadline, a price check between Jupiter and Coingecko (holds back above 2%), your price floor, a fresh impact quote, share of last hour's volume, the LP pull alarm, and the holder alarm, which pauses the run." },
   { Icon: Target, title: "Fill score", text: "Each fill price against the volume-weighted price of pool trades in the same minute, from Coingecko trades by time range." },
   { Icon: FlaskConical, title: "Backtest", text: "Today's Jupiter impact curve, scaled by pool depth rebuilt from Coingecko liquidity events, replayed against past hourly volume and trades, next to selling all at once, holding and a Naive DCA of equal hourly slices. Always labelled as an estimate." },
 ];
@@ -29,18 +29,18 @@ export default function About() {
         </p>
       </div>
 
-      <section id="kitchen" className="scroll-mt-24 space-y-4">
+      <section id="replay" className="scroll-mt-24 space-y-4">
+        <span id="kitchen" className="sr-only" aria-hidden />
         <div>
           <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
-            <ChefHat size={20} className="text-accent" /> The exit kitchen
+            <MonitorPlay size={20} className="text-accent" /> Trade replay
           </h2>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-            A sale moves through Steward the way an order moves through a kitchen. Each step on screen is one event from the run&apos;s log, and every figure is read from that event.
-            These are two real paper exits recorded on 5 December 2026 with live Coingecko and Jupiter data.
+            Every run replays from its event log, one real event per step. Two paper exits recorded on 5 December 2026 with live Coingecko and Jupiter data.
           </p>
         </div>
         <ol className="grid gap-2 sm:grid-cols-2">
-          {KITCHEN_STATIONS.map((st, i) => (
+          {REPLAY_STAGES.map((st, i) => (
             <li key={st.id} className="card flex gap-3 p-3 text-sm">
               <span className="font-mono text-xs text-faint">{i + 1}</span>
               <span>
@@ -55,7 +55,7 @@ export default function About() {
               <h3 className="font-semibold">{r.title}</h3>
               <p className="mt-0.5 text-sm text-muted">{r.note}</p>
             </div>
-            <KitchenView steps={r.steps} height={260} />
+            <TradeReplay steps={r.steps} />
           </div>
         ))}
       </section>
