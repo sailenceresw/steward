@@ -1,0 +1,111 @@
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { dirname } from "node:path";
+import type { ExitRow, Mandate, Quote, Tranche } from "@steward-pocket/desk";
+import type { LiquidityHour } from "@steward-pocket/desk";
+
+export type TrancheState = Tranche & {
+  status: "pending" | "signed" | "blocked";
+  signature?: string;
+  paper: boolean;
+  paperFillUsd?: number;
+  blockReason?: string;
+  alertedDue?: boolean;
+  alertedBlock?: string;
+};
+
+export type RunRecord = {
+  id: string;
+  wallet: string;
+  mode: "judge" | "live";
+  rule: string;
+  defaultsUsed: string[];
+  mandate: Mandate;
+  row: ExitRow;
+  quotes: Quote[];
+  hourlyUsd: number[];
+  decimals: number;
+  liquidity: LiquidityHour;
+  tranches: TrancheState[];
+  deadline: string;
+  createdAt: string;
+  acknowledgedHolder: boolean;
+  killed: boolean;
+  lastRefreshAt: string;
+  volumeAssumed: boolean;
+};
+
+export type AlertRecord = {
+  id: string;
+  wallet: string;
+  runId: string;
+  kind: "due" | "blocked";
+  title: string;
+  body: string;
+  createdAt: string;
+};
+
+export type DeviceRecord = { wallet: string; pushToken: string; updatedAt: string };
+
+export type NonceRecord = { nonce: string; wallet: string; message: string; expires: number; used: boolean };
+
+export type PerkRecord = { wallet: string; mints: string[]; until: number };
+
+export type Db = {
+  runs: RunRecord[];
+  alerts: AlertRecord[];
+  devices: DeviceRecord[];
+  nonces: NonceRecord[];
+  perks: PerkRecord[];
+  budgetDay: string;
+  budgetUsed: number;
+};
+
+export function emptyDb(): Db {
+  return { runs: [], alerts: [], devices: [], nonces: [], perks: [], budgetDay: "", budgetUsed: 0 };
+}
+
+export type Store = {
+  read(): Db;
+  update(fn: (db: Db) => void): Db;
+};
+
+export function memoryStore(seed: Db = emptyDb()): Store {
+  let db = structuredClone(seed);
+  return {
+    read: () => db,
+    update: (fn) => {
+      const next = structuredClone(db);
+      fn(next);
+      db = next;
+      return db;
+    },
+  };
+}
+
+export function fileStore(file: string): Store {
+  const load = (): Db => {
+    if (!existsSync(file)) return emptyDb();
+    try {
+      return { ...emptyDb(), ...JSON.parse(readFileSync(file, "utf8")) };
+    } catch {
+      return emptyDb();
+    }
+  };
+  let db = load();
+  const save = () => {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(db));
+  };
+  return {
+    read: () => db,
+    update: (fn) => {
+      fn(db);
+      save();
+      return db;
+    },
+  };
+}
+
+export function utcDay(now = Date.now()): string {
+  return new Date(now).toISOString().slice(0, 10);
+}

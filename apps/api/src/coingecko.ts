@@ -1,0 +1,186 @@
+import type { Candle, Holder } from "@steward-pocket/desk";
+
+export type FetchLike = (url: string, init: RequestInit) => Promise<{ status: number; body: unknown }>;
+
+export class CoinGeckoError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "CoinGeckoError";
+  }
+}
+
+const num = (x: unknown): number => {
+  const n = typeof x === "number" ? x : x === null || x === undefined || x === "" ? NaN : Number(x);
+  return Number.isFinite(n) ? n : NaN;
+};
+
+export type PoolSnap = {
+  address: string;
+  name: string;
+  dex: string;
+  priceUsd: number;
+  reserveUsd: number;
+  volumeH1Usd: number;
+  volumeH24Usd: number;
+  change24hPct?: number | null;
+};
+
+export type TokenMeta = {
+  symbol: string;
+  name: string;
+  decimals: number;
+  mintAuthority: string | null;
+  freezeAuthority: string | null;
+  honeypot: string | null;
+};
+
+export type LiquiditySums = { addedUsd: number; removedUsd: number; removeEvents: number } | null;
+
+export type WalletHolding = {
+  mint: string;
+  symbol: string;
+  name: string;
+  decimals: number;
+  balance: number;
+  priceUsd: number | null;
+  valueUsd: number | null;
+};
+
+export function mapPools(json: any, mint: string): PoolSnap[] {
+  const pools: PoolSnap[] = (json?.data ?? []).map((p: any) => {
+    const a = p.attributes ?? {};
+    const baseId: string = p.relationships?.base_token?.data?.id ?? "";
+    const baseIsToken = baseId.endsWith(`_${mint}`);
+    const price = baseIsToken ? num(a.base_token_price_usd) : num(a.quote_token_price_usd);
+    return {
+      address: String(a.address ?? ""),
+      name: String(a.name ?? ""),
+      dex: String(p.relationships?.dex?.data?.id ?? ""),
+      priceUsd: Number.isFinite(price) ? price : 0,
+      reserveUsd: num(a.reserve_in_usd) || 0,
+      volumeH1Usd: num(a.volume_usd?.h1) || 0,
+      volumeH24Usd: num(a.volume_usd?.h24) || 0,
+      change24hPct: Number.isFinite(num(a.price_change_percentage?.h24)) ? num(a.price_change_percentage?.h24) : null,
+    };
+  });
+  return pools
+    .filter((p) => p.address && p.priceUsd > 0)
+    .sort((x, y) => y.volumeH24Usd - x.volumeH24Usd || y.reserveUsd - x.reserveUsd);
+}
+
+export function mapOhlcv(json: any): Candle[] {
+  const list: Candle[] = (json?.data?.attributes?.ohlcv_list ?? [])
+    .map((c: unknown[]) => c.map(Number) as Candle)
+    .filter((c: Candle) => c.length >= 6 && c.every((n) => Number.isFinite(n)))
+    .sort((a: Candle, b: Candle) => a[0] - b[0]);
+  return list;
+}
+
+export function mapHolders(json: any): Holder[] {
+  return (json?.data?.attributes?.holders ?? []).map((h: any) => ({
+    address: String(h.address ?? ""),
+    label: h.label ?? null,
+    amount: num(h.amount) || 0,
+    percentage: num(h.percentage) || 0,
+  }));
+}
+
+export function mapTokenMeta(json: any, mint: string): TokenMeta {
+  const a = json?.data?.attributes ?? {};
+  const decimals = num(a.decimals);
+  return {
+    symbol: a.symbol || "?",
+    name: a.name || a.symbol || mint,
+    decimals: Number.isFinite(decimals) ? decimals : 0,
+    mintAuthority: a.mint_authority ?? null,
+    freezeAuthority: a.freeze_authority ?? null,
+    honeypot: a.is_honeypot ?? null,
+  };
+}
+
+export function mapLiquidity(json: any, sinceSec: number): LiquiditySums {
+  const events = (json?.data ?? []).map((e: any) => ({
+    ts: Math.floor(Date.parse(e.attributes?.block_timestamp) / 1000),
+    kind: e.attributes?.kind as string,
+    volumeUsd: num(e.attributes?.volume_in_usd) || 0,
+  }));
+  const hour = events.filter((e: { ts: number }) => Number.isFinite(e.ts) && e.ts >= sinceSec);
+  const sum = (kind: string) => hour.filter((e: { kind: string }) => e.kind === kind).reduce((a: number, e: { volumeUsd: number }) => a + e.volumeUsd, 0);
+  return { addedUsd: sum("add"), removedUsd: sum("remove"), removeEvents: hour.filter((e: { kind: string }) => e.kind === "remove").length };
+}
+
+export function mapWalletBalances(json: any): WalletHolding[] {
+  const list: any[] = json?.data?.attributes?.balances ?? [];
+  return list
+    .map((b) => {
+      const decimals = num(b.decimals);
+      const bal = b.balance !== null && b.balance !== undefined ? num(b.balance) : num(b.balance_raw) / 10 ** decimals;
+      return {
+        mint: String(b.address ?? ""),
+        symbol: b.symbol ?? "?",
+        name: b.name ?? b.symbol ?? b.address,
+        decimals: Number.isFinite(decimals) ? decimals : 0,
+        balance: Number.isFinite(bal) ? bal : 0,
+        priceUsd: Number.isFinite(num(b.price_usd)) ? num(b.price_usd) : null,
+        valueUsd: Number.isFinite(num(b.value_usd)) ? num(b.value_usd) : null,
+      };
+    })
+    .filter((b) => b.mint && b.balance > 0 && (b.valueUsd ?? 0) > 1);
+}
+
+/** Net token change for holders who traded this pool in the window. One CoinGecko call, not one per wallet. */
+export function holderNetFromTrades(json: any, mint: string, holders: Holder[]): Record<string, number> {
+  const watch = new Set(holders.map((h) => h.address));
+  const net: Record<string, number> = {};
+  for (const t of json?.data ?? []) {
+    const a = t.attributes ?? {};
+    const trader = String(a.tx_from_address ?? "");
+    if (!watch.has(trader)) continue;
+    const fromIsToken = a.from_token_address === mint;
+    const amount = num(fromIsToken ? a.from_token_amount : a.to_token_amount);
+    if (!Number.isFinite(amount)) continue;
+    const sell = a.kind === "sell" || (fromIsToken && a.kind !== "buy");
+    net[trader] = (net[trader] ?? 0) + (sell ? -amount : amount);
+  }
+  return net;
+}
+
+export class CoinGecko {
+  private cache = new Map<string, { at: number; body: unknown }>();
+
+  constructor(
+    private readonly opts: {
+      apiKey: string;
+      baseUrl: string;
+      keyHeader: string;
+      fetch: FetchLike;
+      ttlMs?: number;
+      /** Called only when the response is not already cached. Throw to stop the call. */
+      onFetch?: () => void;
+    },
+  ) {}
+
+  get configured(): boolean {
+    return this.opts.apiKey.length > 0;
+  }
+
+  async get(path: string, params: Record<string, string | number | undefined>, ttlMs = this.opts.ttlMs ?? 60_000): Promise<unknown> {
+    if (!this.configured) throw new CoinGeckoError("COINGECKO_API_KEY is not set on the proxy", 503);
+    const clean: Record<string, string> = {};
+    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") clean[k] = String(v);
+    const qs = new URLSearchParams(clean).toString();
+    const url = `${this.opts.baseUrl}${path}${qs ? `?${qs}` : ""}`;
+    const hit = this.cache.get(url);
+    if (hit && Date.now() - hit.at < ttlMs) return hit.body;
+    this.opts.onFetch?.();
+    const res = await this.opts.fetch(url, { headers: { [this.opts.keyHeader]: this.opts.apiKey, accept: "application/json" } });
+    if (res.status === 404) throw new CoinGeckoError(`CoinGecko has no data for ${path}`, 404);
+    if (res.status === 429) throw new CoinGeckoError("CoinGecko rate limit. Try again in a minute.", 429);
+    if (res.status >= 400) throw new CoinGeckoError(`CoinGecko ${res.status} on ${path}`, res.status);
+    this.cache.set(url, { at: Date.now(), body: res.body });
+    return res.body;
+  }
+}

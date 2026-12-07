@@ -1,0 +1,146 @@
+import {
+  buildExitRow,
+  holderRace,
+  paperQuotes,
+  rankLadder,
+  volumeProfile,
+  type Candle,
+  type ExitRow,
+  type Holder,
+  type ImpactSource,
+  type Quote,
+} from "@steward-pocket/desk";
+import type { LiquiditySums, PoolSnap, TokenMeta } from "./coingecko";
+
+export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+
+/** Illustrative long-tail book used in judge mode. Positions are paper, prices are live when a key is set. */
+export const PAPER_BOOK = [
+  { mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", symbol: "BONK", name: "Bonk", positionUsd: 2500 },
+  { mint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm", symbol: "WIF", name: "dogwifhat", positionUsd: 2500 },
+  { mint: "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr", symbol: "POPCAT", name: "Popcat", positionUsd: 2500 },
+  { mint: "ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82", symbol: "BOME", name: "BOOK OF MEME", positionUsd: 2500 },
+] as const;
+
+export type MarketParts = {
+  mint: string;
+  meta: TokenMeta;
+  balanceTokens: number;
+  pool: PoolSnap | null;
+  candles: Candle[];
+  holders: Holder[];
+  netChange: Record<string, number>;
+  liquidity: LiquiditySums;
+  quotes: Quote[] | null;
+  impactSource: ImpactSource;
+};
+
+export function quotesFor(parts: MarketParts): Quote[] {
+  const price = parts.pool?.priceUsd ?? 0;
+  if (parts.quotes && parts.quotes.length) return parts.quotes;
+  const reserve = parts.pool?.reserveUsd ?? 0;
+  // A zero reserve is not a pool. Inventing a 100% haircut from it would be a wrong number.
+  if (!(price > 0) || !(parts.balanceTokens > 0) || !(reserve > 0)) return [];
+  return paperQuotes(parts.balanceTokens, price, reserve);
+}
+
+export function assembleRow(parts: MarketParts): Omit<ExitRow, "quoteRank" | "exitRank" | "harderThanQuote"> {
+  const price = parts.pool?.priceUsd ?? 0;
+  const quotes = quotesFor(parts);
+  const source: ImpactSource = parts.quotes && parts.quotes.length ? parts.impactSource : "paper-reserve";
+  const race = parts.holders.length ? holderRace(parts.holders, parts.netChange) : null;
+  const lp = netLpRemovedPct(parts.liquidity, parts.pool?.reserveUsd ?? null);
+  return buildExitRow({
+    mint: parts.mint,
+    symbol: parts.meta.symbol,
+    name: parts.meta.name,
+    balanceTokens: parts.balanceTokens,
+    priceUsd: price,
+    quotes,
+    impactSource: source,
+    candles: parts.candles,
+    reserveUsd: parts.pool?.reserveUsd ?? null,
+    volumeH1Usd: parts.pool?.volumeH1Usd ?? null,
+    volumeH24Usd: parts.pool?.volumeH24Usd ?? null,
+    poolAddress: parts.pool?.address ?? null,
+    holder: race,
+    lpRemovedPct: lp,
+  });
+}
+
+/** Net liquidity removed in the sample window, as a percent of depth before that removal. */
+export function netLpRemovedPct(
+  liquidity: { removedUsd: number; addedUsd: number } | null | undefined,
+  reserveUsd: number | null | undefined,
+): number | null {
+  if (!liquidity || reserveUsd === null || reserveUsd === undefined || !(reserveUsd >= 0)) return null;
+  const net = liquidity.removedUsd - liquidity.addedUsd;
+  const before = reserveUsd + Math.max(0, net);
+  return before > 0 ? (100 * Math.max(0, net)) / before : 0;
+}
+
+export function rankRows(rows: Array<Omit<ExitRow, "quoteRank" | "exitRank" | "harderThanQuote">>): ExitRow[] {
+  return rankLadder(rows);
+}
+
+/** Flat hourly volume when CoinGecko returned no candles, so a plan can still be capped by the 24h figure. */
+export function hourlyForPlan(row: ExitRow, candles: Candle[]): { hourlyUsd: number[]; assumed: boolean } {
+  if (candles.length > 0) return { hourlyUsd: volumeProfile(candles).hourlyUsd, assumed: false };
+  const daily = row.volumeH24Usd ?? 0;
+  return { hourlyUsd: new Array<number>(24).fill(daily / 24), assumed: true };
+}
+
+/**
+ * Sample book computed with the same math, for tests and for a proxy that has no key yet.
+ * It is not live CoinGecko data.
+ */
+export function fixtureCatalog(): MarketParts[] {
+  const hour = 1_700_000_000;
+  const calmCandles: Candle[] = Array.from({ length: 48 }, (_, i) => [hour + i * 3600, 1, 1, 1, 1, 400]);
+  const thinCandles: Candle[] = Array.from({ length: 48 }, (_, i) => [hour + i * 3600, 0.01, 0.01, 0.01, 0.01, 80]);
+  const slowCandles: Candle[] = Array.from({ length: 48 }, (_, i) => [hour + i * 3600, 0.2, 0.2, 0.2, 0.2, 40]);
+  const calmParts: MarketParts = {
+    mint: "CalmMint111111111111111111111111111111111",
+    meta: { symbol: "CALM", name: "Calm Pool", decimals: 6, mintAuthority: null, freezeAuthority: null, honeypot: "false" },
+    balanceTokens: 2_000,
+    pool: { address: "calm-pool", name: "CALM/SOL", dex: "raydium", priceUsd: 1, reserveUsd: 130_000, volumeH1Usd: 400, volumeH24Usd: 9_600 },
+    candles: calmCandles,
+    holders: [{ address: "h1", label: null, amount: 100, percentage: 5 }],
+    netChange: {},
+    liquidity: { addedUsd: 1000, removedUsd: 200, removeEvents: 1 },
+    quotes: null,
+    impactSource: "paper-reserve",
+  };
+  const thinParts: MarketParts = {
+    mint: "ThinMint111111111111111111111111111111111",
+    meta: { symbol: "THIN", name: "Thin Pool", decimals: 6, mintAuthority: "still-set", freezeAuthority: null, honeypot: "false" },
+    balanceTokens: 1_000_000,
+    pool: { address: "thin-pool", name: "THIN/SOL", dex: "orca", priceUsd: 0.01, reserveUsd: 8_000, volumeH1Usd: 80, volumeH24Usd: 2_000 },
+    candles: thinCandles,
+    holders: [
+      { address: "whale", label: null, amount: 4_000_000, percentage: 18 },
+      { address: "lp", label: "orca pool", amount: 9_000_000, percentage: 40 },
+    ],
+    netChange: { whale: -1_500_000 },
+    liquidity: { addedUsd: 0, removedUsd: 2_500, removeEvents: 2 },
+    quotes: null,
+    impactSource: "paper-reserve",
+  };
+  const slow: MarketParts = {
+    mint: "SlowMint111111111111111111111111111111111",
+    meta: { symbol: "SLOW", name: "Slow Volume", decimals: 9, mintAuthority: null, freezeAuthority: null, honeypot: "false" },
+    balanceTokens: 10_000,
+    pool: { address: "slow-pool", name: "SLOW/SOL", dex: "meteora", priceUsd: 0.2, reserveUsd: 50_000_000, volumeH1Usd: 40, volumeH24Usd: 960 },
+    candles: slowCandles,
+    holders: [{ address: "s1", label: null, amount: 200_000, percentage: 12 }],
+    netChange: { s1: -80_000 },
+    liquidity: { addedUsd: 100, removedUsd: 50, removeEvents: 1 },
+    quotes: null,
+    impactSource: "paper-reserve",
+  };
+  return [calmParts, thinParts, slow];
+}
+
+export function fixtureRows(): ExitRow[] {
+  return rankRows(fixtureCatalog().map(assembleRow));
+}

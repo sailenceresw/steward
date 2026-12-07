@@ -1,0 +1,25 @@
+{
+  "name": "@steward-pocket/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@solana-mobile/skr-genesis-token": "^1.0.1",
+    "@solana/kit": "^8.6.0",
+    "@steward-pocket/desk": "file:../../packages/desk",
+    "bs58": "^6.0.0",
+    "tweetnacl": "^1.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.20.6",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

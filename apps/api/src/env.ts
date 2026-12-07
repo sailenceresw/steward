@@ -1,0 +1,34 @@
+export type Env = {
+  apiKey: string;
+  apiBase: string;
+  keyHeader: string;
+  dailyBudget: number;
+  port: number;
+  dataFile: string;
+  mainnetRpc: string;
+  devnetRpc: string;
+  expoAccessToken: string;
+  jupiterQuoteUrl: string;
+  jupiterSwapUrl: string;
+  jupiterApiKey: string;
+  /** Jupiter Swap API v2 order endpoint. Quote and assembled transaction come from the same call. */
+  pollMs: number;
+};
+
+export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  return {
+    apiKey: source.COINGECKO_API_KEY?.trim() ?? "",
+    apiBase: (source.COINGECKO_API_BASE?.trim() || "https://pro-api.coingecko.com/api/v3").replace(/\/$/, ""),
+    keyHeader: source.COINGECKO_KEY_HEADER?.trim() || "x-cg-pro-api-key",
+    dailyBudget: Number(source.POCKET_DAILY_BUDGET ?? 250) || 250,
+    port: Number(source.PORT ?? 8787) || 8787,
+    dataFile: source.POCKET_DATA?.trim() || "./data/pocket.json",
+    mainnetRpc: source.MAINNET_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com",
+    devnetRpc: source.DEVNET_RPC_URL?.trim() || "https://api.devnet.solana.com",
+    expoAccessToken: source.EXPO_ACCESS_TOKEN?.trim() ?? "",
+    jupiterQuoteUrl: source.JUPITER_ORDER_URL?.trim() || source.JUPITER_QUOTE_URL?.trim() || "https://api.jup.ag/swap/v2/order",
+    jupiterSwapUrl: source.JUPITER_SWAP_URL?.trim() || "https://api.jup.ag/swap/v2/execute",
+    jupiterApiKey: source.JUPITER_API_KEY?.trim() ?? "",
+    pollMs: Number(source.POCKET_POLL_MS ?? 30_000),
+  };
+}

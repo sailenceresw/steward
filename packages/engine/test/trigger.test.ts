@@ -33,6 +33,9 @@ async function setup() {
       poolOhlcvHourly: async () => sourced(candles, src, "ohlcv_list", { label: "Hourly pool candles" }),
       tokenInfo: async () => ({ developerAddress: sourced(dev.wallet, src, "developer_address", { label: "Creator wallet" }) }),
       walletTrades: async () => ({ ...sourced(dev.trades, src, "data", { label: "Wallet DEX trades" }), more: false }),
+      // The fired trigger sells on the next tick. These two reads are the LP-pull and volume guards.
+      liquidityHour: async () => ({ hour: { kind: "unavailable", reason: "no liquidity data in this test" }, values: [] }),
+      volumeHour: async () => ({ hour: { volumeH1Usd: null, medianHourlyVolumeUsd: null, traders: null, tradersMissing: "no trade data in this test" }, values: [] }),
     },
     jupiter: {
       quoteSell: async (mint: string, tokens: number) =>

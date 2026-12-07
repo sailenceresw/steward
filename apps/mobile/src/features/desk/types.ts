@@ -1,0 +1,114 @@
+export type HolderRace = {
+  shareNowPct: number
+  shareThenPct: number
+  deltaPp: number
+  sellers: number
+  considered: number
+  flagged: boolean
+}
+
+export type ExitRow = {
+  mint: string
+  symbol: string
+  name: string
+  balanceTokens: number
+  priceUsd: number
+  quotedUsd: number
+  realisableUsd: number | null
+  haircutBps: number | null
+  impactAtFullBps: number | null
+  daysToExit: number | null
+  dailyCapacityUsd: number | null
+  reserveUsd: number | null
+  volumeH1Usd: number | null
+  volumeH24Usd: number | null
+  poolAddress: string | null
+  holder: HolderRace | null
+  lpRemovedPct: number | null
+  impactSource: 'jupiter' | 'paper-reserve'
+  quoteRank: number
+  exitRank: number
+  harderThanQuote: boolean
+}
+
+export type TrancheView = {
+  index: number
+  at: string
+  sizeTokens: number
+  expectedImpactBps: number
+  expectedOutUsd: number
+  status: 'pending' | 'signed' | 'blocked'
+  signature?: string
+  paper: boolean
+  paperFillUsd?: number
+  blockReason?: string
+}
+
+export type RunView = {
+  id: string
+  wallet: string
+  mode: 'judge' | 'live'
+  rule: string
+  defaultsUsed: string[]
+  label: string
+  deadline: string
+  volumeAssumed: boolean
+  killed: boolean
+  row: ExitRow
+  tranches: TrancheView[]
+  mandate: {
+    sellFraction: number
+    deadlineHours: number
+    maxImpactBps: number
+    maxParticipationPct: number
+    minPriceUsd?: number
+    mode: 'judge' | 'live'
+  }
+}
+
+export type GuardTrailEntry = { guard: string; pass: boolean; detail: string; unavailable?: boolean }
+
+export type GuardOutcome =
+  | { pass: true; trail: GuardTrailEntry[] }
+  | { pass: false; guard: string; reason: string; action: 'block' | 'pause'; trail: GuardTrailEntry[] }
+
+export type SignRequest =
+  | { kind: 'devnet-memo'; cluster: 'devnet'; memo: string; note: string }
+  | { kind: 'jupiter-swap'; cluster: 'mainnet'; transaction: string; outUsd: number }
+
+export type UnpricedHolding = {
+  priced: false
+  mint: string
+  symbol: string
+  name: string
+  balanceTokens: number
+  program: 'spl' | 'token-2022' | 'native'
+  reason: string
+}
+
+export type BookResponse = {
+  mode: 'judge' | 'live'
+  bookKind: 'fixture' | 'paper' | 'wallet'
+  label: string
+  note: string
+  attribution: string
+  rows: ExitRow[]
+  unpriced?: UnpricedHolding[]
+  errors?: string[]
+  budget?: { used: number; limit: number; perk: boolean; remaining: number | null }
+}
+
+export type TokenResponse = {
+  source: 'coingecko' | 'fixture'
+  attribution: string
+  label: string
+  priced?: boolean
+  reason?: string
+  mint?: string
+  row?: ExitRow
+  decimals?: number
+  security?: { mintAuthority: string | null; freezeAuthority: string | null; honeypot: string | null }
+}
+
+/** Hackathon kit phrase. The on-chain line next to the GeckoTerminal logo is in the attribution footer. */
+export const ATTRIBUTION = 'Data by Coingecko API'

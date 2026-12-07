@@ -1,0 +1,121 @@
+import { createMMKV } from 'react-native-mmkv'
+
+const storage = createMMKV({ id: 'steward-pocket-retain' })
+
+export type WatchItem = { mint: string; symbol: string; addedAt: string }
+
+export type PriceAlert = {
+  mint: string
+  symbol: string
+  aboveUsd: number | null
+  belowUsd: number | null
+  liquidityDropPct: number | null
+  baselineReserveUsd: number | null
+  /** Tokens to prefill on the sell screen when the alert opens. */
+  sizeTokens: number | null
+}
+
+export type HistoryEntry = {
+  id: string
+  mint: string
+  symbol: string
+  tokens: number
+  usd: number | null
+  signature: string
+  at: string
+  paper: boolean
+  savedUsd: number | null
+  chunkIndex: number | null
+  chunks: number | null
+  gainGbp: number | null
+}
+
+export type CostPoolRecord = { mint: string; tokens: number; costGbp: number; updatedAt: string }
+
+function readJson<T>(key: string, fallback: T): T {
+  const raw = storage.getString(key)
+  if (!raw) return fallback
+  try {
+    return JSON.parse(raw) as T
+  } catch {
+    return fallback
+  }
+}
+
+function writeJson(key: string, value: unknown) {
+  storage.set(key, JSON.stringify(value))
+}
+
+export function readWatch(): WatchItem[] {
+  return readJson('watch', [])
+}
+
+export function pinWatch(mint: string, symbol: string) {
+  const next = readWatch().filter((item) => item.mint !== mint)
+  next.unshift({ mint, symbol, addedAt: new Date().toISOString() })
+  writeJson('watch', next.slice(0, 12))
+}
+
+export function unpinWatch(mint: string) {
+  writeJson(
+    'watch',
+    readWatch().filter((item) => item.mint !== mint),
+  )
+}
+
+export function readAlerts(): PriceAlert[] {
+  return readJson('alerts', [])
+}
+
+export function saveAlert(alert: PriceAlert) {
+  const next = readAlerts().filter((item) => item.mint !== alert.mint)
+  next.unshift(alert)
+  writeJson('alerts', next)
+}
+
+export function readHistory(): HistoryEntry[] {
+  return readJson('history', [])
+}
+
+export function pushHistory(entry: HistoryEntry) {
+  writeJson('history', [entry, ...readHistory()].slice(0, 100))
+}
+
+export function readPool(mint: string): CostPoolRecord | null {
+  return readJson<CostPoolRecord[]>('pools', []).find((pool) => pool.mint === mint) ?? null
+}
+
+export function writePool(pool: CostPoolRecord) {
+  const next = readJson<CostPoolRecord[]>('pools', []).filter((item) => item.mint !== pool.mint)
+  next.unshift(pool)
+  writeJson('pools', next)
+}
+
+export function readGbpPerUsd(): number | null {
+  const n = Number(storage.getString('gbpPerUsd'))
+  return n > 0 ? n : null
+}
+
+export function writeGbpPerUsd(rate: number) {
+  storage.set('gbpPerUsd', String(rate))
+}
+
+export function readGainsThisYear(now = new Date()): number {
+  const start = Date.UTC(now.getUTCMonth() < 3 || (now.getUTCMonth() === 3 && now.getUTCDate() < 6) ? now.getUTCFullYear() - 1 : now.getUTCFullYear(), 3, 6)
+  return readHistory()
+    .filter((entry) => Date.parse(entry.at) >= start && entry.gainGbp !== null)
+    .reduce((sum, entry) => sum + (entry.gainGbp ?? 0), 0)
+}
+
+export function readCheckedAt(): number {
+  return Number(storage.getString('checkedAt') ?? 0) || 0
+}
+
+export function markChecked(at = Date.now()) {
+  storage.set('checkedAt', String(at))
+}
+
+export function readApiUrl(): string {
+  const prefs = createMMKV({ id: 'steward-pocket-desk' })
+  return (prefs.getString('apiUrl') || 'http://10.0.2.2:8787').replace(/\/$/, '')
+}
