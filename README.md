@@ -34,6 +34,17 @@ The process listens on `0.0.0.0` and `PORT` (8787 locally, Render's port in prod
 
 In the Render dashboard: **New → Blueprint**, connect this repo, and apply `render.yaml`. Render then asks for `COINGECKO_API_KEY`. Paste the Analyst or demo key there. Do not commit it. A demo key also needs `COINGECKO_API_BASE=https://api.coingecko.com/api/v3` and `COINGECKO_KEY_HEADER=x-cg-demo-api-key` changed on that service. `JUPITER_API_KEY` and `EXPO_ACCESS_TOKEN` can stay empty. After the service is live, set `EXPO_PUBLIC_STEWARD_API_URL` to its `https://…onrender.com` URL and rebuild the APK. The phone's Settings screen can still override that URL.
 
+## Deploy on Hugging Face Spaces
+
+Render's free web service asks for a credit card. A Hugging Face Docker Space does not. The Space files live in [`hf-space/`](hf-space/) and are uploaded by themselves. The image clones this public repo during the build.
+
+1. On huggingface.co, create a **Docker** Space.
+2. Upload `hf-space/README.md` and `hf-space/Dockerfile`.
+3. Add a Space secret named `COINGECKO_API_KEY`. Do not put the key in the Space files.
+4. The Space listens on port 7860. `GET /health` returns `{ "ok": true }` even with no key.
+
+`STEWARD_REF` in the Dockerfile defaults to `cursor/render-deploy-4914`. This API is already on `main` (pull request #118). Change that argument to `main` and rebuild when the Space should track main. A demo key needs the same `COINGECKO_API_BASE` and `COINGECKO_KEY_HEADER` values as on Render, set as Space variables. The store file is `/tmp/steward-pocket.json` and does not survive a restart. Point `EXPO_PUBLIC_STEWARD_API_URL` at the Space URL (`https://<user>-steward-api.hf.space`) before rebuilding the APK.
+
 ## How CoinGecko API is used
 
 Every CoinGecko call is made by `apps/api`. The key stays on the server. Responses are cached. A shared daily counter stops the proxy when `POCKET_DAILY_BUDGET` is spent. A wallet that has signed the Genesis check and holds a Seeker Genesis Token on mainnet skips that counter for 24 hours.
