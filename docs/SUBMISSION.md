@@ -60,7 +60,7 @@ Phantom signs every live sale; Jupiter Swap API V2 quotes and builds the swap; t
 
 ## Limits
 
-- Solana, Jupiter and the sell side only, with hourly ticks.
+- Solana, Jupiter and the sell side only. Ticks every 5 minutes; held-back sales and triggers are rechecked about once an hour.
 - Backtest figures are estimates; past pool depth is assumed constant where Coingecko has no liquidity events.
 - The LP pull alarm shows "check unavailable" on a run's first sale in an untracked pool. Busy pools skip the volume concentration check.
 - Schedule obfuscation hides timing from watchers; it does not stop sandwich attacks.

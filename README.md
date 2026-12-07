@@ -72,7 +72,7 @@ The desk opens dark. The sun button in the header switches to a light desk, and 
 
 ## Limits
 
-- Solana only, Jupiter only, sell side only, hourly ticks.
+- Solana only, Jupiter only, sell side only. The scheduler ticks every 5 minutes; a held-back sale or an armed trigger is checked about once an hour.
 - Backtest figures are estimates. Depth history comes from liquidity events, which Coingecko does not track for every DEX; when they are missing the backtest says so and assumes constant depth.
 - Paper fills assume the live quote would have filled in full. Live fills show the real difference.
 - The LP pull alarm needs liquidity events or two pool snapshots about an hour apart. The first sale of a run on an untracked pool has neither, so the alarm shows "check unavailable" and does not block.
@@ -122,7 +122,7 @@ Paste any public Solana address on the home page (or connect Phantom) and build 
 | `JUPITER_API_KEY` | faster quotes | optional; keyless works at 0.5 requests per second |
 | `SOLANA_RPC_URL` | balances fallback, reading live fills | defaults to the public mainnet RPC |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | shared event log | optional; otherwise events go to `.data/events.jsonl`. Server side only |
-| `CRON_SECRET` | hourly tick endpoint | any long random string |
+| `CRON_SECRET` | scheduled tick endpoint | any long random string |
 | `STEWARD_ENABLE_LIVE` | live mode | off unless set to `true` |
 | `STEWARD_SCHEDULE_SECRET` | schedule obfuscation | any long random string; without it sales keep their planned hours and sizes |
 | `STEWARD_ENABLE_ALLOWANCE` | allowance preview | off unless set to `true` |
@@ -343,17 +343,17 @@ No agent types a number a user sees. Text carries placeholders, a check rejects 
 
 ## Event log and scheduling
 
-Without Supabase, events are appended to `.data/events.jsonl`. To use Supabase, run `supabase/migrations/0001_events.sql`, `0003_positions_and_access.sql` and `0005_rate_limits.sql`, then set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. The table grants nothing to the anon and authenticated roles, and even the service role can only insert and select, so the log stays append-only. Optionally run `0002_hourly_tick.sql` after filling in your app URL and `CRON_SECRET` so Supabase cron calls `/api/cron/tick` every hour. Locally, `pnpm ticker` does the same job.
+Without Supabase, events are appended to `.data/events.jsonl`. To use Supabase, run `supabase/migrations/0001_events.sql`, `0003_positions_and_access.sql` and `0005_rate_limits.sql`, then set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. The table grants nothing to the anon and authenticated roles, and even the service role can only insert and select, so the log stays append-only. Optionally run `0002_hourly_tick.sql`, then `0008_tick_every_5_minutes.sql`, after filling in your app URL and `CRON_SECRET`, so Supabase cron calls `/api/cron/tick` every 5 minutes. A sale runs on the first tick after its time. Held-back sales and armed triggers are checked again about an hour after the last check, and wallet watch and weekly briefs run on the first tick of each hour. Locally, `pnpm ticker` does the same job.
 
-Every event in a run has a position, and the store refuses a second event at a position that is already taken. A tick, a control or a live submission that read the run before someone else wrote to it is refused instead of acting on old state, so the hourly cron, the per-minute toggle and a manual "run now" can never fill the same tranche twice. A repeated fill record for the same tranche or signature is ignored when the run is rebuilt.
+Every event in a run has a position, and the store refuses a second event at a position that is already taken. A tick, a control or a live submission that read the run before someone else wrote to it is refused instead of acting on old state, so the scheduled cron, the per-minute toggle and a manual "run now" can never fill the same tranche twice. A repeated fill record for the same tranche or signature is ignored when the run is rebuilt.
 
-In live mode, pressing "Sign and send" first reruns the guards and asks Jupiter for a new transaction, because a transaction prepared by the hourly tick may have expired by the time you sign. The signature is logged before the transaction is sent. If sending times out, Steward checks the chain before it builds another transaction for that tranche, and it will not build one or let you skip the tranche until two minutes have passed, so one tranche cannot be sold twice.
+In live mode, pressing "Sign and send" first reruns the guards and asks Jupiter for a new transaction, because a transaction prepared by a scheduled tick may have expired by the time you sign. The signature is logged before the transaction is sent. If sending times out, Steward checks the chain before it builds another transaction for that tranche, and it will not build one or let you skip the tranche until two minutes have passed, so one tranche cannot be sold twice.
 
 On Vercel without Supabase the file log lives in `/tmp` and does not persist between invocations, so use Supabase for any deployed demo.
 
 ## Access on a public deploy
 
-Anyone can open a report or watch a run by its link. Only the browser that created a run can act on it: creating a run returns a random token that the browser keeps in local storage, the server stores only its SHA-256 hash with the run, and the tick, control, prepare and live routes refuse requests without it. The hourly cron uses `CRON_SECRET` instead. Upcoming sale times are exact only for that browser; everyone else sees the planned hour (see Schedule obfuscation below).
+Anyone can open a report or watch a run by its link. Only the browser that created a run can act on it: creating a run returns a random token that the browser keeps in local storage, the server stores only its SHA-256 hash with the run, and the tick, control, prepare and live routes refuse requests without it. The scheduled cron uses `CRON_SECRET` instead. Upcoming sale times are exact only for that browser; everyone else sees the planned hour (see Schedule obfuscation below).
 
 Routes that spend the Coingecko, Jupiter or Anthropic quota (report, backtest, execution report, intent, narrate, analyze, wallet exit, run creation, heavy MCP tools) have two limits: one per IP address, and a daily budget per route shared by every caller (`DAILY_BUDGET` in `packages/adapters/src/ratelimit.ts`). The daily budget keeps a busy day on the public demo from using up the Coingecko plan. When it runs out, that route answers 429 with a plain message, and stored reports, runs and results keep working.
 
@@ -363,7 +363,9 @@ With Supabase set, the counts live in the database: apply `supabase/migrations/0
 
 These are two different problems, and Steward treats them separately.
 
-**Copy traders.** A plan sells on the hour, so anyone watching a run could guess when the next sale lands and trade ahead of it. When a run starts, each sale moves 7 to 12 minutes earlier or later and its size varies by up to 10%. The sizes are then rescaled so they still add up to the planned total. No sale goes over the impact cap or the volume share ceiling for its old or new hour, and every time stays between now and the deadline. The offsets come from HMAC-SHA256 keyed with `STEWARD_SCHEDULE_SECRET` over the run id and sale number (`packages/engine/src/schedule.ts`, applied by `obfuscateSchedule` in `packages/core/src/schedule.ts`). They cannot be worked out from the run id. The run page, the run API, the Blink card and the MCP tool show an upcoming sale as its planned hour and a window ("within the next hour"). Only the browser that owns the run gets the exact times. Without the secret, obfuscation is off and the run page says so.
+**Copy traders.** A plan sells on the hour, so anyone watching a run could guess when the next sale lands and trade ahead of it. When a run starts, each sale moves 7 to 12 minutes earlier or later and its size varies by up to 10%. The sizes are then rescaled so they still add up to the planned total. No sale goes over the impact cap or the volume share ceiling for its old or new hour, and every time stays between now and the deadline. The offsets come from HMAC-SHA256 keyed with `STEWARD_SCHEDULE_SECRET` over the run id and sale number (`packages/engine/src/schedule.ts`, applied by `obfuscateSchedule` in `packages/core/src/schedule.ts`). They cannot be worked out from the run id. The run page, the run API, the Blink card and the MCP tool show an upcoming sale as its planned hour and a window ("within the next hour"). Only the browser that owns the run gets the exact times and sizes; everyone else sees each upcoming sale as an even share of what is left. Without the secret, obfuscation is off and the run page says so.
+
+The scheduler ticks every 5 minutes (migration `0008`), so a sale runs within 5 minutes of its moved time. A sale is only moved later when its new time is still more than 65 minutes before the deadline, so the last sale can never land after the last tick. If the caps cannot hold the varied sizes, the plan is kept as it was, times and sizes.
 
 **Sandwiches.** Obfuscation does not stop sandwich attacks. A sandwich reacts to a transaction once it is sent, whatever time it is sent. What limits the damage:
 
@@ -378,9 +380,9 @@ None of this makes a sale immune. A sale can still lose up to the slippage it al
 **Scoped allowance.** Not a core feature yet, and off unless `STEWARD_ENABLE_ALLOWANCE=true`. It runs on devnet unless `STEWARD_ALLOWANCE_CLUSTER` is exactly `mainnet-beta`, and the run page marks it "Preview" either way. What it does today (`packages/core/src/allowance.ts`, `packages/engine/src/allowance.ts`):
 
 - On a paper run, your wallet signs one `approveChecked` for the run's mint, the exact amount left to sell and the mint's decimals, with the Steward executor as delegate. Token-2022 mints get the Token-2022 program id. The server checks the signed transaction is exactly that instruction before sending it, and records the allowance only once the chain shows it. On devnet you can give a test mint with the same decimals, since mainnet mints do not exist there.
-- The allowance is refused above `STEWARD_ALLOWANCE_MAX_USD` (default $100) at the plan price.
+- The allowance is refused above `STEWARD_ALLOWANCE_MAX_USD` (default $100), valued at the higher of today's price (a fresh Jupiter quote, else the Coingecko pool price) and the plan price.
 - Each sale still passes every guard. The executor then reads the token account on chain, refuses a sale above the remaining allowance or the delegated amount, and simulates a delegated `transferChecked` signed with `STEWARD_EXECUTOR_KEY` whose output is your own token account. Nothing is sent with the executor key: the sale is recorded as a paper fill, priced from the live Jupiter quote. A real delegated swap is the part still to come.
-- When the run finishes, aborts, hits its deadline or the kill switch fires, the executor stops for good and the run shows "Press Revoke to remove the allowance". Only your wallet can revoke, from the Revoke button on the run page.
+- When the run finishes, aborts, hits its deadline or the kill switch fires, the executor stops for good and the run shows "Press Revoke to remove the allowance". Only your wallet can revoke, from the Revoke button on the run page. A run resumed after the kill switch goes on as a plain paper run without the executor. A token account that was closed counts as revoked.
 - Events: `delegation_approved`, `delegation_used` (with the amount left), `delegation_revoked`, `delegation_revoke_needed`. A Supabase store needs migration `0007_allowance_events.sql` first.
 
 ## Kill test
