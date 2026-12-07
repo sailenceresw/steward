@@ -110,7 +110,10 @@ export function kitchenSteps(events: StewardEvent[]): KitchenStep[] {
         const tr = plan?.tranches ?? [];
         const lines = p.triggered ? [`Trigger fired: ${p.triggered.reason}`] : [];
         lines.push(`${tr.length} ${tr.length === 1 ? "portion" : "portions"} before ${hhmm(plan.deadline)}`);
-        for (const t of tr.slice(0, 6)) lines.push(`#${t.index + 1} around ${hhmm(roundToHour(t.at))}: ${formatValue(t.sizeTokens, "tokens")} ${symbol}, est. impact ${formatValue(t.expectedImpactBps, "bps")}`);
+        // A moved schedule shows each portion as an even share, so the replay does not give away the varied sizes.
+        const even = p.context?.schedule?.obfuscated && tr.length ? tr.reduce((a, x) => a + x.sizeTokens, 0) / tr.length : null;
+        for (const t of tr.slice(0, 6))
+          lines.push(even === null ? `#${t.index + 1} around ${hhmm(roundToHour(t.at))}: ${formatValue(t.sizeTokens, "tokens")} ${symbol}, est. impact ${formatValue(t.expectedImpactBps, "bps")}` : `#${t.index + 1} around ${hhmm(roundToHour(t.at))}: about ${formatValue(even, "tokens")} ${symbol}`);
         if (tr.length > 6) lines.push(`and ${tr.length - 6} more`);
         if (plan.shortfallTokens > 0) lines.push(`${formatValue(plan.shortfallTokens, "tokens")} ${symbol} do not fit before the deadline`);
         steps.push({ ...base, at: e.created_at, station: "chef", title: p.triggered ? "Trigger fired: head chef plans again" : "Head chef plans the portions", lines, tone: p.triggered ? "good" : "neutral" });
@@ -134,7 +137,9 @@ export function kitchenSteps(events: StewardEvent[]): KitchenStep[] {
       }
       case "tranche_sent": {
         const n = (p.trancheIndex ?? 0) + 1;
-        if (p.guardTrail) steps.push({ ...base, station: "guards", title: `Portion #${n} passes all eight stations`, lines: [`${formatValue(p.sizeTokens ?? 0, "tokens")} ${symbol}`], lamps: lampsFrom(p.guardTrail), tone: "good" });
+        const missing = Array.isArray(p.guardTrail) ? p.guardTrail.filter((x: { unavailable?: boolean }) => x.unavailable).length : 0;
+        const passTitle = missing ? `Portion #${n} passes, ${missing} ${missing === 1 ? "station" : "stations"} could not check` : `Portion #${n} passes all eight stations`;
+        if (p.guardTrail) steps.push({ ...base, station: "guards", title: passTitle, lines: [`${formatValue(p.sizeTokens ?? 0, "tokens")} ${symbol}`], lamps: lampsFrom(p.guardTrail), tone: "good" });
         if (p.status === "awaiting_signature") steps.push({ ...base, station: "grill", title: `Portion #${n} waits for the wallet's signature`, lines: ["Live sale: Phantom signs, Steward never holds the key"], tone: "warn" });
         break;
       }

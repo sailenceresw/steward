@@ -62,6 +62,21 @@ describe("exit kitchen", () => {
     expect(live.at(-1)?.link).toBe("https://explorer.solana.com/tx/5sig");
   });
 
+  it("says when a station could not check, instead of claiming all eight passed", () => {
+    const amber = trail().map((x) => (x.guard === "lpPull" ? { ...x, unavailable: true, detail: "check unavailable" } : x));
+    const s = kitchenSteps([...events.slice(0, 6), ev(6, "tranche_sent", { at: "2026-12-01T15:00:00.000Z", trancheIndex: 0, sizeTokens: 1000, guardTrail: amber })]);
+    expect(s.find((x) => x.eventType === "tranche_sent")!.title).toBe("Portion #1 passes, 1 station could not check");
+    expect(steps.find((x) => x.eventType === "tranche_sent")!.title).toBe("Portion #1 passes all eight stations");
+  });
+
+  it("shows an even share per portion when the schedule was moved, not the varied sizes", () => {
+    const varied = { ...plan, tranches: [{ ...plan.tranches[0], sizeTokens: 1083.2 }, { ...plan.tranches[1], sizeTokens: 916.8 }] };
+    const s = kitchenSteps([events[0], ev(1, "plan_created", { plan: varied, context: { symbol: "CYPH", schedule: { obfuscated: true, note: "moved" } } })]);
+    const lines = s.find((x) => x.eventType === "plan_created")!.lines.join(" | ");
+    expect(lines).not.toMatch(/1,083|916/);
+    expect(lines).toMatch(/about 1,000/);
+  });
+
   it("returns nothing for an empty log", () => {
     expect(kitchenSteps([])).toEqual([]);
   });
