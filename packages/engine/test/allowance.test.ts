@@ -273,17 +273,38 @@ describe("allowance preview", () => {
     expect(f.simulated).toHaveLength(0);
   });
 
-  it("stops the executor at once when the kill switch fires, even after the switch is released", async () => {
+  it("stops the executor at once when the kill switch fires; a resumed run goes on as a plain paper run without it", async () => {
     const f = await approved([30, 30]);
     let s = await control(f.runId, "kill");
     expect(s.allowance?.revokeNeeded?.reason).toBe("the kill switch is on");
     expect((await tick(f.runId, { force: true })).note).toBe("kill switch is on");
     await control(f.runId, "resume");
     const out = await tick(f.runId, { force: true });
-    expect(out.note).toMatch(/blocked by allowance: the executor stopped because the kill switch is on/);
+    expect(out.note).toMatch(/paper fill recorded/);
     s = await loadRun(f.runId);
-    expect(s.fills).toHaveLength(0);
+    expect(s.fills).toHaveLength(1);
+    // The executor never acted again: no check, no simulation, no delegation used.
+    expect(s.allowance?.used).toHaveLength(0);
     expect(f.simulated).toHaveLength(0);
+    expect(s.allowance?.revokeNeeded).not.toBeNull();
+  });
+
+  it("records a revoke when the token account no longer exists", async () => {
+    const f = await approved([30, 30]);
+    await control(f.runId, "kill");
+    const prep = await prepareRevoke(f.runId);
+    f.adapters.allowance.tokenAccount = async () => null;
+    const s = await confirmRevoke(f.runId, walletSigns(prep.transaction));
+    expect(s.allowance?.revoked).not.toBeNull();
+  });
+
+  it("checks the dollar cap at today's price when the token has risen since the plan", async () => {
+    const f = await fakeAdapters();
+    // Planned at $1 (60 tokens, $60), but Jupiter now pays $3 a token: $180, over the $100 cap.
+    f.adapters.jupiter.quoteSell = (async (_m: string, tokens: number) =>
+      sourced({ inputMint: MINT, outputMint: "USDC", inTokens: tokens, outUsd: tokens * 3, jupiterImpactPct: 0, router: "test", feeBps: 0 }, makeSource("jupiter", "/order", {}, at), "outAmount", { unit: "usd", label: "quote" })) as never;
+    const runId = await seedRun(f.store, [30, 30]);
+    await expect(prepareAllowance(runId)).rejects.toThrow(/STEWARD_ALLOWANCE_MAX_USD/);
   });
 
   it("revokes with the wallet's signature and records it once the chain shows no delegate", async () => {

@@ -99,7 +99,14 @@ async function planApproval(a: Adapters, s: RunState, mintOverride?: string | nu
   const tokens = remainingTokens(s);
   const amountRaw = toRawAmount(tokens, info.decimals);
   if (amountRaw <= 0n) throw new Error("Nothing is left to sell");
-  const valueUsd = tokens * s.context.priceUsd;
+  // The cap is checked at today's price, not only the price the plan was made at: a fresh Jupiter
+  // quote for the full amount, else the Coingecko pool price. The higher value counts.
+  const quote = await a.jupiter.quoteSell(s.mandate.tokenMint, tokens, s.context.decimals, "Jupiter quote, allowance amount").catch(() => null);
+  const pools = quote ? [] : await a.coingecko.tokenPools(s.mandate.tokenMint).catch(() => []);
+  const poolPrice = pools.find((x) => x.address === s.context!.poolAddress)?.tokenPriceUsd ?? null;
+  const freshUsd = quote ? quote.value.outUsd : poolPrice ? tokens * poolPrice.value : null;
+  if (freshUsd === null) throw new Error("Refused: no fresh price could be read to check the STEWARD_ALLOWANCE_MAX_USD cap");
+  const valueUsd = Math.max(freshUsd, tokens * s.context.priceUsd);
   const cap = allowanceCapCheck(valueUsd, a.allowance.flags.maxUsd);
   if (cap) throw new Error(`Refused: ${cap}`);
   const tokenAccount = await a.allowance.tokenAccountFor(cluster, s.wallet, mint);
@@ -109,7 +116,7 @@ async function planApproval(a: Adapters, s: RunState, mintOverride?: string | nu
   const amountV = derive("allowance.amount", tokens, [], at, { unit: "tokens", label: "Allowance amount (tokens left to sell)", key: s.runId });
   const values = [
     amountV,
-    derive("allowance.valueUsd", valueUsd, [amountV, price], at, { unit: "usd", label: "Allowance value at the plan price", key: s.runId }),
+    derive("allowance.valueUsd", valueUsd, [amountV, price, quote ?? poolPrice], at, { unit: "usd", label: "Allowance value (higher of today's and the plan price)", key: s.runId }),
     derive("allowance.maxUsd", a.allowance.flags.maxUsd, [], new Date().toISOString(), { unit: "usd", label: "Allowance cap (STEWARD_ALLOWANCE_MAX_USD)" }),
   ];
   const ix = approveCheckedIx({ programId: info.programId, source: tokenAccount, mint, delegate: ex.publicKey, owner: s.wallet, amountRaw, decimals: info.decimals });
@@ -198,8 +205,9 @@ export async function confirmRevoke(runId: string, signed: string): Promise<RunS
   } catch (err) {
     sendError = (err as Error).message;
   }
+  // A token account that no longer exists (closed after the sale) carries no delegation either.
   const read = await a.allowance.tokenAccount(al.cluster, al.tokenAccount);
-  if (!read || read.onchain.delegate === al.delegate) throw new Error(`The chain still shows the executor as delegate${sendError ? ` (${sendError})` : ""}. Try Revoke again.`);
+  if (read && read.onchain.delegate === al.delegate) throw new Error(`The chain still shows the executor as delegate${sendError ? ` (${sendError})` : ""}. Try Revoke again.`);
   const at = new Date().toISOString();
   return appendLatest(runId, "delegation_revoked", (x) => (x.allowance?.revoked ? null : { at, signature }));
 }
