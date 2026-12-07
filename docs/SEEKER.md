@@ -153,7 +153,7 @@ A mainnet simulation of a real order, with `sigVerify` off and no signature, is 
 
 ## APK
 
-The release APK is arm64-v8a only (`lib/arm64-v8a`), with Hermes minifying the JavaScript and R8 shrinking the native code. A debug APK of this app is 332,139,038 bytes (about 317 MB) because it ships every CPU and unstripped libraries. The release file built on 7 Dec 2026 is 53,328,115 bytes (51 MB). It is the one to attach to the submission. An x86_64 emulator cannot install the arm64 APK. Install the debug build on an emulator, and the release APK on a phone.
+The release APK is arm64-v8a only (`lib/arm64-v8a`), with Hermes minifying the JavaScript and R8 shrinking the native code. A debug APK of this app is 332,139,038 bytes (about 317 MB) because it ships every CPU and unstripped libraries. The release file built on 7 Dec 2026, after the watchlist and sell ladder, is 53,442,155 bytes (51 MB). It is the one to attach to the submission. An x86_64 emulator cannot install the arm64 APK. Install the debug build on an emulator, and the release APK on a phone.
 
 From `apps/mobile`, with `ANDROID_HOME` set:
 
