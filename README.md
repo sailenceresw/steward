@@ -454,6 +454,20 @@ None of this makes a sale immune. A sale can still lose up to the slippage it al
 - When the run finishes, aborts, hits its deadline or the kill switch fires, the executor stops for good and the run shows "Press Revoke to remove the allowance". Only your wallet can revoke, from the Revoke button on the run page. A run resumed after the kill switch goes on as a plain paper run without the executor. A token account that was closed counts as revoked.
 - Events: `delegation_approved`, `delegation_used` (with the amount left), `delegation_revoked`, `delegation_revoke_needed`. A Supabase store needs migration `0007_allowance_events.sql` first.
 
+## Devnet test evidence
+
+The app's own transaction code (`sign-tranche.ts`, `cleanup-tx.ts`) was run on **devnet** with a throwaway keypair in place of Mobile Wallet Adapter. See [`scripts/devnet-harness`](scripts/devnet-harness). Every transaction below finalized. Devnet only; no mainnet funds were touched.
+
+| What | Transaction | SOL change |
+| --- | --- | --- |
+| Sign the labelled memo (`signTranche`, same code path as the Sell screen) | [2k3TBU8Y…](https://explorer.solana.com/tx/2k3TBU8Yjih2ZJhcNMcXD4PmkYjPoJwgVnLz9LKki3nmpQo4tZowZcWfA8MPqPx2Cgm8QRYzTFLFxSGGBWyoYAyc?cluster=devnet) | -0.000005 SOL (fee) |
+| Judge flow end to end: proxy `/v1/runs`, `/check` returns the memo, the wallet signs it, `/record` marks tranche 0 signed | [4F9hUtsW…](https://explorer.solana.com/tx/4F9hUtsWBfinRe6YrJQ9hwvE9WyFv2QsSsuEhw5xnLZjXcC8JwRUk6mg1MbywmCJwyWYhBWGrWwFwgwgYfbLj8TZ?cluster=devnet) | -0.000005 SOL (fee) |
+| Create demo dust account #1 (`createDemoDust`: new mint + account holding 1 raw unit) | [5RGSy7jU…](https://explorer.solana.com/tx/5RGSy7jUJvQ1nAbU2AhR4BREY21j2V4pNcxZV3T1FjbbDJFie3F2ACwpJFVME1o4ZBmEZBevVAArRUnUXmJgGFH8?cluster=devnet) | -0.001305225 SOL (0.00054075 mint rent + 0.000754475 account rent + 0.00001 fees) |
+| Create demo dust account #2 | [TmiHuSFA…](https://explorer.solana.com/tx/TmiHuSFAv7af1i1RViEktjyT5U7Y9b61ei6bTWtySdZU9KJjF8cx2SFmvVQKkJm9FMY4whMZ1Yg9MaxAnHqvGDs?cluster=devnet) | -0.001305225 SOL |
+| Burn and close both dust accounts in one transaction (`closeDust`) | [5fRdKPLk…](https://explorer.solana.com/tx/5fRdKPLkw95N7BVWFaEPRnqdYNMdxTa3152yF9ah2TP89PwcGGht4knKcUP5DswL5sXfJ2iP3ubMBq3BHqhfis1z?cluster=devnet) | +0.00150395 SOL net (2 × 0.000754475 rent back, minus the 0.000005 fee) |
+
+Test wallet: [`7M4D1GKwnkFQU9PJh7LUoeyzcCDXeMz54puEHrpXETW1`](https://explorer.solana.com/address/7M4D1GKwnkFQU9PJh7LUoeyzcCDXeMz54puEHrpXETW1?cluster=devnet). The same run found and fixed a bug in demo-dust creation (the mint instruction was one byte short, so the network rejected it). Devnet rent for a token account is 0.000754475 SOL, not mainnet's 0.00203928, so the Clean up screen now reads the rent from the RPC.
+
 ## Kill test
 
 `pnpm kill-test` picks 20 Solana tokens with megafilter (five each at $1M to $5M, $5M to $20M and $20M to $50M market cap, and five that lost most of their value), quotes $500, $2,000 and $10,000 sells on Jupiter, pulls volume, holders, holder trades, liquidity events and recent trades from Coingecko, and ranks the tokens twice: by Jupiter impact alone and by Steward's exit score (impact plus days to exit plus holder race). It passes when Coingecko returns holder and trade data for at least 15 of 20 tokens, the two rankings differ for at least 5 tokens, and days to exit can be computed for every token with a live pool.

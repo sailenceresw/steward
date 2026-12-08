@@ -56,7 +56,24 @@ function ix(program: string, accounts: Instruction['accounts'], data: Uint8Array
   return { programAddress: address(program), accounts, data }
 }
 
-export function parseDustAccount(pubkey: string, data: Uint8Array, program: 'spl' | 'token-2022', priceUsd: number | null, decimals: number): DustRow | null {
+/** Rent for a 165-byte token account on mainnet. Devnet's is lower, so the screen asks the RPC (fetchTokenAccountRent). */
+const DEFAULT_RENT_165_LAMPORTS = 2_039_280
+
+export async function fetchTokenAccountRent(rpcUrl: string): Promise<number> {
+  try {
+    const res = await fetch(rpcUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getMinimumBalanceForRentExemption', params: [165] }),
+    })
+    const json = (await res.json()) as { result?: number }
+    return typeof json.result === 'number' && json.result > 0 ? json.result : DEFAULT_RENT_165_LAMPORTS
+  } catch {
+    return DEFAULT_RENT_165_LAMPORTS
+  }
+}
+
+export function parseDustAccount(pubkey: string, data: Uint8Array, program: 'spl' | 'token-2022', priceUsd: number | null, decimals: number, rent165Lamports = DEFAULT_RENT_165_LAMPORTS): DustRow | null {
   const fields = readTokenAccount(data)
   if (!fields) return null
   const mint = getAddressDecoder().decode(data.subarray(0, 32))
@@ -77,7 +94,7 @@ export function parseDustAccount(pubkey: string, data: Uint8Array, program: 'spl
     kind: classified.kind,
     valueUsd: classified.valueUsd,
     reason: classified.reason,
-    rentSol: (fields.dataLength / 165) * 0.00203928,
+    rentSol: ((fields.dataLength / 165) * rent165Lamports) / 1_000_000_000,
   }
 }
 
@@ -206,8 +223,9 @@ export async function createDemoDust(client: PocketClient, owner: Address, getTr
   create.set(u64(BigInt(rentJson.result)), 4)
   create.set(u64(82n), 12)
   create.set(getAddressEncoder().encode(address(TOKEN_PROGRAM)), 20)
-  const init = new Uint8Array(34)
+  const init = new Uint8Array(35) // InitializeMint2: opcode, decimals, mint authority, then a 0 byte for "no freeze authority"
   init[0] = 20
+  init[1] = 9 // 9 decimals, so the 1 raw unit is dust and Close needs no value confirmation
   init.set(getAddressEncoder().encode(owner), 2)
   const mintTo = new Uint8Array(9)
   mintTo[0] = 7
