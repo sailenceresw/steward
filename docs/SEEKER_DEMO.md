@@ -4,7 +4,7 @@ Record this on an Android emulator or a phone with the Fake Wallet, on devnet. S
 
 The longer story, after the signature: THIN's pool is draining, the phone can buzz on that pin, the token screen says why with the numbers under it, the sell screen shows the tax estimate, you sign the ladder one chunk at a time, then you close a dead token account and take the rent back.
 
-0:00 Connect. Open Steward, connect the Fake Wallet, leave the cluster on devnet. The banner says judge mode: paper fills, real devnet signature. If the wallet has no SOL, tap **Request 1 devnet SOL**. If a `.skr` name is absent, that line says so. Devnet wallets do not have one.
+0:00 Connect. Open Steward, connect the Fake Wallet, leave the cluster on devnet. The banner says judge mode: paper fills, real devnet signature. If the wallet has no SOL, tap **Get devnet SOL for the fee**. If a `.skr` name is absent, that line says so. Devnet wallets do not have one.
 
 0:25 Book. Quoted value next to what a sale of that size clears. Point at **On-chain data provided by** and the GeckoTerminal mark, and **Data by Coingecko API**.
 

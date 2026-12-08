@@ -38,7 +38,7 @@ On mainnet, with judge mode off and a mainnet RPC set, the same button signs the
 
 A funded Fake Wallet finishes the devnet path in one tap on the tranche: **Sign and send devnet memo**. Open **CALM**. Its guards pass. **THIN** is the guard example: the LP-pull check blocks it and the wallet is not opened.
 
-The in-app **Request 1 devnet SOL** button tries the cluster RPC and then public devnet airdrop endpoints (`api.devnet.solana.com`, `devnet.solana.publicnode.com`, `rpc.ankr.com/solana_devnet`, `solana-devnet.drpc.org`). On 7 Dec 2026 every one of those refused: the official RPC returns HTTP 410, and the others want an API key or are down. `faucet.solana.com` requires a GitHub login, so the app cannot complete it. The screen keeps the wallet address and tells you to request 1 SOL there, then tap the sign button once.
+The in-app **Get devnet SOL for the fee** button asks the Steward API for 0.01 devnet SOL. That pays for about 2,000 memos. The API sends it from a devnet-only wallet set in `DEVNET_FAUCET_SECRET`: one drip per wallet per 24 hours, at most `DRIP_DAILY_CAP` a day for the whole server, and none for a wallet that already holds enough for the fee. The drip exists because public faucets stopped working: on 7 Dec 2026 the official devnet RPC answered HTTP 410 and the other public airdrop endpoints wanted an API key or were down. If the drip is off or empty, the button still tries those endpoints, then shows the wallet address and points at [faucet.solana.com](https://faucet.solana.com), which needs a GitHub login.
 
 Without `COINGECKO_API_KEY` the proxy serves a sample book of three pools, labelled **SAMPLE BOOK · NOT LIVE COINGECKO**. Set the key before recording the demo.
 
@@ -86,7 +86,7 @@ npm run android
 
 On an emulator the proxy URL is `http://10.0.2.2:8787`. On a phone, set Settings → Proxy to `http://<your computer LAN IP>:8787`.
 
-Install the Fake Wallet, connect it on devnet, and tap **Request 1 devnet SOL** so the memo has a fee payer.
+Install the Fake Wallet, connect it on devnet, and tap **Get devnet SOL for the fee** so the memo has a fee payer.
 
 ### Environment
 
@@ -98,6 +98,8 @@ Secrets live only in `apps/api/.env`, which is gitignored. `apps/api/.env.exampl
 | `COINGECKO_API_BASE` | `https://pro-api.coingecko.com/api/v3` for a pro key. Demo keys use `https://api.coingecko.com/api/v3`. |
 | `COINGECKO_KEY_HEADER` | `x-cg-pro-api-key` or `x-cg-demo-api-key`. |
 | `POCKET_DAILY_BUDGET` | Shared CoinGecko calls per UTC day. Default 250. |
+| `DEVNET_FAUCET_SECRET` | Devnet-only keypair for the judge drip: base58 secret or the `solana-keygen` JSON array. Empty turns the drip off. Never put a mainnet key here. |
+| `DRIP_DAILY_CAP` | Most drips per UTC day for the whole server. Default 100. |
 | `MAINNET_RPC_URL` | Used only on the proxy to read Seeker Genesis Token accounts. |
 | `EXPO_ACCESS_TOKEN` | Optional. Remote push. The in-app inbox and local notifications work without it. |
 | `DEVNET_RPC_URL` | Reads a judge wallet's token accounts. Default `https://api.devnet.solana.com`. |

@@ -13,6 +13,10 @@ export type Env = {
   jupiterApiKey: string;
   /** Jupiter Swap API v2 order endpoint. Quote and assembled transaction come from the same call. */
   pollMs: number;
+  /** Devnet-only keypair for the judge drip. Empty turns the drip off. */
+  devnetFaucetSecret: string;
+  /** Most drips the whole server sends per UTC day. */
+  dripDailyCap: number;
 };
 
 export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
@@ -31,5 +35,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     jupiterSwapUrl: source.JUPITER_SWAP_URL?.trim() || "https://api.jup.ag/swap/v2/execute",
     jupiterApiKey: source.JUPITER_API_KEY?.trim() ?? "",
     pollMs: Number(source.POCKET_POLL_MS ?? 30_000),
+    devnetFaucetSecret: source.DEVNET_FAUCET_SECRET?.trim() ?? "",
+    dripDailyCap: Number(source.DRIP_DAILY_CAP ?? 100) || 100,
   };
 }
