@@ -5,6 +5,7 @@ import { createApp } from "../src/app";
 import type { FetchLike } from "../src/coingecko";
 import { readEnv } from "../src/env";
 import { memoryStore } from "../src/store";
+import type { Dripper } from "../src/drip";
 
 const neverFetch: FetchLike = async () => {
   throw new Error("network should not be called");
@@ -15,7 +16,7 @@ function wallet() {
   return { kp, address: bs58.encode(kp.publicKey) };
 }
 
-function appFor(over: { key?: string; budget?: number; fetch?: FetchLike; genesis?: (w: string) => Promise<{ holds: boolean; mints: string[]; reason?: string }> } = {}) {
+function appFor(over: { key?: string; budget?: number; fetch?: FetchLike; genesis?: (w: string) => Promise<{ holds: boolean; mints: string[]; reason?: string }>; drip?: Dripper | null; dripCap?: number } = {}) {
   let clock = Date.parse("2026-12-07T12:00:00.000Z");
   const store = memoryStore();
   const pushed: Array<{ token: string; title: string; body: string }> = [];
@@ -27,6 +28,7 @@ function appFor(over: { key?: string; budget?: number; fetch?: FetchLike; genesi
       pollMs: 0,
       jupiterQuoteUrl: "https://jupiter.test/quote",
       jupiterSwapUrl: "https://jupiter.test/swap",
+      dripDailyCap: over.dripCap ?? 100,
     },
     store,
     fetch: over.fetch ?? neverFetch,
@@ -35,6 +37,7 @@ function appFor(over: { key?: string; budget?: number; fetch?: FetchLike; genesi
     push: async (token, title, body) => {
       pushed.push({ token, title, body });
     },
+    drip: over.drip ?? null,
   });
   return {
     app,
@@ -246,5 +249,120 @@ describe("proxy", () => {
     const sig = nacl.sign.detached(new TextEncoder().encode(ch.message), other.kp.secretKey);
     const verified = await post(app, "/v1/genesis/verify", { nonce: ch.nonce, signatureBase64: Buffer.from(sig).toString("base64") });
     expect(verified.status).toBe(401);
+  });
+});
+
+function fakeDrip(balances: Record<string, bigint> = {}) {
+  const faucet = wallet().address;
+  const sent: Array<{ owner: string; lamports: bigint }> = [];
+  const drip: Dripper = {
+    faucet,
+    async balance(owner) {
+      return balances[owner] ?? (owner === faucet ? 5_000_000_000n : 0n);
+    },
+    async send(owner, lamports) {
+      sent.push({ owner, lamports });
+      return `sig-${sent.length}`;
+    },
+  };
+  return { drip, sent, faucet };
+}
+
+describe("devnet drip", () => {
+  it("answers 503 with the faucet link when no secret is set", async () => {
+    const { app } = appFor();
+    const res = await post(app, "/v1/devnet/drip", { wallet: wallet().address });
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toContain("faucet.solana.com");
+  });
+
+  it("rejects a body without a wallet address", async () => {
+    const { app } = appFor({ drip: fakeDrip().drip });
+    const res = await post(app, "/v1/devnet/drip", { wallet: "not-a-wallet" });
+    expect(res.status).toBe(400);
+  });
+
+  it("sends 0.01 SOL once per wallet per 24 hours", async () => {
+    const f = fakeDrip();
+    const { app, advance } = appFor({ drip: f.drip });
+    const judge = wallet().address;
+    const first = await post(app, "/v1/devnet/drip", { wallet: judge });
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({ sent: true, lamports: "10000000", signature: "sig-1" });
+    expect(f.sent).toEqual([{ owner: judge, lamports: 10_000_000n }]);
+
+    const again = await post(app, "/v1/devnet/drip", { wallet: judge });
+    expect(again.status).toBe(429);
+
+    advance(24 * 3_600_000 + 1);
+    const nextDay = await post(app, "/v1/devnet/drip", { wallet: judge });
+    expect(nextDay.status).toBe(200);
+    expect(f.sent).toHaveLength(2);
+  });
+
+  it("sends nothing to a wallet that can already pay the fee", async () => {
+    const judge = wallet().address;
+    const f = fakeDrip({ [judge]: 2_000_000n });
+    const { app } = appFor({ drip: f.drip });
+    const res = await post(app, "/v1/devnet/drip", { wallet: judge });
+    expect(res.status).toBe(200);
+    expect((await res.json()).sent).toBe(false);
+    expect(f.sent).toHaveLength(0);
+  });
+
+  it("stops at the daily cap for the whole server", async () => {
+    const f = fakeDrip();
+    const { app } = appFor({ drip: f.drip, dripCap: 2 });
+    expect((await post(app, "/v1/devnet/drip", { wallet: wallet().address })).status).toBe(200);
+    expect((await post(app, "/v1/devnet/drip", { wallet: wallet().address })).status).toBe(200);
+    expect((await post(app, "/v1/devnet/drip", { wallet: wallet().address })).status).toBe(429);
+  });
+
+  it("lets only one of several parallel requests from a wallet through", async () => {
+    const f = fakeDrip();
+    const { app } = appFor({ drip: f.drip });
+    const judge = wallet().address;
+    const results = await Promise.all([1, 2, 3, 4, 5].map(() => post(app, "/v1/devnet/drip", { wallet: judge })));
+    expect(results.map((r) => r.status).sort()).toEqual([200, 429, 429, 429, 429]);
+    expect(f.sent).toHaveLength(1);
+  });
+
+  it("holds the daily cap when many wallets ask at once", async () => {
+    const f = fakeDrip();
+    const { app } = appFor({ drip: f.drip, dripCap: 2 });
+    const results = await Promise.all([1, 2, 3, 4, 5].map(() => post(app, "/v1/devnet/drip", { wallet: wallet().address })));
+    expect(results.filter((r) => r.status === 200)).toHaveLength(2);
+    expect(f.sent).toHaveLength(2);
+  });
+
+  it("answers an already funded wallet once a day, then 429", async () => {
+    const judge = wallet().address;
+    const f = fakeDrip({ [judge]: 2_000_000n });
+    let checks = 0;
+    const counted: Dripper = { ...f.drip, balance: async (o) => { checks += 1; return f.drip.balance(o); } };
+    const { app } = appFor({ drip: counted });
+    expect((await post(app, "/v1/devnet/drip", { wallet: judge })).status).toBe(200);
+    expect((await post(app, "/v1/devnet/drip", { wallet: judge })).status).toBe(429);
+    expect(checks).toBe(1);
+  });
+
+  it("lets a wallet try again after an RPC failure", async () => {
+    const f = fakeDrip();
+    let fail = true;
+    const flaky: Dripper = { ...f.drip, send: async (o, l) => { if (fail) throw new Error("rpc down"); return f.drip.send(o, l); } };
+    const { app } = appFor({ drip: flaky });
+    const judge = wallet().address;
+    expect((await post(app, "/v1/devnet/drip", { wallet: judge })).status).toBeGreaterThanOrEqual(500);
+    fail = false;
+    expect((await post(app, "/v1/devnet/drip", { wallet: judge })).status).toBe(200);
+  });
+
+  it("names the faucet wallet when it runs dry", async () => {
+    const f = fakeDrip();
+    const empty: Dripper = { ...f.drip, balance: async (owner) => (owner === f.faucet ? 0n : 0n) };
+    const { app } = appFor({ drip: empty });
+    const res = await post(app, "/v1/devnet/drip", { wallet: wallet().address });
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toContain(f.faucet);
   });
 });

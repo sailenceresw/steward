@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { ClusterUiSelect } from '@/features/cluster/ui/cluster-ui-select'
-import { fetchBook } from '@/features/desk/api'
+import { fetchBook, requestDevnetDrip } from '@/features/desk/api'
 import { airdropDevnetSol } from '@/features/desk/sign-tranche'
 import { Attribution, DeskButton, ModeBanner, RowCard } from '@/features/desk/ui'
 import type { UnpricedHolding } from '@/features/desk/types'
@@ -54,11 +54,26 @@ export function BookScreen() {
     if (!desk.account) return
     setAirdropBusy(true)
     setAirdropNote(null)
+    // The proxy drip comes first: public devnet faucets refused airdrops on 7 Dec 2026.
+    // The public endpoints stay as a fallback for a self-hosted proxy without a drip key.
+    let dripError = ''
+    try {
+      const drip = await requestDevnetDrip(desk.apiUrl, desk.account.address)
+      setAirdropNote(
+        drip.sent && drip.signature
+          ? `0.01 devnet SOL sent. That pays for about 2,000 memos. ${ellipsify(drip.signature, 8)}`
+          : drip.reason ?? 'This wallet can already pay the memo fee.',
+      )
+      setAirdropBusy(false)
+      return
+    } catch (err) {
+      dripError = err instanceof Error ? err.message : 'Devnet drip failed'
+    }
     try {
       const signature = await airdropDevnetSol(desk.client, desk.account.address)
       setAirdropNote(`Devnet SOL requested. ${ellipsify(signature, 8)}`)
     } catch (err) {
-      setAirdropNote(err instanceof Error ? err.message : 'Airdrop failed')
+      setAirdropNote(`${dripError} ${err instanceof Error ? err.message : 'Airdrop failed'}`.trim())
     } finally {
       setAirdropBusy(false)
     }
@@ -102,7 +117,7 @@ export function BookScreen() {
         </View>
       )}
       {desk.account && desk.cluster === 'devnet' ? (
-        <DeskButton disabled={airdropBusy} label={airdropBusy ? 'Requesting devnet SOL…' : 'Request 1 devnet SOL'} onPress={airdrop} tone="ghost" />
+        <DeskButton disabled={airdropBusy} label={airdropBusy ? 'Getting devnet SOL…' : 'Get devnet SOL for the fee'} onPress={airdrop} tone="ghost" />
       ) : null}
       <View className="flex-row flex-wrap gap-2">
         <DeskButton label="Watchlist" onPress={() => router.push('/watch')} tone="ghost" />

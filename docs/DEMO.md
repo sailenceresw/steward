@@ -6,7 +6,7 @@ Record this on an Android phone or an emulator with the Solana Mobile Fake Walle
 
 The story is one memecoin whose pool is draining.
 
-0:00 A thin pool is already losing depth. Open Steward, connect the Fake Wallet, leave the cluster on devnet. The banner says judge mode: paper fills, a real devnet signature. If the wallet has no SOL, tap **Request 1 devnet SOL**. On 7 Dec 2026 the public faucets answered HTTP 410, so the screen keeps the address and points at [faucet.solana.com](https://faucet.solana.com). A missing `.skr` name is a line of text, not a crash.
+0:00 A thin pool is already losing depth. Open Steward, connect the Fake Wallet, leave the cluster on devnet. The banner says judge mode: paper fills, a real devnet signature. If the wallet has no SOL, tap **Get devnet SOL for the fee**. The Steward API sends 0.01 devnet SOL, because the public faucets answered HTTP 410 on 7 Dec 2026. A missing `.skr` name is a line of text, not a crash.
 
 0:25 Book. Quoted value next to what a sale of that size clears. On the sample book, THIN is quoted at $10,000 and would clear about $2,857. SLOW carries a ▼: harder to sell than the quote. Point at **On-chain data provided by** and the GeckoTerminal lockup, and **Data by Coingecko API**.
 

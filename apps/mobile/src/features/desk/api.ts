@@ -112,6 +112,17 @@ export function recordTranche(apiUrl: string, id: string, index: number, signatu
   })
 }
 
+export type DripResult = { wallet: string; sent: boolean; lamports: string; signature?: string; reason?: string }
+
+/** Small devnet transfer from the proxy, so a judge can pay the memo fee without leaving the app. */
+export function requestDevnetDrip(apiUrl: string, wallet: string) {
+  return request<DripResult>(`${apiUrl}/v1/devnet/drip`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ wallet }),
+  })
+}
+
 export function fetchAlerts(apiUrl: string, wallet: string) {
   return request<{ alerts: Array<{ id: string; kind: 'due' | 'blocked'; title: string; body: string; createdAt: string; runId: string }> }>(
     `${apiUrl}/v1/alerts?wallet=${wallet}`,

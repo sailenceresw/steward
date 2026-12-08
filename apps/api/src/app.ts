@@ -16,6 +16,7 @@ import { assembleRow, fixtureCatalog, fixtureRows, hourlyForPlan, PAPER_BOOK, qu
 import { type RunRecord, type Store, type TrancheState } from "./store";
 import { verifyWalletMessage } from "./verify";
 import type { GenesisResult } from "./genesis";
+import { DRIP_LAMPORTS, ENOUGH_LAMPORTS, type Dripper } from "./drip";
 import { indexSolanaPlatforms, nativeSol, parseTokenAccounts, SolanaCoinIndex, TOKEN_2022, TOKEN_PROGRAM, unpriced, type ChainHolding, type UnpricedHolding } from "./tokens";
 import { watchRows } from "./watch";
 
@@ -32,6 +33,8 @@ export type AppDeps = {
   now?: () => number;
   genesis?: (wallet: string) => Promise<GenesisResult>;
   push?: PushFn;
+  /** Devnet drip for judges. Null or missing answers 503. */
+  drip?: Dripper | null;
 };
 
 type Built = { parts: MarketParts; row: Omit<ExitRow, "quoteRank" | "exitRank" | "harderThanQuote"> };
@@ -104,6 +107,10 @@ function impactNow(run: RunRecord, size: number): { probe: number | null; impact
 export function createApp(deps: AppDeps) {
   const now = deps.now ?? Date.now;
   const billed = { wallet: "" };
+  // In memory on purpose: the free instance restarts often, and a restart only
+  // resets limits on devnet SOL, which has no value.
+  const drips = new Map<string, number>();
+  const dripDay = { day: "", sent: 0, checks: 0 };
   const coins = new SolanaCoinIndex();
   const cg = new CoinGecko({
     apiKey: deps.env.apiKey,
@@ -428,6 +435,47 @@ export function createApp(deps: AppDeps) {
           budget: budgetView(deps.store, billed.wallet, deps.env.dailyBudget, now()),
           fetchedAt: new Date(now()).toISOString(),
         });
+      }
+      if (req.method === "POST" && url.pathname === "/v1/devnet/drip") {
+        const body = await readBody(req);
+        const wallet = requireWallet(String(body.wallet ?? ""));
+        const drip = deps.drip;
+        if (!drip) return fail(503, "The devnet drip is not set up on this server. Request 1 SOL at https://faucet.solana.com instead.");
+        const t = now();
+        const day = new Date(t).toISOString().slice(0, 10);
+        if (dripDay.day !== day) Object.assign(dripDay, { day, sent: 0, checks: 0 });
+        const last = drips.get(wallet);
+        if (last !== undefined && t - last < 24 * 3_600_000) {
+          return fail(429, "This wallet already asked for a devnet drip in the last 24 hours.");
+        }
+        // Each request reaches the RPC, so the day also caps balance checks, not only sends.
+        if (dripDay.sent >= deps.env.dripDailyCap || dripDay.checks >= deps.env.dripDailyCap * 10) {
+          return fail(429, "Today's devnet drips are used up. Request 1 SOL at https://faucet.solana.com instead.");
+        }
+        // Reserve before any await, so parallel requests cannot all pass the limits at once.
+        drips.set(wallet, t);
+        dripDay.checks += 1;
+        dripDay.sent += 1;
+        let sent = false;
+        try {
+          const held = await drip.balance(wallet);
+          if (held >= ENOUGH_LAMPORTS) {
+            return json({ wallet, sent: false, lamports: held.toString(), reason: "This wallet already holds enough devnet SOL to sign a memo." });
+          }
+          if ((await drip.balance(drip.faucet)) < DRIP_LAMPORTS + 5_000n) {
+            drips.delete(wallet);
+            return fail(503, `The devnet drip wallet ${drip.faucet} is empty. Request 1 SOL at https://faucet.solana.com instead.`);
+          }
+          const signature = await drip.send(wallet, DRIP_LAMPORTS);
+          sent = true;
+          return json({ wallet, sent: true, lamports: DRIP_LAMPORTS.toString(), signature, faucet: drip.faucet });
+        } catch (err) {
+          // A failed RPC call should not lock the judge out for a day.
+          drips.delete(wallet);
+          throw err;
+        } finally {
+          if (!sent) dripDay.sent -= 1;
+        }
       }
       if (req.method === "POST" && url.pathname === "/v1/genesis/challenge") {
         const body = await readBody(req);

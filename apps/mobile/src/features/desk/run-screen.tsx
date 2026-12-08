@@ -58,7 +58,7 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
       if (/reject|declin|cancel/i.test(message)) {
         setNote('The wallet declined the signature. The tranche stays unsigned.')
       } else if (message.includes('Not enough SOL')) {
-        setNote(`${message} Use Request 1 devnet SOL on the Book tab. If the public faucets are closed, request 1 SOL at faucet.solana.com for the address on the Book tab, then tap Sign and send devnet memo once.`)
+        setNote(`${message} Tap Get devnet SOL for the fee on the Book tab, then tap Sign and send devnet memo once. If that fails too, request 1 SOL at faucet.solana.com for the address on the Book tab.`)
       } else {
         setNote(message)
       }

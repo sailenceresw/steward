@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { createApp } from "./app";
 import type { FetchLike } from "./coingecko";
 import { readEnv } from "./env";
+import { devnetDripper } from "./drip";
 import { checkGenesis } from "./genesis";
 import { fileStore } from "./store";
 
@@ -60,12 +61,17 @@ async function pushExpo(token: string, title: string, body: string, accessToken:
 
 loadEnvFile();
 const env = readEnv();
+const drip = await devnetDripper(env.devnetFaucetSecret, env.devnetRpc).catch((err) => {
+  console.error(`Devnet drip off: ${err instanceof Error ? err.message : err}`);
+  return null;
+});
 const app = createApp({
   env,
   store: fileStore(resolve(process.cwd(), env.dataFile)),
   fetch: nodeFetch,
   genesis: (wallet) => checkGenesis(wallet, env.mainnetRpc),
   push: (token, title, body) => pushExpo(token, title, body, env.expoAccessToken),
+  drip,
 });
 
 createServer(async (req, res) => {
@@ -97,7 +103,7 @@ createServer(async (req, res) => {
     res.end(JSON.stringify({ error: err instanceof Error ? err.message : "proxy error" }));
   }
 }).listen(env.port, "0.0.0.0", () => {
-  console.log(`Steward proxy on 0.0.0.0:${env.port} (CoinGecko ${env.apiKey ? "configured" : "missing key, sample book"})`);
+  console.log(`Steward proxy on 0.0.0.0:${env.port} (CoinGecko ${env.apiKey ? "configured" : "missing key, sample book"}; devnet drip ${drip ? drip.faucet : "off"})`);
 });
 
 if (env.pollMs > 0) {
