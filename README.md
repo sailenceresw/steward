@@ -22,7 +22,7 @@ Steward is an exit desk for long-tail Solana tokens. For each token in a wallet 
 
 ## Run the backend
 
-The phone talks to `apps/api`. The CoinGecko key stays there. A [Render](https://render.com) blueprint is in [`render.yaml`](render.yaml): web service `steward-api`, Node, Frankfurt, free plan, health check `GET /health`.
+The phone talks to `apps/api`. The hosted API is https://steward-api-avmj.onrender.com (`GET /health`). The CoinGecko key lives only as a Render secret. It is not in the repo, the APK, or the client. A [Render](https://render.com) blueprint is in [`render.yaml`](render.yaml): web service `steward-api`, Node, Frankfurt, free plan, health check `GET /health`.
 
 ```bash
 npm ci --include=dev --prefix packages/desk
@@ -32,7 +32,7 @@ npm start --prefix apps/api
 
 The process listens on `0.0.0.0` and `PORT` (8787 locally, Render's port in production). Without a key, `GET /health` returns `{ "ok": true }` and the sample book still loads. A historical price returns 503 and names `COINGECKO_API_KEY`. On Render the JSON store is `/tmp/steward-pocket.json`. That disk is wiped when the free instance sleeps.
 
-In the Render dashboard: **New → Blueprint**, connect this repo, and apply `render.yaml`. Render then asks for `COINGECKO_API_KEY`. Paste the Analyst or demo key there. Do not commit it. A demo key also needs `COINGECKO_API_BASE=https://api.coingecko.com/api/v3` and `COINGECKO_KEY_HEADER=x-cg-demo-api-key` changed on that service. `JUPITER_API_KEY` and `EXPO_ACCESS_TOKEN` can stay empty. After the service is live, set `EXPO_PUBLIC_STEWARD_API_URL` to its `https://…onrender.com` URL and rebuild the APK. The phone's Settings screen can still override that URL.
+The service is already deployed from `cursor/render-deploy-4914`. `COINGECKO_API_KEY` is set in the Render dashboard only. Do not commit it. A demo key also needs `COINGECKO_API_BASE=https://api.coingecko.com/api/v3` and `COINGECKO_KEY_HEADER=x-cg-demo-api-key` on that service. `JUPITER_API_KEY` and `EXPO_ACCESS_TOKEN` can stay empty. Release builds bake in `EXPO_PUBLIC_STEWARD_API_URL=https://steward-api-avmj.onrender.com`. Local dev leaves that unset and uses `http://10.0.2.2:8787`. The phone's Settings screen can still override the URL. A free Render instance sleeps; the app waits up to 70 seconds and shows **Waking up the server…**. A GitHub Action pings `/health` every 10 minutes once that workflow is on `main`.
 
 ## How CoinGecko API is used
 

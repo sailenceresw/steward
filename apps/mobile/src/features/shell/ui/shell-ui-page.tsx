@@ -1,6 +1,7 @@
-import { ScrollView, View } from 'react-native'
+import { ScrollView, Text, View } from 'react-native'
 import type { PropsWithChildren } from 'react'
 import { cn } from 'heroui-native/utils'
+import { useApiWaking } from '@/features/desk/api'
 
 type ShellUiPageProps = PropsWithChildren<{
   centered?: boolean
@@ -9,6 +10,7 @@ type ShellUiPageProps = PropsWithChildren<{
 }>
 
 export function ShellUiPage({ centered, contentClassName, contentContainerClassName, children }: ShellUiPageProps) {
+  const waking = useApiWaking()
   return (
     <ScrollView
       className="flex-1 bg-white dark:bg-black"
@@ -22,7 +24,12 @@ export function ShellUiPage({ centered, contentClassName, contentContainerClassN
       )}
       contentInsetAdjustmentBehavior="automatic"
     >
-      <View className={cn('gap-6', contentClassName)}>{children}</View>
+      <View className={cn('gap-6', contentClassName)}>
+        {waking ? (
+          <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">Waking up the server…</Text>
+        ) : null}
+        {children}
+      </View>
     </ScrollView>
   )
 }

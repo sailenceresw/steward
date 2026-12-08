@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import type { BookResponse, GuardOutcome, RunView, SignRequest, TokenResponse } from '@/features/desk/types'
 
 export class ApiError extends Error {
@@ -9,16 +10,56 @@ export class ApiError extends Error {
   }
 }
 
+/** Render's free instance sleeps. The first request can take about a minute. */
+const WAKE_AFTER_MS = 3_000
+const REQUEST_TIMEOUT_MS = 70_000
+const wakeListeners = new Set<() => void>()
+let slowRequests = 0
+
+function setSlow(delta: number) {
+  const before = slowRequests > 0
+  slowRequests = Math.max(0, slowRequests + delta)
+  if (before !== slowRequests > 0) {
+    for (const listener of wakeListeners) listener()
+  }
+}
+
+/** True while a proxy call has been waiting long enough to be a cold start. */
+export function useApiWaking(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      wakeListeners.add(listener)
+      return () => wakeListeners.delete(listener)
+    },
+    () => slowRequests > 0,
+    () => false,
+  )
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const controller = new AbortController()
+  const kill = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  let markedSlow = false
+  const slow = setTimeout(() => {
+    markedSlow = true
+    setSlow(1)
+  }, WAKE_AFTER_MS)
   let res: Response
   try {
-    res = await fetch(url, init)
+    res = await fetch(url, { ...init, signal: controller.signal })
   } catch (err) {
     const raw = err instanceof Error ? err.message : ''
     if (/malformed|unknown protocol|invalid url/i.test(raw)) {
       throw new ApiError('That proxy URL is not valid. Open Settings and set the proxy again.', 0)
     }
+    if (controller.signal.aborted) {
+      throw new ApiError('The server is still waking up. Wait a moment and try again.', 0)
+    }
     throw new ApiError('The proxy did not answer. Open Settings and check the proxy URL.', 0)
+  } finally {
+    clearTimeout(kill)
+    clearTimeout(slow)
+    if (markedSlow) setSlow(-1)
   }
   const body = (await res.json().catch(() => null)) as { error?: string } | null
   if (!res.ok) throw new ApiError(body?.error || `Proxy ${res.status}`, res.status)
