@@ -318,6 +318,45 @@ describe("devnet drip", () => {
     expect((await post(app, "/v1/devnet/drip", { wallet: wallet().address })).status).toBe(429);
   });
 
+  it("lets only one of several parallel requests from a wallet through", async () => {
+    const f = fakeDrip();
+    const { app } = appFor({ drip: f.drip });
+    const judge = wallet().address;
+    const results = await Promise.all([1, 2, 3, 4, 5].map(() => post(app, "/v1/devnet/drip", { wallet: judge })));
+    expect(results.map((r) => r.status).sort()).toEqual([200, 429, 429, 429, 429]);
+    expect(f.sent).toHaveLength(1);
+  });
+
+  it("holds the daily cap when many wallets ask at once", async () => {
+    const f = fakeDrip();
+    const { app } = appFor({ drip: f.drip, dripCap: 2 });
+    const results = await Promise.all([1, 2, 3, 4, 5].map(() => post(app, "/v1/devnet/drip", { wallet: wallet().address })));
+    expect(results.filter((r) => r.status === 200)).toHaveLength(2);
+    expect(f.sent).toHaveLength(2);
+  });
+
+  it("answers an already funded wallet once a day, then 429", async () => {
+    const judge = wallet().address;
+    const f = fakeDrip({ [judge]: 2_000_000n });
+    let checks = 0;
+    const counted: Dripper = { ...f.drip, balance: async (o) => { checks += 1; return f.drip.balance(o); } };
+    const { app } = appFor({ drip: counted });
+    expect((await post(app, "/v1/devnet/drip", { wallet: judge })).status).toBe(200);
+    expect((await post(app, "/v1/devnet/drip", { wallet: judge })).status).toBe(429);
+    expect(checks).toBe(1);
+  });
+
+  it("lets a wallet try again after an RPC failure", async () => {
+    const f = fakeDrip();
+    let fail = true;
+    const flaky: Dripper = { ...f.drip, send: async (o, l) => { if (fail) throw new Error("rpc down"); return f.drip.send(o, l); } };
+    const { app } = appFor({ drip: flaky });
+    const judge = wallet().address;
+    expect((await post(app, "/v1/devnet/drip", { wallet: judge })).status).toBeGreaterThanOrEqual(500);
+    fail = false;
+    expect((await post(app, "/v1/devnet/drip", { wallet: judge })).status).toBe(200);
+  });
+
   it("names the faucet wallet when it runs dry", async () => {
     const f = fakeDrip();
     const empty: Dripper = { ...f.drip, balance: async (owner) => (owner === f.faucet ? 0n : 0n) };

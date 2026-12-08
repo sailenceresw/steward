@@ -2,7 +2,7 @@ import nacl from "tweetnacl";
 import bs58 from "bs58";
 import { address, blockhash, createKeyPairSignerFromBytes, getBase64EncodedWireTransaction, getSignatureFromTransaction } from "@solana/kit";
 import { describe, expect, it } from "vitest";
-import { buildDripTransaction, devnetDripper, parseSecret, transferData } from "./drip";
+import { assertDevnet, buildDripTransaction, DEVNET_GENESIS, devnetDripper, parseSecret, transferData } from "./drip";
 
 describe("drip helpers", () => {
   it("encodes a System Program transfer", () => {
@@ -33,6 +33,12 @@ describe("drip helpers", () => {
     });
     expect(getSignatureFromTransaction(tx)).toMatch(/^[1-9A-HJ-NP-Za-km-z]{80,90}$/);
     expect(getBase64EncodedWireTransaction(tx).length).toBeGreaterThan(100);
+  });
+
+  it("refuses any cluster other than devnet", async () => {
+    await expect(assertDevnet(async () => DEVNET_GENESIS)).resolves.toBeUndefined();
+    // Mainnet beta genesis hash.
+    await expect(assertDevnet(async () => "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d")).rejects.toThrow(/not devnet/);
   });
 
   it("stays off without a secret", async () => {

@@ -30,6 +30,14 @@ export const DRIP_LAMPORTS = 10_000_000n;
 export const ENOUGH_LAMPORTS = 1_000_000n;
 
 const SYSTEM_PROGRAM = address("11111111111111111111111111111111");
+/** Genesis hash of Solana devnet. The drip refuses to start on any other cluster. */
+export const DEVNET_GENESIS = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG";
+
+/** Throws unless the RPC is devnet, so a mixed-up URL can never make this route spend mainnet SOL. */
+export async function assertDevnet(getGenesisHash: () => Promise<string>): Promise<void> {
+  const hash = await getGenesisHash();
+  if (hash !== DEVNET_GENESIS) throw new Error(`DEVNET_RPC_URL is not devnet (genesis ${hash}). The drip stays off.`);
+}
 
 export type Dripper = {
   /** Public key of the faucet, so the docs and the error text can name it. */
@@ -89,6 +97,7 @@ export async function devnetDripper(secret: string, rpcUrl: string): Promise<Dri
   if (!secret.trim()) return null;
   const signer = await createKeyPairSignerFromBytes(parseSecret(secret));
   const rpc = createSolanaRpc(rpcUrl);
+  await assertDevnet(async () => String(await rpc.getGenesisHash().send()));
   return {
     faucet: signer.address,
     async balance(owner) {
