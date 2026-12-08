@@ -1,0 +1,9 @@
+{
+  "name": "steward-devnet-harness",
+  "private": true,
+  "type": "module",
+  "description": "Signs and sends the app's own devnet transactions with a throwaway keypair instead of Mobile Wallet Adapter.",
+  "scripts": { "memo": "tsx run.ts memo", "dust": "tsx run.ts dust", "close": "tsx run.ts close", "e2e": "tsx run.ts e2e" },
+  "dependencies": { "@solana-program/memo": "^0.15.0", "@solana/kit": "^8.5.0" },
+  "devDependencies": { "tsx": "^4.20.0", "typescript": "5.9.3" }
+}
