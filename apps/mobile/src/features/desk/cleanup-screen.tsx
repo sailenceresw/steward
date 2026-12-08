@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 import { fetchWatch } from '@/features/desk/api'
-import { closeDust, createDemoDust, fetchMintDecimals, fetchTokenAccounts, parseDustAccount, type DustRow } from '@/features/desk/cleanup-tx'
+import { closeDust, createDemoDust, fetchMintDecimals, fetchTokenAccountRent, fetchTokenAccounts, parseDustAccount, type DustRow } from '@/features/desk/cleanup-tx'
 import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
 import { useDesk } from '@/features/desk/use-desk'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
@@ -24,15 +24,16 @@ export function CleanupScreen() {
       const url = RPC[desk.cluster]
       const accounts = await fetchTokenAccounts(url, desk.account.address)
       const mints = [...new Set(accounts.map((account) => parseDustAccount(account.pubkey, account.data, account.program, null, 0)?.mint).filter((mint): mint is string => !!mint))]
-      const [prices, decimals] = await Promise.all([
+      const [prices, decimals, rent165] = await Promise.all([
         mints.length ? fetchWatch(desk.apiUrl, mints).catch(() => ({ rows: [] as Array<{ mint: string; priceUsd: number | null }> })) : Promise.resolve({ rows: [] as Array<{ mint: string; priceUsd: number | null }> }),
         fetchMintDecimals(url, mints),
+        fetchTokenAccountRent(url),
       ])
       const next = accounts
         .map((account) => {
           const mint = parseDustAccount(account.pubkey, account.data, account.program, null, 0)?.mint
           const quote = prices.rows.find((row) => row.mint === mint)
-          return parseDustAccount(account.pubkey, account.data, account.program, quote?.priceUsd ?? null, mint ? decimals[mint] ?? 0 : 0)
+          return parseDustAccount(account.pubkey, account.data, account.program, quote?.priceUsd ?? null, mint ? decimals[mint] ?? 0 : 0, rent165)
         })
         .filter((row): row is DustRow => !!row)
       setRows(next)
@@ -88,7 +89,7 @@ export function CleanupScreen() {
     <ShellUiPage contentContainerClassName="pb-8">
       <ModeBanner label="DUST ONLY UNLESS YOU CONFIRM" note="Empty accounts and balances under $0.05 can be burned and closed. Token-2022 accounts with extensions are skipped, because a close would fail. Frozen accounts are skipped too." />
       <Text className="text-3xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">Clean up</Text>
-      <Text className="text-base leading-6 text-[#6F6558] dark:text-[#A39888]">Closing an empty account returns about 0.002 SOL of rent. Up to four accounts go in one transaction.</Text>
+      <Text className="text-base leading-6 text-[#6F6558] dark:text-[#A39888]">Closing an empty account returns the rent it holds (about 0.002 SOL on mainnet, less on devnet). Up to four accounts go in one transaction.</Text>
       {!desk.account ? <Text className="text-base text-[#1C1916] dark:text-[#F4EFE6]">Connect a wallet on the Book tab.</Text> : null}
       <DeskButton disabled={busy || !desk.account} label={busy ? 'Working…' : 'Read token accounts'} onPress={() => void load()} />
       {desk.cluster === 'devnet' ? <DeskButton disabled={busy || !desk.account} label="Create one demo dust account" onPress={() => void demo()} tone="ghost" /> : null}
