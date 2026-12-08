@@ -132,6 +132,7 @@ export type WatchRow = {
   name: string
   priced: boolean
   priceUsd: number | null
+  change1hPct: number | null
   change24hPct: number | null
   reserveUsd: number | null
   volumeH1Usd: number | null

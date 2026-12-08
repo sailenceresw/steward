@@ -7,7 +7,7 @@ Steward is an exit desk for long-tail Solana tokens. For each token in a wallet 
 - **Native Seeker app:** `apps/mobile` (Expo, Mobile Wallet Adapter). This is the Seeker Mobile Apps track entry. Setup, CoinGecko use, and Solana Mobile use are in [docs/SEEKER.md](docs/SEEKER.md). The demo story is [docs/DEMO.md](docs/DEMO.md). The proxy is `apps/api`. Phone exit math is `packages/desk` until it imports `@steward/core`.
 
 - **Live demo:** https://steward-sigma-lemon.vercel.app (paper mode)
-- **Demo video (under 3 minutes):** placeholder. The link is not recorded yet. The script and the `DEMO_VIDEO_URL` slot are in [docs/DEMO.md](docs/DEMO.md).
+- **Demo video:** <link coming>
 - Built for the Long Tail hackathon (Coingecko x Superteam). The judged phone entry is the Seeker Mobile Apps track. Submission text: [docs/SUBMISSION.md](docs/SUBMISSION.md) · video script: [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md) · speaking script: [docs/DEMO.md](docs/DEMO.md)
 
 **Seeker APK:** [v0.1.0 arm64 release](https://github.com/sailenceresw/steward/releases/tag/v0.1.0) · [download app-release.apk](https://github.com/sailenceresw/steward/releases/download/v0.1.0/app-release.apk) (53,446,739 bytes, arm64-v8a, debug-signed so a judge can install it). Devnet signs a memo per sale. Mainnet signs a Jupiter swap. The phone needs this API running, with `COINGECKO_API_KEY` set on the server.
@@ -30,7 +30,7 @@ npm ci --prefix apps/api
 npm start --prefix apps/api
 ```
 
-The process listens on `0.0.0.0` and `PORT` (8787 locally, Render's port in production). Without a key, `GET /health` returns `{ "ok": true }` and the sample book still loads. A historical price returns 503 and names `COINGECKO_API_KEY`. On Render the JSON store is `/tmp/steward-pocket.json`. That disk is wiped when the free instance sleeps.
+The process listens on `0.0.0.0` and `PORT` (8787 locally, Render's port in production). Without a key, `GET /health` returns `{ "ok": true }` and the sample book still loads. A historical price returns 503 and names `COINGECKO_API_KEY`. On Render the JSON store is `/tmp/steward-pocket.json`. A missing or unreadable file starts an empty store instead of crashing. Runs and alerts kept only in that file reset when the free instance restarts or sleeps.
 
 The service is already deployed from `cursor/render-deploy-4914`. `COINGECKO_API_KEY` is set in the Render dashboard only. Do not commit it. A demo key also needs `COINGECKO_API_BASE=https://api.coingecko.com/api/v3` and `COINGECKO_KEY_HEADER=x-cg-demo-api-key` on that service. `JUPITER_API_KEY` and `EXPO_ACCESS_TOKEN` can stay empty. Release builds bake in `EXPO_PUBLIC_STEWARD_API_URL=https://steward-api-avmj.onrender.com`. Local dev leaves that unset and uses `http://10.0.2.2:8787`. The phone's Settings screen can still override the URL. A free Render instance sleeps; the app waits up to 70 seconds and shows **Waking up the server…**. A GitHub Action pings `/health` every 10 minutes once that workflow is on `main`.
 

@@ -91,6 +91,11 @@ describe("proxy", () => {
     const thin = body.rows[0];
     expect(thin.symbol).toBe("THIN");
     expect(thin.lpRemovedPct).toBeGreaterThan(15);
+    const token = await app.handle(new Request(`http://pocket.test/v1/tokens/${thin.mint}?wallet=wallet&mode=judge`));
+    expect(token.status).toBe(200);
+    const bodyToken = await token.json();
+    expect(bodyToken.row.priceChange1hPct).toBe(-8);
+    expect(bodyToken.row.priceChange24hPct).toBe(-22);
     expect(thin.source).toBe("fixture");
   });
 

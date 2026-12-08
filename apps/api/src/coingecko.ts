@@ -25,6 +25,7 @@ export type PoolSnap = {
   reserveUsd: number;
   volumeH1Usd: number;
   volumeH24Usd: number;
+  change1hPct?: number | null;
   change24hPct?: number | null;
 };
 
@@ -63,12 +64,14 @@ export function mapPools(json: any, mint: string): PoolSnap[] {
       reserveUsd: num(a.reserve_in_usd) || 0,
       volumeH1Usd: num(a.volume_usd?.h1) || 0,
       volumeH24Usd: num(a.volume_usd?.h24) || 0,
+      change1hPct: Number.isFinite(num(a.price_change_percentage?.h1)) ? num(a.price_change_percentage?.h1) : null,
       change24hPct: Number.isFinite(num(a.price_change_percentage?.h24)) ? num(a.price_change_percentage?.h24) : null,
     };
   });
+  // The token's main pool is the deepest book. Volume is only the tie-break.
   return pools
     .filter((p) => p.address && p.priceUsd > 0)
-    .sort((x, y) => y.volumeH24Usd - x.volumeH24Usd || y.reserveUsd - x.reserveUsd);
+    .sort((x, y) => y.reserveUsd - x.reserveUsd || y.volumeH24Usd - x.volumeH24Usd);
 }
 
 export function mapOhlcv(json: any): Candle[] {

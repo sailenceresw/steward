@@ -36,6 +36,9 @@ export type ExitRow = {
   reserveUsd: number | null;
   volumeH1Usd: number | null;
   volumeH24Usd: number | null;
+  /** CoinGecko pool price change, percent. Null when the pool payload did not include it. */
+  priceChange1hPct?: number | null;
+  priceChange24hPct?: number | null;
   poolAddress: string | null;
   holder: HolderRace | null;
   lpRemovedPct: number | null;

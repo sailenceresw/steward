@@ -41,7 +41,7 @@ export async function checkWatchAlerts(options?: { force?: boolean }): Promise<W
         holderSharePct: null,
         largestTradeUsd: null,
         lpRemovedPct: row.lpRemovedPct,
-        priceChange1hPct: null,
+        priceChange1hPct: row.change1hPct,
         priceChange24hPct: row.change24hPct,
         reserveUsd: row.reserveUsd,
         volumeH1Usd: row.volumeH1Usd,

@@ -3,6 +3,7 @@ import { createApp } from "./app";
 import type { FetchLike } from "./coingecko";
 import { readEnv } from "./env";
 import { memoryStore } from "./store";
+import { mapPools } from "./coingecko";
 import { indexSolanaPlatforms, nativeSol, parseTokenAccounts, SolanaCoinIndex, unpriced } from "./tokens";
 
 const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -17,6 +18,45 @@ const WALLET = "51yZyDSnec4xnUv7XLRVYcDyV4x3wUtzrDcRaYbmQU5j";
 function account(mint: string, ui: string, decimals: number) {
   return { account: { data: { parsed: { info: { mint, tokenAmount: { uiAmountString: ui, decimals, amount: "1" } } } } } };
 }
+
+describe("pool choice", () => {
+  it("picks the deepest pool and keeps the 1h and 24h price changes", () => {
+    const mint = "Mint111111111111111111111111111111111111";
+    const pools = mapPools(
+      {
+        data: [
+          {
+            attributes: {
+              address: "busy",
+              name: "BUSY",
+              reserve_in_usd: "1000",
+              volume_usd: { h1: "5000", h24: "90000" },
+              base_token_price_usd: "1",
+              price_change_percentage: { h1: "-3", h24: "4" },
+            },
+            relationships: { base_token: { data: { id: `solana_${mint}` } }, dex: { data: { id: "raydium" } } },
+          },
+          {
+            attributes: {
+              address: "deep",
+              name: "DEEP",
+              reserve_in_usd: "50000",
+              volume_usd: { h1: "10", h24: "100" },
+              base_token_price_usd: "2",
+              price_change_percentage: { h1: "-8", h24: "-22" },
+            },
+            relationships: { base_token: { data: { id: `solana_${mint}` } }, dex: { data: { id: "orca" } } },
+          },
+        ],
+      },
+      mint,
+    );
+    expect(pools[0]?.address).toBe("deep");
+    expect(pools[0]?.change1hPct).toBe(-8);
+    expect(pools[0]?.change24hPct).toBe(-22);
+    expect(pools[1]?.address).toBe("busy");
+  });
+});
 
 describe("token coverage", () => {
   it("indexes listed Solana mints and leaves unknown ones out", async () => {
