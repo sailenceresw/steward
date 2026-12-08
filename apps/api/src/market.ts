@@ -62,6 +62,8 @@ export function assembleRow(parts: MarketParts): Omit<ExitRow, "quoteRank" | "ex
     reserveUsd: parts.pool?.reserveUsd ?? null,
     volumeH1Usd: parts.pool?.volumeH1Usd ?? null,
     volumeH24Usd: parts.pool?.volumeH24Usd ?? null,
+    priceChange1hPct: parts.pool?.change1hPct ?? null,
+    priceChange24hPct: parts.pool?.change24hPct ?? null,
     poolAddress: parts.pool?.address ?? null,
     holder: race,
     lpRemovedPct: lp,
@@ -115,7 +117,7 @@ export function fixtureCatalog(): MarketParts[] {
     mint: "ThinMint111111111111111111111111111111111",
     meta: { symbol: "THIN", name: "Thin Pool", decimals: 6, mintAuthority: "still-set", freezeAuthority: null, honeypot: "false" },
     balanceTokens: 1_000_000,
-    pool: { address: "thin-pool", name: "THIN/SOL", dex: "orca", priceUsd: 0.01, reserveUsd: 8_000, volumeH1Usd: 80, volumeH24Usd: 2_000 },
+    pool: { address: "thin-pool", name: "THIN/SOL", dex: "orca", priceUsd: 0.01, reserveUsd: 8_000, volumeH1Usd: 80, volumeH24Usd: 2_000, change1hPct: -8, change24hPct: -22 },
     candles: thinCandles,
     holders: [
       { address: "whale", label: null, amount: 4_000_000, percentage: 18 },

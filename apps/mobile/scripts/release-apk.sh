@@ -5,6 +5,9 @@
 # installs without a private upload key. Do not ship that key to the dApp Store.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Release bundles bake this in. Local `expo start` does not run this script, so dev stays on
+# http://10.0.2.2:8787 unless EXPO_PUBLIC_STEWARD_API_URL is already set. Settings can still override.
+export EXPO_PUBLIC_STEWARD_API_URL="${EXPO_PUBLIC_STEWARD_API_URL:-https://steward-api-avmj.onrender.com}"
 if [[ ! -d android ]]; then
   npx expo prebuild -p android --no-install
 fi

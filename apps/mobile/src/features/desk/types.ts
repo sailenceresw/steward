@@ -22,6 +22,8 @@ export type ExitRow = {
   reserveUsd: number | null
   volumeH1Usd: number | null
   volumeH24Usd: number | null
+  priceChange1hPct?: number | null
+  priceChange24hPct?: number | null
   poolAddress: string | null
   holder: HolderRace | null
   lpRemovedPct: number | null

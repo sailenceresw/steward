@@ -14,6 +14,8 @@ export type RowInput = {
   reserveUsd: number | null;
   volumeH1Usd: number | null;
   volumeH24Usd: number | null;
+  priceChange1hPct?: number | null;
+  priceChange24hPct?: number | null;
   poolAddress: string | null;
   holder: HolderRace | null;
   lpRemovedPct: number | null;
@@ -61,6 +63,8 @@ export function buildExitRow(input: RowInput): Omit<ExitRow, "quoteRank" | "exit
     reserveUsd: input.reserveUsd,
     volumeH1Usd: input.volumeH1Usd,
     volumeH24Usd: input.volumeH24Usd,
+    priceChange1hPct: input.priceChange1hPct ?? null,
+    priceChange24hPct: input.priceChange24hPct ?? null,
     poolAddress: input.poolAddress,
     holder: input.holder,
     lpRemovedPct: input.lpRemovedPct,

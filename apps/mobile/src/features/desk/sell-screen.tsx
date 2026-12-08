@@ -1,4 +1,4 @@
-import { ImpactCurve, allowanceSentence, bedAndBreakfastWarning, compareLadder, disposeFromPool, estimateCgt, paperQuotes, priceLadder, sameDayWarning, type CostPool } from '@steward-pocket/desk'
+import { allowanceSentence, bedAndBreakfastWarning, compareLadder, disposeFromPool, estimateCgt, priceLadder, sameDayWarning, type CostPool } from '@steward-pocket/desk'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
@@ -43,8 +43,11 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
   let compared: ReturnType<typeof compareLadder> | null = null
   if (total > 0 && price > 0 && reserve > 0) {
     try {
-      const curve = new ImpactCurve(paperQuotes(total, price, reserve), 'paper-reserve')
-      compared = compareLadder(curve, priceLadder(total, count, price, Number(step) || 0))
+      compared = compareLadder({
+        priceUsd: price,
+        reserveUsd: reserve,
+        chunks: priceLadder(total, count, price, Number(step) || 0),
+      })
     } catch {
       compared = null
     }
@@ -160,8 +163,8 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
       {compared ? (
         <View className="gap-2 rounded-2xl bg-[#1C1916] px-4 py-4">
           <Text className="text-base font-bold text-[#F4EFE6]">One sale would clear about ${compared.singleOutUsd.toFixed(2)}</Text>
-          <Text className="text-base text-[#F4EFE6]">Split, about ${compared.chunkOutUsd.toFixed(2)}. Estimated saving ${compared.savedUsd.toFixed(2)}.</Text>
-          <Text className="text-xs leading-5 text-[#A39888]">Each chunk is priced as if it were the only sale against the current pool. A real sequence moves the pool, so this saving is an upper bound, not a quote you are owed.</Text>
+          <Text className="text-base text-[#F4EFE6]">Back to back, the chunks clear about ${compared.chunkOutUsd.toFixed(2)}. That is the same pool, with no refill between sales.</Text>
+          <Text className="text-xs leading-5 text-[#A39888]">A fresh quote of one chunk, repeated {compared.chunks.length} times, would be about ${compared.refillRepeatUsd.toFixed(2)}. That counts only if the pool is refilled before each chunk. It is not a saving you are owed. Devnet uses the pool reserve. A mainnet sign still asks Jupiter for that chunk.</Text>
           {compared.chunks.map((chunk) => (
             <View key={chunk.index} className="gap-2 border-t border-[#3A332C] pt-3">
               <Text className="text-sm text-[#F4EFE6]">

@@ -10,6 +10,7 @@ export type WatchRow = {
   name: string;
   priced: boolean;
   priceUsd: number | null;
+  change1hPct: number | null;
   change24hPct: number | null;
   reserveUsd: number | null;
   volumeH1Usd: number | null;
@@ -34,6 +35,7 @@ function fromParts(mint: string, source: WatchRow["source"]): WatchRow {
       name: mint,
       priced: false,
       priceUsd: null,
+      change1hPct: null,
       change24hPct: null,
       reserveUsd: null,
       volumeH1Usd: null,
@@ -59,7 +61,8 @@ function fromParts(mint: string, source: WatchRow["source"]): WatchRow {
     name: row.name,
     priced: true,
     priceUsd: row.priceUsd,
-    change24hPct: null,
+    change1hPct: row.priceChange1hPct ?? null,
+    change24hPct: row.priceChange24hPct ?? null,
     reserveUsd: row.reserveUsd,
     volumeH1Usd: row.volumeH1Usd,
     volumeH24Usd: row.volumeH24Usd,
@@ -99,6 +102,7 @@ export async function watchRows(cg: CoinGecko, mints: string[]): Promise<WatchRo
       const pool = poolsBody ? (mapPools(poolsBody, mint)[0] ?? null) : null;
       let price = pool?.priceUsd ?? 0;
       let change = pool?.change24hPct ?? null;
+      const change1h = pool?.change1hPct ?? null;
       if (!(price > 0)) {
         const priceBody = await cg.get(`/onchain/simple/networks/solana/token_price/${mint}`, {}, WATCH_TTL).catch(() => null);
         const simple = Number((priceBody as { data?: { attributes?: { token_prices?: Record<string, string> } } } | null)?.data?.attributes?.token_prices?.[mint]);
@@ -111,6 +115,7 @@ export async function watchRows(cg: CoinGecko, mints: string[]): Promise<WatchRo
           name: meta.name,
           priced: false,
           priceUsd: null,
+          change1hPct: null,
           change24hPct: null,
           reserveUsd: null,
           volumeH1Usd: null,
@@ -139,6 +144,7 @@ export async function watchRows(cg: CoinGecko, mints: string[]): Promise<WatchRo
         name: meta.name,
         priced: true,
         priceUsd: price,
+        change1hPct: change1h,
         change24hPct: change,
         reserveUsd: reserve,
         volumeH1Usd: pool?.volumeH1Usd ?? null,
@@ -156,6 +162,7 @@ export async function watchRows(cg: CoinGecko, mints: string[]): Promise<WatchRo
         name: mint,
         priced: false,
         priceUsd: null,
+        change1hPct: null,
         change24hPct: null,
         reserveUsd: null,
         volumeH1Usd: null,

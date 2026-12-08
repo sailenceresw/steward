@@ -44,6 +44,95 @@ describe("cgt", () => {
     expect(estimate.taxGbp).toBeCloseTo((8_500 - 3_000) * 0.24);
   });
 
+  it("matches a same-day buy before the pool, so the gain is −£50 not £150", () => {
+    const pool = { tokens: 1_000, costGbp: 1_000 };
+    const wrong = estimateCgt({
+      proceedsGbp: 250,
+      pool,
+      tokensSold: 100,
+      gainsAlreadyGbp: 0,
+      taxableIncomeGbp: 0,
+      rate: "higher",
+      saleAt: "2026-12-07T15:00:00.000Z",
+    });
+    expect(wrong.gainGbp).toBeCloseTo(150);
+    const matched = estimateCgt({
+      proceedsGbp: 250,
+      pool,
+      tokensSold: 100,
+      gainsAlreadyGbp: 0,
+      taxableIncomeGbp: 0,
+      rate: "higher",
+      saleAt: "2026-12-07T15:00:00.000Z",
+      acquisitions: [{ at: "2026-12-07T09:00:00.000Z", tokens: 100, costGbp: 300 }],
+    });
+    expect(matched.gainGbp).toBeCloseTo(-50);
+    expect(matched.costGbp).toBeCloseTo(300);
+  });
+
+  it("matches a buy in the next 30 days before the Section 104 pool", () => {
+    const pool = { tokens: 100, costGbp: 100 };
+    const matched = estimateCgt({
+      proceedsGbp: 50,
+      pool,
+      tokensSold: 10,
+      gainsAlreadyGbp: 0,
+      taxableIncomeGbp: 0,
+      rate: "higher",
+      saleAt: "2026-12-01T12:00:00.000Z",
+      acquisitions: [{ at: "2026-12-06T12:00:00.000Z", tokens: 10, costGbp: 80 }],
+    });
+    expect(matched.gainGbp).toBeCloseTo(-30);
+    expect(matched.costGbp).toBeCloseTo(80);
+    expect(matched.warnings.join(" ")).toMatch(/30-day/);
+  });
+
+  it("keeps a Section 104-only gain of £150 when no same-day or 30-day buy is known", () => {
+    const pool = addToPool({ tokens: 0, costGbp: 0 }, 100, 100);
+    const estimate = estimateCgt({
+      proceedsGbp: 200,
+      pool,
+      tokensSold: 50,
+      gainsAlreadyGbp: 0,
+      taxableIncomeGbp: 0,
+      rate: "higher",
+      saleAt: "2026-12-07T12:00:00.000Z",
+    });
+    expect(estimate.costGbp).toBeCloseTo(50);
+    expect(estimate.gainGbp).toBeCloseTo(150);
+    expect(estimate.warnings.join(" ")).toMatch(/30 days/);
+  });
+
+  it("sets a current-year loss against the gain before the £3,000 allowance", () => {
+    const estimate = estimateCgt({
+      proceedsGbp: 3_500,
+      pool: { tokens: 1, costGbp: 0 },
+      tokensSold: 1,
+      gainsAlreadyGbp: -1_000,
+      taxableIncomeGbp: 0,
+      rate: "higher",
+    });
+    expect(estimate.gainGbp).toBeCloseTo(3_500);
+    expect(estimate.taxableGbp).toBeCloseTo(0);
+    expect(estimate.taxGbp).toBeCloseTo(0);
+  });
+
+  it("splits a gain across the basic and higher bands", () => {
+    const estimate = estimateCgt({
+      proceedsGbp: 10_000,
+      pool: { tokens: 1, costGbp: 0 },
+      tokensSold: 1,
+      gainsAlreadyGbp: 0,
+      taxableIncomeGbp: 37_000,
+      rate: "basic",
+    });
+    expect(estimate.taxableGbp).toBeCloseTo(7_000);
+    expect(estimate.basicSliceGbp).toBeCloseTo(700);
+    expect(estimate.higherSliceGbp).toBeCloseTo(6_300);
+    expect(estimate.rate).toBe("split");
+    expect(estimate.taxGbp).toBeCloseTo(700 * 0.18 + 6_300 * 0.24);
+  });
+
   it("warns on same-day buys and always mentions the 30-day rule", () => {
     expect(sameDayWarning([{ at: "2026-12-07T09:00:00.000Z" }], "2026-12-07T15:00:00.000Z")).toMatch(/Same-day/);
     expect(sameDayWarning([{ at: "2026-12-06T09:00:00.000Z" }], "2026-12-07T15:00:00.000Z")).toBeNull();
@@ -67,15 +156,20 @@ describe("alerts and ladder", () => {
     expect(draining[0]?.detail).toMatch(/23\.8%/);
   });
 
-  it("splits a sale and shows the impact saved versus one trade", () => {
+  it("prices chunks back to back on one pool, not against a fresh pool each time", () => {
     expect(splitTokens(10, 3).reduce((a, b) => a + b, 0)).toBeCloseTo(10);
-    const curve = new ImpactCurve(paperQuotes(100, 1, 8_000), "paper-reserve");
     const chunks = priceLadder(100, 4, 1, 5);
     expect(chunks).toHaveLength(4);
     expect(chunks[1]?.targetPriceUsd).toBeCloseTo(0.95);
-    const compared = compareLadder(curve, chunks);
-    expect(compared.savedUsd).toBeGreaterThan(0);
-    expect(compared.chunkOutUsd).toBeGreaterThan(compared.singleOutUsd);
+    const compared = compareLadder({ priceUsd: 1, reserveUsd: 8_000, chunks });
+    expect(compared.savedUsd).toBeCloseTo(0, 6);
+    expect(compared.chunkOutUsd).toBeCloseTo(compared.singleOutUsd, 6);
+    expect(compared.refillRepeatUsd).toBeGreaterThan(compared.chunkOutUsd);
+    const rested = compareLadder({ priceUsd: 1, reserveUsd: 8_000, chunks, gapMinutes: 60 });
+    expect(rested.chunkOutUsd).toBeGreaterThan(compared.chunkOutUsd);
+    expect(rested.chunkOutUsd).toBeLessThan(compared.refillRepeatUsd);
+    const curve = new ImpactCurve(paperQuotes(100, 1, 8_000), "paper-reserve");
+    expect(curve.proceedsUsd(100)).toBeGreaterThan(0);
   });
 
   it("does not invent a dump reason", () => {

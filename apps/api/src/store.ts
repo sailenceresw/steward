@@ -93,8 +93,13 @@ export function fileStore(file: string): Store {
   };
   let db = load();
   const save = () => {
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify(db));
+    try {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, JSON.stringify(db));
+    } catch (err) {
+      // A free Render disk disappears on restart. Keep serving from memory if the write fails.
+      console.error(`Steward store was not written (${file}): ${err instanceof Error ? err.message : "write failed"}`);
+    }
   };
   return {
     read: () => db,

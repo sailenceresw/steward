@@ -1,11 +1,19 @@
 /**
  * UK Capital Gains Tax preview for a crypto disposal.
+ * Share matching follows HMRC's Cryptoassets Manual, CRYPTO22200:
+ * https://www.gov.uk/hmrc-internal-manuals/cryptoassets-manual/crypto22200
+ * and the order in CRYPTO22250 (same day, then the 30 days after the disposal, then the Section 104 pool):
+ * https://www.gov.uk/hmrc-internal-manuals/cryptoassets-manual/crypto22250
  * Figures checked against GOV.UK on 7 Dec 2026:
  * - Annual exempt amount £3,000 for 2024/25, 2025/26 and 2026/27
  *   (https://www.gov.uk/guidance/capital-gains-tax-rates-and-allowances, updated 13 Apr 2026).
  * - Individual rates 18% and 24% from 30 Oct 2024, and still from 6 Apr 2026
  *   (https://www.gov.uk/capital-gains-tax/rates).
  * - Basic rate band £37,700 in the 2026/27 worked example on that page.
+ * Current-year losses are set against gains before the annual exempt amount (TCGA 1992).
+ * They are not floored away. Losses brought into this estimate are current-year losses, so they
+ * reduce the gain even when that leaves some of the £3,000 unused. Brought-forward losses, which
+ * HMRC will not let you use below the exempt amount, are not applied here.
  * This is an estimate. It is not tax advice and it does not file anything.
  */
 
@@ -82,20 +90,125 @@ export function bedAndBreakfastWarning(): string {
   return "30-day rule: if you buy this token again within 30 days of the sale, HMRC matches that later buy to this sale instead of the Section 104 pool. This preview cannot see a buy that has not happened."
 }
 
+export type Acquisition = { at: string; tokens: number; costGbp: number }
+
+/** Whole UTC days from the sale date to the buy date. Same calendar day is 0. */
+export function daysAfterSale(saleAt: string, buyAt: string): number | null {
+  const sale = Date.parse(`${saleAt.slice(0, 10)}T00:00:00.000Z`)
+  const buy = Date.parse(`${buyAt.slice(0, 10)}T00:00:00.000Z`)
+  if (!Number.isFinite(sale) || !Number.isFinite(buy)) return null
+  return Math.round((buy - sale) / 86_400_000)
+}
+
+export type ShareMatch = {
+  gainGbp: number
+  costGbp: number
+  remaining: CostPool
+  /** Tokens matched to buys on the disposal day. */
+  sameDayTokens: number
+  /** Tokens matched to buys in the 30 days after the disposal. */
+  bedAndBreakfastTokens: number
+  /** Tokens matched to the Section 104 pool. */
+  poolTokens: number
+  warnings: string[]
+}
+
+/**
+ * HMRC order for one disposal (CRYPTO22250): same-day acquisitions, then acquisitions in the
+ * following 30 days, then the Section 104 pool. Same-day buys are pooled together. Later buys
+ * are taken in date order. A buy before the sale day stays in the Section 104 pool the caller passes in.
+ */
+export function matchShares(input: {
+  pool: CostPool
+  tokensSold: number
+  proceedsGbp: number
+  saleAt: string
+  acquisitions?: Acquisition[]
+}): ShareMatch {
+  const sell = Math.max(0, input.tokensSold)
+  const lots = (input.acquisitions ?? []).filter((lot) => lot.tokens > 0 && lot.costGbp >= 0)
+  const sameDay = lots.filter((lot) => daysAfterSale(input.saleAt, lot.at) === 0)
+  const nextThirty = lots
+    .filter((lot) => {
+      const days = daysAfterSale(input.saleAt, lot.at)
+      return days !== null && days >= 1 && days <= 30
+    })
+    .sort((a, b) => a.at.localeCompare(b.at))
+
+  let left = sell
+  let cost = 0
+  const take = (tokens: number, costGbp: number) => {
+    const used = Math.min(left, tokens)
+    if (used <= 0) return 0
+    cost += tokens > 0 ? (costGbp * used) / tokens : 0
+    left -= used
+    return used
+  }
+
+  const sameDayTokens = sameDay.reduce((sum, lot) => sum + take(lot.tokens, lot.costGbp), 0)
+  const bedAndBreakfastTokens = nextThirty.reduce((sum, lot) => sum + take(lot.tokens, lot.costGbp), 0)
+  const poolSold = Math.min(left, Math.max(0, input.pool.tokens))
+  const poolCost = input.pool.tokens > 0 ? (input.pool.costGbp * poolSold) / input.pool.tokens : 0
+  cost += poolCost
+  left -= poolSold
+  const matchedTokens = sell - left
+  const proceeds = sell > 0 ? (input.proceedsGbp * matchedTokens) / sell : 0
+  const warnings: string[] = []
+  if (sameDayTokens > 0) {
+    warnings.push("Same-day rule: tokens bought on the sale day were matched to this disposal before the Section 104 pool.")
+  }
+  if (bedAndBreakfastTokens > 0) {
+    warnings.push("30-day rule: tokens bought in the 30 days after the sale were matched to this disposal before the Section 104 pool.")
+  } else {
+    warnings.push(bedAndBreakfastWarning())
+  }
+  return {
+    gainGbp: proceeds - cost,
+    costGbp: cost,
+    remaining: {
+      tokens: Math.max(0, input.pool.tokens - poolSold),
+      costGbp: Math.max(0, input.pool.costGbp - poolCost),
+    },
+    sameDayTokens,
+    bedAndBreakfastTokens,
+    poolTokens: poolSold,
+    warnings,
+  }
+}
+
 export function estimateCgt(input: {
   proceedsGbp: number
   pool: CostPool
   tokensSold: number
-  /** Gains already realised this tax year, after losses. Negative means a loss carried into the year. */
+  /**
+   * Net gains already realised this tax year. Negative means current-year losses so far.
+   * Those losses reduce this gain before the annual exempt amount. They are not floored to zero.
+   */
   gainsAlreadyGbp: number
   /** Taxable income after the Personal Allowance. Used only when rate is "basic" so the unused basic band can be applied. */
   taxableIncomeGbp: number
   rate: "basic" | "higher"
   warnings?: string[]
+  /** Known buys. Same-day and the next 30 days are matched before the pool. Omit when none are known. */
+  acquisitions?: Acquisition[]
+  /** Disposal time. Defaults to now. Needed to place same-day and 30-day buys. */
+  saleAt?: string
 }): CgtEstimate {
-  const { gainGbp, costGbp } = disposeFromPool(input.pool, input.tokensSold, input.proceedsGbp)
-  const allowanceLeft = Math.max(0, CGT.annualExemptGbp - Math.max(0, input.gainsAlreadyGbp))
-  const taxable = gainGbp > 0 ? Math.max(0, gainGbp - allowanceLeft) : 0
+  const saleAt = input.saleAt ?? new Date().toISOString()
+  const matched = matchShares({
+    pool: input.pool,
+    tokensSold: input.tokensSold,
+    proceedsGbp: input.proceedsGbp,
+    saleAt,
+    acquisitions: input.acquisitions,
+  })
+  const { gainGbp, costGbp } = matched
+  // Current-year losses (a negative gainsAlreadyGbp) offset this gain before the £3,000 exempt amount.
+  const priorLoss = Math.max(0, -input.gainsAlreadyGbp)
+  const priorGain = Math.max(0, input.gainsAlreadyGbp)
+  const gainAfterLoss = gainGbp > 0 ? Math.max(0, gainGbp - priorLoss) : gainGbp
+  const allowanceLeft = Math.max(0, CGT.annualExemptGbp - Math.min(CGT.annualExemptGbp, priorGain))
+  const taxable = gainAfterLoss > 0 ? Math.max(0, gainAfterLoss - allowanceLeft) : 0
   let basicSlice = 0
   let higherSlice = 0
   let rate: CgtEstimate["rate"] = input.rate
@@ -108,7 +221,8 @@ export function estimateCgt(input: {
     rate = higherSlice > 0 && basicSlice > 0 ? "split" : higherSlice > 0 ? "higher" : "basic"
   }
   const tax = basicSlice * CGT.basicRate + higherSlice * CGT.higherRate
-  const fractionUnderAllowance = gainGbp <= 0 ? 1 : allowanceLeft >= gainGbp ? 1 : allowanceLeft <= 0 ? 0 : allowanceLeft / gainGbp
+  const fractionUnderAllowance = gainAfterLoss <= 0 ? 1 : allowanceLeft >= gainAfterLoss ? 1 : allowanceLeft <= 0 ? 0 : allowanceLeft / gainAfterLoss
+  const warnings = [...matched.warnings, ...(input.warnings ?? [])]
   return {
     proceedsGbp: input.proceedsGbp,
     costGbp,
@@ -120,7 +234,7 @@ export function estimateCgt(input: {
     rate,
     basicSliceGbp: basicSlice,
     higherSliceGbp: higherSlice,
-    warnings: input.warnings ?? [],
+    warnings,
   }
 }
 

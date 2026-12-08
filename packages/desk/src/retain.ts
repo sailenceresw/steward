@@ -84,24 +84,73 @@ export function priceLadder(total: number, parts: number, startPriceUsd: number,
 
 export type LadderCompare = {
   singleOutUsd: number
+  /** Sum of chunks sold back to back on one constant-product pool. Equals the one-sale figure when nothing refills the pool. */
   chunkOutUsd: number
+  /** chunkOutUsd minus the one sale. About zero with no gap. Not a saving you are owed. */
   savedUsd: number
+  /**
+   * One chunk priced on the original pool, multiplied by the number of chunks.
+   * That is what a fresh quote each time would show. It counts only if the pool refills first.
+   */
+  refillRepeatUsd: number
   chunks: Array<{ index: number; tokens: number; outUsd: number; impactBps: number; targetPriceUsd: number | null }>
 }
 
-/** Impact savings of several smaller sales versus one sale, on the same curve. Not a promise of a better price later. */
-export function compareLadder(curve: ImpactCurve, chunks: SellChunk[]): LadderCompare {
-  const total = chunks.reduce((sum, chunk) => sum + chunk.tokens, 0)
-  const rows = chunks.map((chunk) => ({
-    index: chunk.index,
-    tokens: chunk.tokens,
-    outUsd: curve.proceedsUsd(chunk.tokens),
-    impactBps: curve.impactAt(chunk.tokens),
-    targetPriceUsd: chunk.targetPriceUsd,
-  }))
+/** Constant-product sell. Token reserve grows, the USD side pays the seller. Path-independent with no fee and no refill. */
+export function constantProductSell(reserveTokens: number, reserveQuoteUsd: number, tokensIn: number): { outUsd: number; reserveTokens: number; reserveQuoteUsd: number } {
+  if (!(tokensIn > 0) || !(reserveTokens > 0) || !(reserveQuoteUsd > 0)) {
+    return { outUsd: 0, reserveTokens, reserveQuoteUsd }
+  }
+  const outUsd = (reserveQuoteUsd * tokensIn) / (reserveTokens + tokensIn)
+  return { outUsd, reserveTokens: reserveTokens + tokensIn, reserveQuoteUsd: reserveQuoteUsd - outUsd }
+}
+
+/**
+ * Several chunks against one pool.
+ * With no time gap the pool is not refilled, so the chunks clear the same as one sale.
+ * A gap of at least 60 minutes restores 25% of the reserve move before the next chunk.
+ * That is a conservative stand-in for arbitrage, not a Jupiter quote. It never restores the whole move.
+ */
+export function compareLadder(input: {
+  priceUsd: number
+  reserveUsd: number
+  chunks: SellChunk[]
+  /** Minutes between chunks. 0 means back to back. */
+  gapMinutes?: number
+}): LadderCompare {
+  const price = input.priceUsd
+  const reserveUsd = input.reserveUsd
+  const originTokens = price > 0 ? reserveUsd / 2 / price : 0
+  const originQuote = reserveUsd / 2
+  const refill = (input.gapMinutes ?? 0) >= 60 ? 0.25 : 0
+  let reserveTokens = originTokens
+  let reserveQuote = originQuote
+  const rows = input.chunks.map((chunk, index) => {
+    if (index > 0 && refill > 0) {
+      reserveTokens += (originTokens - reserveTokens) * refill
+      reserveQuote += (originQuote - reserveQuote) * refill
+    }
+    const spot = reserveTokens > 0 ? reserveQuote / reserveTokens : price
+    const sold = constantProductSell(reserveTokens, reserveQuote, chunk.tokens)
+    reserveTokens = sold.reserveTokens
+    reserveQuote = sold.reserveQuoteUsd
+    const avg = chunk.tokens > 0 ? sold.outUsd / chunk.tokens : 0
+    const impactBps = spot > 0 ? Math.max(0, 10_000 * (1 - avg / spot)) : 0
+    return {
+      index: chunk.index,
+      tokens: chunk.tokens,
+      outUsd: sold.outUsd,
+      impactBps,
+      targetPriceUsd: chunk.targetPriceUsd,
+    }
+  })
   const chunkOutUsd = rows.reduce((sum, row) => sum + row.outUsd, 0)
-  const singleOutUsd = curve.proceedsUsd(total)
-  return { singleOutUsd, chunkOutUsd, savedUsd: chunkOutUsd - singleOutUsd, chunks: rows }
+  const total = input.chunks.reduce((sum, chunk) => sum + chunk.tokens, 0)
+  const singleOutUsd = constantProductSell(originTokens, originQuote, total).outUsd
+  const first = input.chunks[0]
+  const oneChunk = first ? constantProductSell(originTokens, originQuote, first.tokens).outUsd : 0
+  const refillRepeatUsd = oneChunk * input.chunks.length
+  return { singleOutUsd, chunkOutUsd, savedUsd: chunkOutUsd - singleOutUsd, refillRepeatUsd, chunks: rows }
 }
 
 export type DumpEvidence = {

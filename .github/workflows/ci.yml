@@ -2,8 +2,17 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main]
+    branches:
+      - main
+      # A pull_request run needs GitHub to build a merge commit. It skips the run entirely
+      # while the PR conflicts with the base, which is why 0b79350 and 744c574 never started
+      # CI (no path filter and no branch filter; the workflow was active). A push to this
+      # deploy branch still runs the same jobs.
+      - cursor/render-deploy-4914
+  # gh workflow run CI --ref <branch>
+  workflow_dispatch:
 
 jobs:
   test:

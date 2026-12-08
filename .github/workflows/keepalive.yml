@@ -1,0 +1,17 @@
+# Ping the free Render instance so it stays awake during judging.
+# GitHub runs scheduled workflows only from the default branch. This file starts
+# once it is on main. PR #118 (the Render deploy) is already merged; the schedule
+# itself activates after the commit that adds this workflow is merged to main.
+name: Keep Render warm
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Curl Steward API health
+        run: curl -fsS --retry 2 --retry-all-errors --retry-delay 5 --max-time 90 https://steward-api-avmj.onrender.com/health
