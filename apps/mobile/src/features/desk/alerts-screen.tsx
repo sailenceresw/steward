@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useFocusEffect, useRouter } from 'expo-router'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, Text, View } from 'react-native'
 import { fetchAlerts, registerDevice } from '@/features/desk/api'
-import { checkWatchAlerts, type WatchNotice } from '@/features/desk/background-watch'
+import { checkWatchAlerts, notifyServerAlerts, type WatchNotice } from '@/features/desk/background-watch'
 import { when } from '@/features/desk/format'
-import { readAlerts } from '@/features/desk/local-store'
-import { ensureNotificationPermission, pushToken, scheduleTrancheNotification } from '@/features/desk/notify'
+import { readAlerts, rememberAlertWallet } from '@/features/desk/local-store'
+import { ensureNotificationPermission, pushToken } from '@/features/desk/notify'
 import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
 import { useDesk } from '@/features/desk/use-desk'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
@@ -27,6 +27,7 @@ export function AlertsScreen() {
 
   useEffect(() => {
     if (!desk.account) return
+    rememberAlertWallet(desk.account.address)
     let stop = false
     void (async () => {
       const allowed = await ensureNotificationPermission()
@@ -64,15 +65,9 @@ export function AlertsScreen() {
     }
   }
 
-  const seen = useRef(new Set<string>())
+  // The same seen list as the background check, so one alert buzzes once.
   useEffect(() => {
-    for (const alert of alerts.data?.alerts ?? []) {
-      if (seen.current.has(alert.id)) continue
-      seen.current.add(alert.id)
-      if (Date.now() - Date.parse(alert.createdAt) < 120_000) {
-        void scheduleTrancheNotification(alert.title, alert.body, new Date().toISOString(), alert.runId, alert.kind === 'due')
-      }
-    }
+    if (alerts.data) void notifyServerAlerts(alerts.data.alerts)
   }, [alerts.data])
 
   return (

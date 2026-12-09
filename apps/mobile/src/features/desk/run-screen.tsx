@@ -6,6 +6,7 @@ import { bps, usd, when } from '@/features/desk/format'
 import { scheduleTrancheNotification } from '@/features/desk/notify'
 import { signTranche } from '@/features/desk/sign-tranche'
 import { Attribution, DeskButton, GuardList, ModeBanner } from '@/features/desk/ui'
+import { WatchCard } from '@/features/desk/trigger-view'
 import { useDesk } from '@/features/desk/use-desk'
 import type { GuardOutcome } from '@/features/desk/types'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
@@ -17,6 +18,11 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
   const run = useQuery({
     queryFn: () => fetchRun(desk.apiUrl, id),
     queryKey: ['run', desk.apiUrl, id],
+    // An armed run changes on the proxy when its trigger is checked or fires.
+    refetchInterval: (query) => {
+      const watch = query.state.data?.run.watch
+      return watch && !watch.firedAt && !watch.endedAt ? 30_000 : false
+    },
   })
   const [busyIndex, setBusyIndex] = useState<number | null>(null)
   const [trail, setTrail] = useState<GuardOutcome | null>(null)
@@ -94,8 +100,10 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
           />
           <Text className="text-2xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">{data.row.symbol}</Text>
           <Text className="text-sm leading-5 text-[#6F6558] dark:text-[#A39888]">
-            Quoted {usd(data.row.quotedUsd)} · would clear {usd(data.row.realisableUsd)}. Deadline {when(data.deadline)}.
+            Quoted {usd(data.row.quotedUsd)} · would clear {usd(data.row.realisableUsd)}.{' '}
+            {data.watch && !data.watch.firedAt ? 'Watch ends' : 'Deadline'} {when(data.deadline)}.
           </Text>
+          {data.mandate.trigger && data.watch ? <WatchCard trigger={data.mandate.trigger} watch={data.watch} /> : null}
           {data.tranches.map((tranche) => (
             <View key={tranche.index} className="gap-3 rounded-2xl bg-[#1C1916] px-4 py-4">
               <Text className="text-base font-bold text-[#F4EFE6]">

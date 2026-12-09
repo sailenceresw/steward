@@ -120,3 +120,22 @@ export function readApiUrl(): string {
   const prefs = createMMKV({ id: 'steward-pocket-desk' })
   return (prefs.getString('apiUrl') || defaultApiUrl()).replace(/\/$/, '')
 }
+
+/** The wallet last used for an exit, so the background check can read its alerts without the wallet app. */
+export function readAlertWallet(): string | null {
+  return storage.getString('alertWallet') ?? null
+}
+
+export function rememberAlertWallet(address: string) {
+  storage.set('alertWallet', address)
+}
+
+/** Server alert ids already shown as a notification, newest first, capped. */
+export function readSeenAlerts(): string[] {
+  return readJson<string[]>('seenAlerts', [])
+}
+
+export function markAlertsSeen(ids: string[]) {
+  if (!ids.length) return
+  writeJson('seenAlerts', [...ids, ...readSeenAlerts().filter((id) => !ids.includes(id))].slice(0, 200))
+}
