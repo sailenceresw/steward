@@ -2,7 +2,7 @@
 
 Long Tail hackathon (Coingecko x Superteam), Seeker Mobile Apps track. The judged product is the native Android app in `apps/mobile`. The web desk below is its companion dashboard. Phone setup is in [SEEKER.md](SEEKER.md).
 
-- Seeker APK: https://github.com/sailenceresw/steward/releases/tag/v0.1.0 (arm64, debug-signed so a judge can install it)
+- Seeker APK: https://github.com/sailenceresw/steward/releases/tag/v0.1.4 (arm64, debug-signed so a judge can install it)
 - Live demo: https://steward-sigma-lemon.vercel.app (paper mode)
 - Code: https://github.com/sailenceresw/steward
 - Demo video: link added once recorded
@@ -61,6 +61,7 @@ Phantom signs every live sale; Jupiter Swap API V2 quotes and builds the swap; t
 
 ## Limits
 
+- Tested on a Redmi Note 10 Pro, a standard Android phone. Seeker testing comes as soon as we have the device.
 - Solana, Jupiter and the sell side only. Ticks every 5 minutes; held-back sales and triggers are rechecked about once an hour.
 - Backtest figures are estimates; past pool depth is assumed constant where Coingecko has no liquidity events.
 - The LP pull alarm shows "check unavailable" on a run's first sale in an untracked pool. Busy pools skip the volume concentration check.
