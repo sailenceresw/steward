@@ -238,6 +238,7 @@ npm test
 
 ## Honest limits
 
+- Tested on a Redmi Note 10 Pro, a standard Android phone. Seeker testing comes as soon as we have the device.
 - Judge-mode fills are paper. The devnet signature is a memo, `Steward|judge|<symbol>|t<index>|<size>|paper`, sent with Mobile Wallet Adapter sign-and-send. It does not move the token. The memo fee needs devnet SOL. Public RPC airdrops were closed on 7 Dec 2026, so a judge requests 1 SOL at faucet.solana.com and then taps **Sign and send devnet memo** once.
 - Jupiter quotes and swaps run on mainnet only.
 - Live wallet balances need the CoinGecko wallet endpoint and a mainnet RPC. Devnet token accounts are not priced.
