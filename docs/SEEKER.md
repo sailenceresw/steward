@@ -97,7 +97,7 @@ Secrets live only in `apps/api/.env`, which is gitignored. `apps/api/.env.exampl
 | `COINGECKO_API_KEY` | Analyst or demo key. Required for live data. |
 | `COINGECKO_API_BASE` | `https://pro-api.coingecko.com/api/v3` for a pro key. Demo keys use `https://api.coingecko.com/api/v3`. |
 | `COINGECKO_KEY_HEADER` | `x-cg-pro-api-key` or `x-cg-demo-api-key`. |
-| `POCKET_DAILY_BUDGET` | Shared CoinGecko calls per UTC day. Default 250. |
+| `POCKET_DAILY_BUDGET` | Shared CoinGecko calls per UTC day. Default 3000. |
 | `DEVNET_FAUCET_SECRET` | Devnet-only keypair for the judge drip: base58 secret or the `solana-keygen` JSON array. Empty turns the drip off. Never put a mainnet key here. |
 | `DRIP_DAILY_CAP` | Most drips per UTC day for the whole server. Default 100. |
 | `MAINNET_RPC_URL` | Used only on the proxy to read Seeker Genesis Token accounts. |
