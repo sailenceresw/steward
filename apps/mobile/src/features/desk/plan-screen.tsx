@@ -24,6 +24,14 @@ export function PlanScreen({ mint, symbol }: { mint: string; symbol?: string }) 
   const [question, setQuestion] = useState<string | null>(null)
   const [draft, setDraft] = useState<RunView | null>(null)
 
+  // A preview belongs to the rule it was read from. Editing the rule left the old plan
+  // on screen with its arm button, so the armed run could differ from what was shown.
+  function changeRule(next: string) {
+    setRule(next)
+    setDraft(null)
+    setQuestion(null)
+  }
+
   async function preview() {
     if (!desk.account) return
     setBusy(true)
@@ -91,14 +99,14 @@ export function PlanScreen({ mint, symbol }: { mint: string; symbol?: string }) 
       <TextInput
         className="min-h-24 rounded-2xl bg-[#1C1916] px-4 py-3 text-base text-[#F4EFE6]"
         multiline
-        onChangeText={setRule}
+        onChangeText={changeRule}
         placeholder="sell all within 2 hours, never lose more than 2% to impact"
         placeholderTextColor="#6F6558"
         value={rule}
       />
       <View className="gap-2">
         {EXAMPLES.map((example) => (
-          <DeskButton key={example} label={example} onPress={() => setRule(example)} tone="ghost" />
+          <DeskButton key={example} label={example} onPress={() => changeRule(example)} tone="ghost" />
         ))}
       </View>
       <DeskButton disabled={busy || !desk.account} label={busy ? 'Working…' : 'Read the rule'} onPress={preview} />
