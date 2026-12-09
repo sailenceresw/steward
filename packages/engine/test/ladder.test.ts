@@ -29,6 +29,10 @@ async function setup() {
       ],
       poolTradesRange: async () => ({ value: [] }),
       poolOhlcvHourly: async () => sourced([], src, "ohlcv_list", { label: "Hourly pool candles" }),
+      // A fired rung sells at once when its first sale falls in the current hour, which depends on the
+      // time of day. These two reads are the LP-pull and volume guards that sale calls.
+      liquidityHour: async () => ({ hour: { kind: "unavailable", reason: "no liquidity data in this test" }, values: [] }),
+      volumeHour: async () => ({ hour: { volumeH1Usd: null, medianHourlyVolumeUsd: null, traders: null, tradersMissing: "no trade data in this test" }, values: [] }),
     },
     jupiter: {
       quoteSell: async (mint: string, tokens: number) =>
