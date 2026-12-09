@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
-import { fetchWatch } from '@/features/desk/api'
+import { fetchTrending, fetchWatch } from '@/features/desk/api'
 import { checkWatchAlerts } from '@/features/desk/background-watch'
 import { pinWatch, readAlerts, readWatch, saveAlert, unpinWatch, type PriceAlert } from '@/features/desk/local-store'
 import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
@@ -10,6 +10,8 @@ import { ensureNotificationPermission } from '@/features/desk/notify'
 import { useDesk } from '@/features/desk/use-desk'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { mintFromScan } from '@/features/desk/format'
+import { TrendingList } from '@/features/desk/trending-list'
+import type { TrendingRow } from '@/features/desk/types'
 
 export function WatchScreen() {
   const desk = useDesk()
@@ -28,9 +30,27 @@ export function WatchScreen() {
     queryKey: ['watch', desk.apiUrl, items.map((item) => item.mint).join(',')],
     staleTime: 15 * 60_000,
   })
+  // One list for every phone, cached on the proxy for 10 minutes.
+  const trending = useQuery({
+    queryFn: () => fetchTrending(desk.apiUrl),
+    queryKey: ['trending', desk.apiUrl],
+    staleTime: 10 * 60_000,
+  })
+  const pinned = new Set(items.map((item) => item.mint))
 
   function refresh() {
     setItems(readWatch())
+  }
+
+  function star(row: TrendingRow) {
+    if (pinned.has(row.mint)) unpinWatch(row.mint)
+    else pinWatch(row.mint, row.symbol)
+    refresh()
+  }
+
+  async function pullToRefresh() {
+    refresh()
+    await Promise.all([trending.refetch(), items.length ? quotes.refetch() : null])
   }
 
   function add() {
@@ -74,13 +94,32 @@ export function WatchScreen() {
   }
 
   return (
-    <ShellUiPage contentContainerClassName="pb-8">
+    <ShellUiPage contentContainerClassName="pb-8" onRefresh={() => void pullToRefresh()} refreshing={trending.isRefetching}>
       <View className="gap-2">
         <Text className="text-3xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">Watchlist</Text>
         <Text className="text-base leading-6 text-[#6F6558] dark:text-[#A39888]">
           Pins stay on this phone. Prices come from the proxy, which keeps the CoinGecko key. A $100 sale against the pool is the risk score.
         </Text>
       </View>
+      <View className="gap-2">
+        <Text className="text-xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">Trending on Solana</Text>
+        <Text className="text-sm leading-5 text-[#6F6558] dark:text-[#A39888]">
+          CoinGecko on-chain trending pools, one row per token. Tap a row to see what it really sells for. Tap the star to pin it.
+        </Text>
+        {trending.isLoading ? <Text className="text-sm text-[#6F6558] dark:text-[#A39888]">Reading trending pools</Text> : null}
+        {trending.error ? <Text className="text-sm text-[#E07A5F]">{trending.error.message}</Text> : null}
+        {trending.data?.note ? <Text className="text-sm text-[#E8A54B]">{trending.data.note}</Text> : null}
+        {trending.data ? (
+          <TrendingList
+            onOpen={(row) => router.push({ pathname: '/token/[mint]', params: { mint: row.mint } })}
+            onStar={star}
+            pinned={pinned}
+            rows={trending.data.rows.slice(0, 10)}
+          />
+        ) : null}
+        {trending.data?.rows.length ? <Attribution /> : null}
+      </View>
+      <Text className="text-xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">Pinned</Text>
       <TextInput
         autoCapitalize="none"
         autoCorrect={false}

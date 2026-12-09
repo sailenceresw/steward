@@ -145,3 +145,16 @@ export type TokenResponse = {
 
 /** Hackathon kit phrase. The on-chain line next to the GeckoTerminal logo is in the attribution footer. */
 export const ATTRIBUTION = 'Data by Coingecko API'
+
+export type TrendingRow = {
+  mint: string
+  symbol: string
+  name: string
+  pool: string
+  dex: string
+  priceUsd: number
+  change1hPct: number | null
+  change24hPct: number | null
+  reserveUsd: number | null
+  volumeH24Usd: number | null
+}
