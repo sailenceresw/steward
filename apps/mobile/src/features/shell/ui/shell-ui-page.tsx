@@ -1,4 +1,4 @@
-import { ScrollView, Text, View } from 'react-native'
+import { RefreshControl, ScrollView, Text, View } from 'react-native'
 import type { PropsWithChildren } from 'react'
 import { cn } from 'heroui-native/utils'
 import { useApiWaking } from '@/features/desk/api'
@@ -7,9 +7,19 @@ type ShellUiPageProps = PropsWithChildren<{
   centered?: boolean
   contentClassName?: string
   contentContainerClassName?: string
+  /** Pull to refresh. Leave out for a page that does not refresh. */
+  onRefresh?: () => void
+  refreshing?: boolean
 }>
 
-export function ShellUiPage({ centered, contentClassName, contentContainerClassName, children }: ShellUiPageProps) {
+export function ShellUiPage({
+  centered,
+  contentClassName,
+  contentContainerClassName,
+  children,
+  onRefresh,
+  refreshing = false,
+}: ShellUiPageProps) {
   const waking = useApiWaking()
   return (
     <ScrollView
@@ -26,6 +36,11 @@ export function ShellUiPage({ centered, contentClassName, contentContainerClassN
       // With the keyboard up, a button tap should press the button. The default ("never")
       // spends the first tap closing the keyboard, so Scan, Plan and Sell needed two taps.
       keyboardShouldPersistTaps="handled"
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl onRefresh={onRefresh} refreshing={refreshing} tintColor="#E8A54B" colors={['#E8A54B']} />
+        ) : undefined
+      }
     >
       <View className={cn('gap-6', contentClassName)}>
         {waking ? (
