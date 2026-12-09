@@ -111,7 +111,7 @@ export function AlertsScreen() {
       {alerts.data?.alerts.length === 0 ? <Text className="text-base text-[#6F6558] dark:text-[#A39888]">Nothing due or blocked yet.</Text> : null}
       {alerts.data?.alerts.map((alert) => (
         <View key={alert.id} className="gap-1 rounded-2xl bg-[#1C1916] px-4 py-3">
-          <Text className="text-xs font-bold text-[#E8A54B]">{alert.kind === 'blocked' ? 'BLOCKED' : 'DUE'}</Text>
+          <Text className="text-xs font-bold text-[#E8A54B]">{alert.kind === 'blocked' ? 'BLOCKED' : alert.kind === 'fired' ? 'FIRED' : 'DUE'}</Text>
           <Text className="text-base font-semibold text-[#F4EFE6]">{alert.title}</Text>
           <Text className="text-sm leading-5 text-[#F4EFE6]">{alert.body}</Text>
           <Text className="text-xs text-[#A39888]">{when(alert.createdAt)}</Text>

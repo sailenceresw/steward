@@ -872,6 +872,8 @@ export function createApp(deps: AppDeps) {
       await send(run.wallet, `${symbol} trigger fired, no exit planned`, why, { runId: run.id, autosign: false });
       return;
     }
+    const first = fresh.tranches[0]!;
+    const dueNow = Date.parse(first.at) <= at;
     patch((r) => {
       Object.assign(r, {
         row: fresh.row,
@@ -880,7 +882,8 @@ export function createApp(deps: AppDeps) {
         decimals: fresh.decimals,
         liquidity: fresh.liquidity,
         volume: fresh.volume,
-        tranches: fresh.tranches.map((tr, i) => (i === 0 ? { ...tr, alertedDue: true } : tr)),
+        // Tranche 1 is alerted here only when it is due now. A later one gets the usual due alert at its time.
+        tranches: fresh.tranches.map((tr, i) => (i === 0 && dueNow ? { ...tr, alertedDue: true } : tr)),
         deadline: fresh.deadline,
         lastRefreshAt: fresh.lastRefreshAt,
         volumeAssumed: fresh.volumeAssumed,
@@ -888,12 +891,15 @@ export function createApp(deps: AppDeps) {
       Object.assign(r.watch!, { firedAt: new Date(at).toISOString(), reason: d.reason, kind: d.kind });
     });
     const title = `${symbol} exit triggered`;
-    const body = `Armed ${describeTrigger(t)}. It fired: ${d.reason}. ${run.mode === "judge" ? "Paper tranche 1 can be signed on devnet." : "Tranche 1 is planned."} Tap Sign exit.`;
-    remember(run, "due", title, body);
-    await send(run.wallet, title, body, { runId: run.id, autosign: true });
+    const next = dueNow
+      ? `${run.mode === "judge" ? "Paper tranche 1 can be signed on devnet." : "Tranche 1 passed planning."} Tap Sign exit.`
+      : `Tranche 1 is planned for ${first.at.slice(11, 16)} UTC. You get a notification when it is due.`;
+    const body = `Armed ${describeTrigger(t)}. It fired: ${d.reason}. ${next}`;
+    remember(run, dueNow ? "due" : "fired", title, body);
+    await send(run.wallet, title, body, { runId: run.id, autosign: dueNow });
   }
 
-  function remember(run: RunRecord, kind: "due" | "blocked", title: string, body: string) {
+  function remember(run: RunRecord, kind: "due" | "blocked" | "fired", title: string, body: string) {
     deps.store.update((db) => {
       db.alerts.unshift({ id: crypto.randomUUID(), wallet: run.wallet, runId: run.id, kind, title, body, createdAt: new Date(now()).toISOString() });
     });

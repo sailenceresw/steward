@@ -12,8 +12,8 @@ const neverFetch: FetchLike = async () => {
   throw new Error("network should not be called");
 };
 
-function setup() {
-  let clock = Date.parse("2026-12-09T12:00:00.000Z");
+function setup(startIso = "2026-12-09T12:00:00.000Z") {
+  let clock = Date.parse(startIso);
   const pushed: Array<{ title: string; data?: { runId: string; autosign: boolean } }> = [];
   const app = createApp({
     env: { ...readEnv({}), apiKey: "", pollMs: 0 },
@@ -62,6 +62,36 @@ describe("armed exits on the proxy", () => {
     // One alert for the fire, not a second "tranche is due" for the same tranche.
     expect(alerts.filter((a: { kind: string }) => a.kind === "due")).toHaveLength(1);
     expect(s.pushed[0]).toEqual({ title: "CALM exit triggered", data: { runId: created.run.id, autosign: true } });
+  });
+
+  it("does not open the wallet when the trigger fires before tranche 1's hour, and alerts again when it is due", async () => {
+    const price = await calmPrice();
+    // Find a start time where the plan made at the fire puts tranche 1 in a later, busier hour.
+    let s: ReturnType<typeof setup> | null = null;
+    let run: any = null;
+    for (let h = 0; h < 24 && !s; h++) {
+      const t = setup(`2026-12-09T${String(h).padStart(2, "0")}:20:00.000Z`);
+      await t.post("/v1/devices", { wallet: t.address, pushToken: "ExponentPushToken[test]" });
+      const created = await t.arm(`sell all if it drops below ${(price * 2).toFixed(4)}, within 6 hours`);
+      await t.app.tick();
+      const r = (await t.get(`/v1/runs/${created.run.id}`)).run;
+      if (Date.parse(r.tranches[0].at) > Date.parse(r.watch.firedAt)) {
+        s = t;
+        run = r;
+      }
+    }
+    expect(s).not.toBeNull();
+    const { alerts } = await s!.get(`/v1/alerts?wallet=${s!.address}`);
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0].kind).toBe("fired");
+    expect(alerts[0].body).toMatch(/Tranche 1 is planned for \d\d:\d\d UTC/);
+    expect(s!.pushed[0]!.data).toEqual({ runId: run.id, autosign: false });
+    expect(run.tranches[0].alertedDue).toBeUndefined();
+
+    s!.advance(Date.parse(run.tranches[0].at) - Date.parse(run.watch.firedAt) + 1_000);
+    await s!.app.tick();
+    const after = (await s!.get(`/v1/alerts?wallet=${s!.address}`)).alerts;
+    expect(after[0]).toMatchObject({ kind: "due", title: "CALM tranche is due", runId: run.id });
   });
 
   it("stays armed while the price is above the stop, checks again after five minutes, and ends with the watch", async () => {

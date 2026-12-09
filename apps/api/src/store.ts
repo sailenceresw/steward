@@ -43,7 +43,8 @@ export type AlertRecord = {
   id: string;
   wallet: string;
   runId: string;
-  kind: "due" | "blocked";
+  /** "fired": a trigger fired and the first sale is planned for later. It opens the run without the wallet prompt. */
+  kind: "due" | "blocked" | "fired";
   title: string;
   body: string;
   createdAt: string;

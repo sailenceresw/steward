@@ -76,7 +76,7 @@ async function runCheck(): Promise<WatchNotice[]> {
 
 type ServerAlert = {
   id: string
-  kind: 'due' | 'blocked'
+  kind: 'due' | 'blocked' | 'fired'
   title: string
   body: string
   createdAt: string
