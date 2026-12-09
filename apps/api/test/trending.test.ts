@@ -3,7 +3,7 @@ import { createApp } from "../src/app";
 import type { FetchLike } from "../src/coingecko";
 import { readEnv } from "../src/env";
 import { memoryStore } from "../src/store";
-import { mapTrending } from "../src/trending";
+import { isStablecoin, mapTop, mapTrending } from "../src/trending";
 
 const SOL = "So11111111111111111111111111111111111111112";
 const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -94,5 +94,89 @@ describe("trending pools", () => {
     const body = await (await app.handle(new Request("http://pocket.test/v1/trending"))).json();
     expect(body.rows).toEqual([]);
     expect(body.note).toMatch(/COINGECKO_API_KEY/);
+  });
+});
+
+// Shapes from CoinGecko /coins/markets?category=solana-ecosystem, 9 Dec 2026.
+const coin = (id: string, symbol: string, price: number, rank: number | null, cap: number) => ({
+  id,
+  symbol,
+  name: id,
+  current_price: price,
+  market_cap: cap,
+  market_cap_rank: rank,
+  total_volume: cap / 10,
+  price_change_percentage_1h_in_currency: 0.4,
+  price_change_percentage_24h_in_currency: -3.2,
+});
+const MARKETS = [
+  coin("tether", "usdt", 0.99991, 3, 171877778162),
+  coin("usd-coin", "usdc", 0.999938, 4, 69693346811),
+  coin("solana", "sol", 62.18, 7, 36928524257),
+  coin("usds", "usds", 0.999905, 14, 7038021411),
+  coin("wrapped-bitcoin", "wbtc", 50366, null, 5917026996),
+  coin("ondo-us-dollar-yield", "usdy", 1.16, 33, 2359613778),
+  coin("no-solana-mint", "nsm", 3, 40, 2000000000),
+  coin("official-trump", "trump", 0.757092, 131, 230056154),
+  coin("bonk", "bonk", 0.0000019, 160, 167135213),
+];
+const MINTS = new Map([
+  ["tether", "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"],
+  ["usd-coin", USDC],
+  ["wrapped-solana", SOL],
+  ["usds", "USDSwr9ApdHk5bvJKMjzff41FfuX8bSxdKcR81vTwcA"],
+  ["wrapped-bitcoin", "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh"],
+  ["ondo-us-dollar-yield", "A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6"],
+  ["official-trump", "6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN"],
+  ["bonk", BONK],
+]);
+
+describe("top Solana tokens", () => {
+  it("keeps CoinGecko's market cap order and leaves out stablecoins, SOL and coins with no Solana mint", () => {
+    const rows = mapTop(MARKETS, MINTS);
+    expect(rows.map((r) => r.symbol)).toEqual(["WBTC", "TRUMP", "BONK"]);
+    expect(rows[1]).toEqual({
+      mint: "6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN",
+      symbol: "TRUMP",
+      name: "official-trump",
+      pool: "",
+      dex: "",
+      priceUsd: 0.757092,
+      change1hPct: 0.4,
+      change24hPct: -3.2,
+      reserveUsd: null,
+      volumeH24Usd: 23005615.4,
+      rank: 131,
+      marketCapUsd: 230056154,
+    });
+    expect(rows[0]!.rank).toBeNull();
+  });
+
+  it("calls a coin a stablecoin when it trades near $1 or says usd", () => {
+    expect(isStablecoin({ current_price: 0.9991, symbol: "usdg" })).toBe(true);
+    expect(isStablecoin({ current_price: 1.16, symbol: "usdy" })).toBe(true);
+    expect(isStablecoin({ current_price: 0.0000019, symbol: "bonk" })).toBe(false);
+    expect(mapTop({ error: "rate limited" }, MINTS)).toEqual([]);
+  });
+
+  it("serves one cached list, mapping coins to mints with the cached platform list", async () => {
+    const calls: string[] = [];
+    const fetch: FetchLike = async (url) => {
+      calls.push(url);
+      if (url.includes("/coins/markets")) {
+        expect(url).toContain("category=solana-ecosystem");
+        expect(url).toContain("order=market_cap_desc");
+        return { status: 200, body: MARKETS };
+      }
+      if (url.includes("/coins/list")) return { status: 200, body: [...MINTS].map(([id, mint]) => ({ id, platforms: { solana: mint } })) };
+      throw new Error(`unexpected ${url}`);
+    };
+    const app = createApp({ env: { ...readEnv({}), apiKey: "test-key", pollMs: 0 }, store: memoryStore(), fetch });
+    const first = await (await app.handle(new Request("http://pocket.test/v1/top"))).json();
+    const second = await (await app.handle(new Request("http://pocket.test/v1/top"))).json();
+    expect(first.attribution).toBe("Data by Coingecko API");
+    expect(first.rows.map((r: { symbol: string }) => r.symbol)).toEqual(["WBTC", "TRUMP", "BONK"]);
+    expect(second.rows).toEqual(first.rows);
+    expect(calls).toHaveLength(2);
   });
 });

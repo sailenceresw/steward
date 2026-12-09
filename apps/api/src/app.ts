@@ -12,7 +12,7 @@ import { verifyWalletMessage } from "./verify";
 import type { GenesisResult } from "./genesis";
 import { DRIP_LAMPORTS, ENOUGH_LAMPORTS, type Dripper } from "./drip";
 import { indexSolanaPlatforms, nativeSol, parseTokenAccounts, SolanaCoinIndex, TOKEN_2022, TOKEN_PROGRAM, unpriced, type ChainHolding, type UnpricedHolding } from "./tokens";
-import { mapTrending, TRENDING_PATH, TRENDING_TTL } from "./trending";
+import { mapTop, mapTrending, TOP_PARAMS, TOP_PATH, TOP_TTL, TRENDING_PATH, TRENDING_TTL } from "./trending";
 import { watchRows } from "./watch";
 
 export const ATTRIBUTION = "Data by Coingecko API";
@@ -421,6 +421,14 @@ export function createApp(deps: AppDeps) {
         }
         const body = await cg.get(TRENDING_PATH, { include: "base_token", page: 1 }, TRENDING_TTL);
         return json({ attribution: ATTRIBUTION, source: "coingecko", ttlMs: TRENDING_TTL, rows: mapTrending(body) });
+      }
+      if (req.method === "GET" && url.pathname === "/v1/top") {
+        if (!cg.configured) {
+          return json({ attribution: ATTRIBUTION, source: "fixture", ttlMs: TOP_TTL, rows: [], note: "Top tokens need COINGECKO_API_KEY on the proxy." });
+        }
+        const body = await cg.get(TOP_PATH, { ...TOP_PARAMS }, TOP_TTL);
+        const mints = await coins.mintsById(async () => indexSolanaPlatforms(await cg.get("/coins/list", { include_platform: "true" }, 24 * 60 * 60_000)));
+        return json({ attribution: ATTRIBUTION, source: "coingecko", ttlMs: TOP_TTL, rows: mapTop(body, mints) });
       }
       if (req.method === "GET" && url.pathname === "/v1/budget") {
         return json({ ...budgetView(deps.store, billed.wallet, deps.env.dailyBudget, now()), attribution: ATTRIBUTION });

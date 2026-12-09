@@ -62,6 +62,20 @@ export class SolanaCoinIndex {
   get loaded(): boolean {
     return this.map !== null;
   }
+
+  private byId: { from: Map<string, string>; map: Map<string, string> } | null = null;
+
+  /** CoinGecko coin id to Solana mint, from the same cached platform list. */
+  async mintsById(load: () => Promise<Map<string, string>>, now = Date.now()): Promise<Map<string, string>> {
+    await this.coinId("", load, now);
+    const map = this.map ?? new Map<string, string>();
+    if (this.byId?.from !== map) {
+      const reverse = new Map<string, string>();
+      for (const [mint, id] of map) if (!reverse.has(id)) reverse.set(id, mint);
+      this.byId = { from: map, map: reverse };
+    }
+    return this.byId.map;
+  }
 }
 
 export function parseTokenAccounts(body: any, program: ChainHolding["program"]): ChainHolding[] {

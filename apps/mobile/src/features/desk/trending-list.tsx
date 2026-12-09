@@ -57,7 +57,9 @@ export function TrendingList({
                 </Text>
               </Text>
               <Text className="text-xs text-[#A39888]">
-                Liquidity {compactUsd(row.reserveUsd)} · 24h volume {compactUsd(row.volumeH24Usd)} · {row.dex}
+                {row.marketCapUsd !== undefined
+                  ? `Market cap ${compactUsd(row.marketCapUsd ?? null)}${row.rank ? ` · CoinGecko #${row.rank}` : ''} · 24h volume ${compactUsd(row.volumeH24Usd)}`
+                  : `Liquidity ${compactUsd(row.reserveUsd)} · 24h volume ${compactUsd(row.volumeH24Usd)} · ${row.dex}`}
               </Text>
             </Pressable>
             <Pressable

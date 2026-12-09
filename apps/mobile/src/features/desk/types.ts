@@ -157,4 +157,7 @@ export type TrendingRow = {
   change24hPct: number | null
   reserveUsd: number | null
   volumeH24Usd: number | null
+  /** Top list only: CoinGecko market cap rank across all coins, and market cap. */
+  rank?: number | null
+  marketCapUsd?: number | null
 }

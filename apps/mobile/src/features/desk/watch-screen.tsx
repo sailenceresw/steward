@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Text, TextInput, View } from 'react-native'
-import { fetchTrending, fetchWatch } from '@/features/desk/api'
+import { Pressable, Text, TextInput, View } from 'react-native'
+import { fetchTop, fetchTrending, fetchWatch } from '@/features/desk/api'
 import { checkWatchAlerts } from '@/features/desk/background-watch'
 import { pinWatch, readAlerts, readWatch, saveAlert, unpinWatch, type PriceAlert } from '@/features/desk/local-store'
 import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
@@ -36,6 +36,15 @@ export function WatchScreen() {
     queryKey: ['trending', desk.apiUrl],
     staleTime: 10 * 60_000,
   })
+  // Top Solana tokens by market cap: read only when the switch is on Top.
+  const [view, setView] = useState<'trending' | 'top'>('trending')
+  const top = useQuery({
+    enabled: view === 'top',
+    queryFn: () => fetchTop(desk.apiUrl),
+    queryKey: ['top', desk.apiUrl],
+    staleTime: 10 * 60_000,
+  })
+  const list = view === 'top' ? top : trending
   const pinned = new Set(items.map((item) => item.mint))
 
   function refresh() {
@@ -50,7 +59,7 @@ export function WatchScreen() {
 
   async function pullToRefresh() {
     refresh()
-    await Promise.all([trending.refetch(), items.length ? quotes.refetch() : null])
+    await Promise.all([list.refetch(), items.length ? quotes.refetch() : null])
   }
 
   function add() {
@@ -94,7 +103,7 @@ export function WatchScreen() {
   }
 
   return (
-    <ShellUiPage contentContainerClassName="pb-8" onRefresh={() => void pullToRefresh()} refreshing={trending.isRefetching}>
+    <ShellUiPage contentContainerClassName="pb-8" onRefresh={() => void pullToRefresh()} refreshing={list.isRefetching}>
       <View className="gap-2">
         <Text className="text-3xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">Watchlist</Text>
         <Text className="text-base leading-6 text-[#6F6558] dark:text-[#A39888]">
@@ -102,22 +111,39 @@ export function WatchScreen() {
         </Text>
       </View>
       <View className="gap-2">
-        <Text className="text-xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">Trending on Solana</Text>
+        <View accessibilityRole="tablist" className="flex-row gap-2">
+          {(['trending', 'top'] as const).map((key) => (
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: view === key }}
+              className={`min-h-12 flex-1 items-center justify-center rounded-full border ${view === key ? 'border-[#E8A54B] bg-[#E8A54B]' : 'border-[#6F6558]'}`}
+              key={key}
+              onPress={() => setView(key)}
+            >
+              <Text className={`text-base font-bold ${view === key ? 'text-[#1C1916]' : 'text-[#6F6558] dark:text-[#A39888]'}`}>
+                {key === 'trending' ? 'Trending' : 'Top by market cap'}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text className="text-xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">{view === 'top' ? 'Top Solana tokens' : 'Trending on Solana'}</Text>
         <Text className="text-sm leading-5 text-[#6F6558] dark:text-[#A39888]">
-          CoinGecko on-chain trending pools, one row per token. Tap a row to see what it really sells for. Tap the star to pin it.
+          {view === 'top'
+            ? 'CoinGecko market cap order for the Solana ecosystem, without SOL and dollar stablecoins. Only coins with a Solana mint, so each one can be planned and sold. Tap a row to see what it really sells for. Tap the star to pin it.'
+            : 'CoinGecko on-chain trending pools, one row per token. Tap a row to see what it really sells for. Tap the star to pin it.'}
         </Text>
-        {trending.isLoading ? <Text className="text-sm text-[#6F6558] dark:text-[#A39888]">Reading trending pools</Text> : null}
-        {trending.error ? <Text className="text-sm text-[#E07A5F]">{trending.error.message}</Text> : null}
-        {trending.data?.note ? <Text className="text-sm text-[#E8A54B]">{trending.data.note}</Text> : null}
-        {trending.data ? (
+        {list.isLoading ? <Text className="text-sm text-[#6F6558] dark:text-[#A39888]">{view === 'top' ? 'Reading top tokens' : 'Reading trending pools'}</Text> : null}
+        {list.error ? <Text className="text-sm text-[#E07A5F]">{list.error.message}</Text> : null}
+        {list.data?.note ? <Text className="text-sm text-[#E8A54B]">{list.data.note}</Text> : null}
+        {list.data ? (
           <TrendingList
             onOpen={(row) => router.push({ pathname: '/token/[mint]', params: { mint: row.mint } })}
             onStar={star}
             pinned={pinned}
-            rows={trending.data.rows.slice(0, 10)}
+            rows={list.data.rows.slice(0, view === 'top' ? 25 : 10)}
           />
         ) : null}
-        {trending.data?.rows.length ? <Attribution /> : null}
+        {list.data?.rows.length ? <Attribution /> : null}
       </View>
       <Text className="text-xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">Pinned</Text>
       <TextInput
