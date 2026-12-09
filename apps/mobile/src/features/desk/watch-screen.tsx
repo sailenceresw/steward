@@ -137,7 +137,7 @@ export function WatchScreen() {
         {list.data?.note ? <Text className="text-sm text-[#E8A54B]">{list.data.note}</Text> : null}
         {list.data ? (
           <TrendingList
-            onOpen={(row) => router.push({ pathname: '/token/[mint]', params: { mint: row.mint } })}
+            onOpen={(row) => router.push({ pathname: '/watch/token/[mint]', params: { mint: row.mint } })}
             onStar={star}
             pinned={pinned}
             rows={list.data.rows.slice(0, view === 'top' ? 25 : 10)}
