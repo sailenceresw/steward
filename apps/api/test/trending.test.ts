@@ -3,7 +3,7 @@ import { createApp } from "../src/app";
 import type { FetchLike } from "../src/coingecko";
 import { readEnv } from "../src/env";
 import { memoryStore } from "../src/store";
-import { isStablecoin, mapTop, mapTrending } from "../src/trending";
+import { coinIds, isStablecoin, mapTop, mapTrending, TOP_SKIP_CATEGORIES } from "../src/trending";
 
 const SOL = "So11111111111111111111111111111111111111112";
 const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -152,6 +152,12 @@ describe("top Solana tokens", () => {
     expect(rows[0]!.rank).toBeNull();
   });
 
+  it("leaves out coins in the skip categories, such as wrapped BTC", () => {
+    const skip = coinIds([[{ id: "wrapped-bitcoin" }], { error: "rate limited" }, null]);
+    expect([...skip]).toEqual(["wrapped-bitcoin"]);
+    expect(mapTop(MARKETS, MINTS, skip).map((r) => r.symbol)).toEqual(["TRUMP", "BONK"]);
+  });
+
   it("calls a coin a stablecoin when it trades near $1 or says usd", () => {
     expect(isStablecoin({ current_price: 0.9991, symbol: "usdg" })).toBe(true);
     expect(isStablecoin({ current_price: 1.16, symbol: "usdy" })).toBe(true);
@@ -159,14 +165,17 @@ describe("top Solana tokens", () => {
     expect(mapTop({ error: "rate limited" }, MINTS)).toEqual([]);
   });
 
-  it("serves one cached list, mapping coins to mints with the cached platform list", async () => {
+  it("serves one cached list, mapping coins to mints and dropping the skip categories", async () => {
     const calls: string[] = [];
     const fetch: FetchLike = async (url) => {
       calls.push(url);
       if (url.includes("/coins/markets")) {
-        expect(url).toContain("category=solana-ecosystem");
         expect(url).toContain("order=market_cap_desc");
-        return { status: 200, body: MARKETS };
+        if (url.includes("category=solana-ecosystem")) return { status: 200, body: MARKETS };
+        if (url.includes("category=wrapped-tokens")) return { status: 200, body: [{ id: "wrapped-bitcoin" }] };
+        // One category failing must not take the list down; it is tried again on the next request.
+        if (url.includes("category=lp-tokens")) return { status: 500, body: { error: "boom" } };
+        return { status: 200, body: [] };
       }
       if (url.includes("/coins/list")) return { status: 200, body: [...MINTS].map(([id, mint]) => ({ id, platforms: { solana: mint } })) };
       throw new Error(`unexpected ${url}`);
@@ -175,8 +184,10 @@ describe("top Solana tokens", () => {
     const first = await (await app.handle(new Request("http://pocket.test/v1/top"))).json();
     const second = await (await app.handle(new Request("http://pocket.test/v1/top"))).json();
     expect(first.attribution).toBe("Data by Coingecko API");
-    expect(first.rows.map((r: { symbol: string }) => r.symbol)).toEqual(["WBTC", "TRUMP", "BONK"]);
+    expect(first.rows.map((r: { symbol: string }) => r.symbol)).toEqual(["TRUMP", "BONK"]);
     expect(second.rows).toEqual(first.rows);
-    expect(calls).toHaveLength(2);
+    // The ranked list, the platform list and each skip category once; then only the failed category again.
+    expect(calls).toHaveLength(2 + TOP_SKIP_CATEGORIES.length + 1);
+    expect(calls.at(-1)).toContain("category=lp-tokens");
   });
 });

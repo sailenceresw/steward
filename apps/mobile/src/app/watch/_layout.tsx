@@ -13,6 +13,13 @@ export default function WatchLayout() {
           title: 'Watch',
         }}
       />
+      <Stack.Screen
+        name="token/[mint]"
+        options={{
+          headerTitle: () => <ShellUiHeaderTitle foregroundColor={foregroundColor} icon="pricetag-outline" tintColor={tintColor} title="Token" />,
+          title: 'Token',
+        }}
+      />
     </Stack>
   )
 }

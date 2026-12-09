@@ -77,6 +77,32 @@ export const TOP_PARAMS = {
 
 export type TopRow = TrendingRow & { rank: number | null; marketCapUsd: number | null };
 
+/**
+ * CoinGecko categories of coins that stand for something else: wrapped and bridged BTC, staked SOL,
+ * LP shares, stablecoins, yield vaults, tokenized funds, gold and stocks. Their members are left
+ * out of the top list. Membership barely moves, so each list is read once a day.
+ */
+export const TOP_SKIP_CATEGORIES = [
+  "wrapped-tokens",
+  "tokenized-btc",
+  "asset-backed-tokens",
+  "liquid-staking-tokens",
+  "lp-tokens",
+  "stablecoins",
+  "yield-bearing-stablecoins",
+  "yield-bearing-tokens",
+  "tokenized-products",
+] as const;
+export const TOP_SKIP_TTL = 24 * 60 * 60_000;
+export const topSkipParams = (category: string) => ({ vs_currency: "usd", category, order: "market_cap_desc", per_page: 250, page: 1 });
+
+/** Coin ids from CoinGecko /coins/markets bodies. Anything that is not a list adds nothing. */
+export function coinIds(bodies: unknown[]): Set<string> {
+  const ids = new Set<string>();
+  for (const b of bodies) if (Array.isArray(b)) for (const c of b) if (typeof c?.id === "string") ids.add(c.id);
+  return ids;
+}
+
 /** A dollar stablecoin: priced within 3% of $1, or "usd" in the symbol. Not something to exit. */
 export function isStablecoin(coin: { current_price?: unknown; symbol?: unknown }): boolean {
   const p = num(coin.current_price);
@@ -85,16 +111,18 @@ export function isStablecoin(coin: { current_price?: unknown; symbol?: unknown }
 
 /**
  * Top Solana tokens by market cap. Each row needs a Solana mint from CoinGecko's platform list,
- * so every row can be opened and sold. SOL, USDC, USDT and other dollar stablecoins are left out.
+ * so every row can be opened and sold. SOL, USDC, USDT and other dollar stablecoins are left out,
+ * and so is any coin id in `skip` (the TOP_SKIP_CATEGORIES members).
  */
-export function mapTop(json: unknown, mintsById: Map<string, string>): TopRow[] {
+export function mapTop(json: unknown, mintsById: Map<string, string>, skip: Set<string> = new Set()): TopRow[] {
   if (!Array.isArray(json)) return [];
   const rows: TopRow[] = [];
   const seen = new Set<string>();
   for (const c of json as any[]) {
-    const mint = mintsById.get(String(c?.id ?? ""));
+    const id = String(c?.id ?? "");
+    const mint = mintsById.get(id);
     const price = num(c?.current_price);
-    if (!mint || QUOTE_MINTS.has(mint) || seen.has(mint) || !(price > 0) || isStablecoin(c)) continue;
+    if (!mint || QUOTE_MINTS.has(mint) || seen.has(mint) || skip.has(id) || !(price > 0) || isStablecoin(c)) continue;
     seen.add(mint);
     rows.push({
       mint,
