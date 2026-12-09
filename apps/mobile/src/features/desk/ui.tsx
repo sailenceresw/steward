@@ -89,17 +89,35 @@ export function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
+const LAMP = {
+  pass: { label: 'Pass', dot: 'bg-[#8FBF9F]', text: 'text-[#8FBF9F]' },
+  stop: { label: 'Stop', dot: 'bg-[#E07A5F]', text: 'text-[#E07A5F]' },
+  // A check that could not run is grey, never green: it did not pass.
+  unavailable: { label: 'Could not check', dot: 'bg-[#A39888]', text: 'text-[#A39888]' },
+} as const
+
 export function GuardList({ trail }: { trail: GuardTrailEntry[] }) {
   return (
     <View className="gap-2">
-      {trail.map((entry) => (
-        <View key={entry.guard} className="rounded-xl bg-[#1C1916] px-3 py-2">
-          <Text className={`text-sm font-semibold ${entry.pass ? 'text-[#8FBF9F]' : 'text-[#E07A5F]'}`}>
-            {entry.pass ? (entry.unavailable ? 'Skipped' : 'Pass') : 'Stop'} · {entry.guard}
-          </Text>
-          <Text className="text-sm leading-5 text-[#F4EFE6]">{entry.detail}</Text>
-        </View>
-      ))}
+      {trail.map((entry) => {
+        const lamp = LAMP[entry.unavailable ? 'unavailable' : entry.pass ? 'pass' : 'stop']
+        return (
+          <View
+            accessible
+            accessibilityLabel={`${lamp.label}, ${entry.guard}. ${entry.detail}`}
+            className="flex-row gap-3 rounded-xl bg-[#1C1916] px-3 py-2"
+            key={entry.guard}
+          >
+            <View className={`mt-1.5 h-2.5 w-2.5 rounded-full ${lamp.dot}`} />
+            <View className="flex-1">
+              <Text className={`text-sm font-semibold ${lamp.text}`}>
+                {lamp.label} · {entry.guard}
+              </Text>
+              <Text className="text-sm leading-5 text-[#F4EFE6]">{entry.detail}</Text>
+            </View>
+          </View>
+        )
+      })}
     </View>
   )
 }
