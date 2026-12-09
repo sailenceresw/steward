@@ -1,0 +1,50 @@
+name: Android APK
+
+# Builds the release APK on Linux. A Windows checkout under a user folder fails here:
+# React Native's C++ object paths pass Windows' 260-character limit inside ninja.
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/mobile/**
+      - packages/desk/**
+      - .github/workflows/android-apk.yml
+  pull_request:
+    paths:
+      - apps/mobile/**
+      - packages/desk/**
+      - .github/workflows/android-apk.yml
+  # gh workflow run "Android APK" --ref <branch>
+  workflow_dispatch:
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci --no-audit --no-fund
+      - name: Build release APK (arm64)
+        run: bash scripts/release-apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: steward-apk-${{ github.sha }}
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
