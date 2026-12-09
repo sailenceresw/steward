@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
 import type { ExitRow, Mandate, Quote, Tranche } from "@steward-pocket/desk";
 import type { LiquidityHour, VolumeHour } from "./checks";
+import type { WatchState } from "./trigger";
 
 export type TrancheState = Tranche & {
   status: "pending" | "signed" | "blocked";
@@ -27,6 +28,8 @@ export type RunRecord = {
   liquidity: LiquidityHour;
   /** Inputs to the volume concentration check when the run was planned. Missing on runs from before it. */
   volume?: VolumeHour | null;
+  /** Set when the rule has a trigger. Tranches stay empty until it fires, then the exit is planned from that moment. */
+  watch?: WatchState | null;
   tranches: TrancheState[];
   deadline: string;
   createdAt: string;
