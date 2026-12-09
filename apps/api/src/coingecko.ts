@@ -1,4 +1,5 @@
 import type { Candle, Holder } from "@steward-pocket/desk";
+import type { PoolTrades } from "./checks";
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<{ status: number; body: unknown }>;
 
@@ -209,6 +210,20 @@ export function mapWalletBalances(json: any): WalletHolding[] {
       };
     })
     .filter((b) => b.mint && b.balance > 0 && (b.valueUsd ?? 0) > 1);
+}
+
+/**
+ * Who traded the pool and when, for the volume concentration check. The page is complete when
+ * CoinGecko returned no next cursor, as the website's adapter reads it.
+ */
+export function mapTraderTrades(json: any): PoolTrades {
+  const trades: PoolTrades["trades"] = [];
+  for (const t of json?.data ?? []) {
+    const a = t.attributes ?? {};
+    const ts = Math.floor(Date.parse(a.block_timestamp) / 1000);
+    if (a.tx_from_address && Number.isFinite(ts)) trades.push({ ts, trader: String(a.tx_from_address) });
+  }
+  return { trades, complete: !json?.meta?.next_cursor };
 }
 
 /** Net token change for holders who traded this pool in the window. One CoinGecko call, not one per wallet. */

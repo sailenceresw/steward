@@ -52,7 +52,7 @@ This draft is laid out so it can move into [github.com/sailenceresw/steward](htt
 | `apps/api` | a small proxy beside `apps/web` |
 | `packages/desk` | replace with `@steward/core` and `@steward/adapters` |
 
-`packages/desk` is the exit math the phone and the proxy share today: ladder, plan, guards, and the plain-English rule. It follows the same rules as `packages/core` in the monorepo. See `packages/desk/NOTICE.md`. The web dashboard, backtest, and Blinks stay in that repo. They are not part of the APK.
+`packages/desk` is the exit math the phone and the proxy share today: ladder and the plain-English rule. The proxy plans and checks each sale with `@steward/core`, the same planner and eight checks as the website. `packages/desk` follows the same rules as `packages/core` in the monorepo. See `packages/desk/NOTICE.md`. The web dashboard, backtest, and Blinks stay in that repo. They are not part of the APK.
 
 ## Setup
 
@@ -248,7 +248,7 @@ npm test
 - The sample book is for when the key is missing. The label says it is not live CoinGecko data.
 - A Seeker device is not required to demo connect and sign. It is required to show a real Genesis Token or a `.skr` name.
 - Phantom and Solflare ship through Google Play, not as official sideload APKs. An emulator without a Play account cannot install them from the store. The Fake Wallet APK from the Solana Mobile releases is the wallet this environment can install. A judge with Play Store can use Phantom or Solflare with the same Mobile Wallet Adapter flow.
-- `packages/desk` is the exit math until this tree is merged and the app imports `@steward/core` and `@steward/adapters`.
+- The proxy plans and checks sales with `@steward/core`. `packages/desk` still does the ladder, rule parsing and UK CGT until the app imports `@steward/core` and `@steward/adapters`.
 - The ladder saving assumes each chunk is the only sale against the current pool. Doing them in order moves the price, so the saving on screen is an upper bound.
 - Capital gains use a £ per $ rate the user types, Section 104 only, and UTC for the 6 April boundary. Same-day and 30-day matching are warnings, not a full HMRC computation. It is not tax advice. Allowance £3,000 and rates 18% and 24% are the GOV.UK figures for 2026/27, checked 7 Dec 2026.
 - Background fetch needs a build from `npx expo prebuild -p android` after `expo-task-manager` and `expo-background-fetch` are in the app config. That prebuild is what links them. Opening the app runs the same check either way. The operating system may delay the background run. `expo-background-fetch` prints a deprecation warning and points at `expo-background-task`; this build still uses the packages named above.

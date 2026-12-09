@@ -23,6 +23,9 @@ export function ShellUiPage({ centered, contentClassName, contentContainerClassN
         contentContainerClassName,
       )}
       contentInsetAdjustmentBehavior="automatic"
+      // With the keyboard up, a button tap should press the button. The default ("never")
+      // spends the first tap closing the keyboard, so Scan, Plan and Sell needed two taps.
+      keyboardShouldPersistTaps="handled"
     >
       <View className={cn('gap-6', contentClassName)}>
         {waking ? (

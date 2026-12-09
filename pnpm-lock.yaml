@@ -45,6 +45,9 @@ importers:
       '@steward-pocket/desk':
         specifier: file:../../packages/desk
         version: link:../../packages/desk
+      '@steward/core':
+        specifier: file:../../packages/core
+        version: link:../../packages/core
       bs58:
         specifier: ^6.0.0
         version: 6.0.0
