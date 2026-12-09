@@ -166,6 +166,11 @@ export function fetchTrending(apiUrl: string) {
   return request<{ rows: TrendingRow[]; ttlMs: number; source: 'coingecko' | 'fixture'; note?: string }>(`${apiUrl}/v1/trending`)
 }
 
+/** Top Solana tokens by CoinGecko market cap, stablecoins left out. One list for every phone. */
+export function fetchTop(apiUrl: string) {
+  return request<{ rows: TrendingRow[]; ttlMs: number; source: 'coingecko' | 'fixture'; note?: string }>(`${apiUrl}/v1/top`)
+}
+
 export function fetchPriceOn(apiUrl: string, mint: string, date: string) {
   const q = new URLSearchParams({ mint, date })
   return request<{ priced: boolean; priceUsd?: number; reason?: string }>(`${apiUrl}/v1/price-on?${q}`)
