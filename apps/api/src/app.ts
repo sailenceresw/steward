@@ -11,6 +11,7 @@ import { verifyWalletMessage } from "./verify";
 import type { GenesisResult } from "./genesis";
 import { DRIP_LAMPORTS, ENOUGH_LAMPORTS, type Dripper } from "./drip";
 import { indexSolanaPlatforms, nativeSol, parseTokenAccounts, SolanaCoinIndex, TOKEN_2022, TOKEN_PROGRAM, unpriced, type ChainHolding, type UnpricedHolding } from "./tokens";
+import { mapTrending, TRENDING_PATH, TRENDING_TTL } from "./trending";
 import { watchRows } from "./watch";
 
 export const ATTRIBUTION = "Data by Coingecko API";
@@ -411,6 +412,13 @@ export function createApp(deps: AppDeps) {
       billed.wallet = url.searchParams.get("wallet") ?? "";
       if (req.method === "GET" && url.pathname === "/health") {
         return json({ ok: true, coingecko: cg.configured ? "configured" : "missing-key", attribution: ATTRIBUTION });
+      }
+      if (req.method === "GET" && url.pathname === "/v1/trending") {
+        if (!cg.configured) {
+          return json({ attribution: ATTRIBUTION, source: "fixture", ttlMs: TRENDING_TTL, rows: [], note: "Trending pools need COINGECKO_API_KEY on the proxy." });
+        }
+        const body = await cg.get(TRENDING_PATH, { include: "base_token", page: 1 }, TRENDING_TTL);
+        return json({ attribution: ATTRIBUTION, source: "coingecko", ttlMs: TRENDING_TTL, rows: mapTrending(body) });
       }
       if (req.method === "GET" && url.pathname === "/v1/budget") {
         return json({ ...budgetView(deps.store, billed.wallet, deps.env.dailyBudget, now()), attribution: ATTRIBUTION });
