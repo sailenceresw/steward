@@ -83,6 +83,32 @@ describe("pool choice", () => {
     );
     expect(pools[0]?.address).toBe("real");
   });
+
+  it("skips a wash-traded pool where the token is only the quote side", () => {
+    // Later on 9 Dec the MONERO / SOL pools traded enough to pass the turnover cap.
+    const mint = "So11111111111111111111111111111111111111112";
+    const pool = (address: string, name: string, base: string, reserve: number, h1: number, h24: number) => ({
+      attributes: {
+        address,
+        name,
+        reserve_in_usd: String(reserve),
+        volume_usd: { h1: String(h1), h24: String(h24) },
+        quote_token_price_usd: "62.5",
+        base_token_price_usd: "62.5",
+      },
+      relationships: { base_token: { data: { id: `solana_${base}` } }, dex: { data: { id: "raydium-clmm" } } },
+    });
+    const pools = mapPools(
+      {
+        data: [
+          pool("spoof", "MONERO / SOL", "MoNeRoFake111", 1_967_659_493, 37_506, 2_155_723),
+          pool("real", "SOL / USDC", mint, 14_770_000, 3_257_000, 74_400_000),
+        ],
+      },
+      mint,
+    );
+    expect(pools.map((p) => p.address)).toEqual(["real", "spoof"]);
+  });
 });
 
 describe("token coverage", () => {
@@ -205,6 +231,13 @@ describe("launch stage", () => {
 
   it("reads a StonkFun coin that graduated to Raydium", () => {
     expect(launchStage([snap("raydium", 90_000), snap("stonkfun", 100)])).toMatchObject({ stage: "graduated", launchpad: "StonkFun" });
+  });
+
+  it("ignores launchpad pools where the token is only the quote side", () => {
+    // Bonk's pool list carries letsbonk curve pools for coins quoted in BONK.
+    const quoted = { ...snap("letsbonk-fun", 5_000, "NEW / Bonk"), baseIsToken: false };
+    expect(launchStage([snap("meteora", 190_000, "Bonk / USDC"), quoted])).toBeNull();
+    expect(launchStage([{ ...snap("pumpswap", 900_000, "COIN / SOL"), baseIsToken: false }])).toBeNull();
   });
 
   it("says nothing for a coin with no launchpad pool", () => {

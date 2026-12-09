@@ -27,6 +27,8 @@ export type PoolSnap = {
   volumeH24Usd: number;
   change1hPct?: number | null;
   change24hPct?: number | null;
+  /** False when the token is the pool's quote side, e.g. a letsbonk coin quoted in BONK. */
+  baseIsToken?: boolean;
 };
 
 export type TokenMeta = {
@@ -66,6 +68,7 @@ export function mapPools(json: any, mint: string): PoolSnap[] {
       volumeH24Usd: num(a.volume_usd?.h24) || 0,
       change1hPct: Number.isFinite(num(a.price_change_percentage?.h1)) ? num(a.price_change_percentage?.h1) : null,
       change24hPct: Number.isFinite(num(a.price_change_percentage?.h24)) ? num(a.price_change_percentage?.h24) : null,
+      baseIsToken,
     };
   });
   // The token's main pool is the deepest book that trading backs up. Raw reserve alone
@@ -74,9 +77,20 @@ export function mapPools(json: any, mint: string): PoolSnap[] {
   // A real AMM pool turns over at least ~2% of its reserve a day and ~0.2% an hour,
   // so reserve beyond 50x daily or 500x hourly volume is not counted as depth.
   // Raw reserve, then daily volume, break ties (for example when every pool is quiet).
+  // Wash trading beats that cap: on 9 Dec the MONERO / SOL pools traded $2-3M a day and
+  // still ranked first. What a spoofer cannot fake is the token's side. In every one of
+  // those pools SOL is the quote, paired with a coin that prices itself, while SOL's real
+  // books (SOL / USDC) list SOL as the base. So pools where the token is the base come
+  // first, and a quote-side pool is the main pool only when no base-side pool exists.
   return pools
     .filter((p) => p.address && p.priceUsd > 0)
-    .sort((x, y) => credibleDepthUsd(y) - credibleDepthUsd(x) || y.reserveUsd - x.reserveUsd || y.volumeH24Usd - x.volumeH24Usd);
+    .sort(
+      (x, y) =>
+        Number(y.baseIsToken) - Number(x.baseIsToken) ||
+        credibleDepthUsd(y) - credibleDepthUsd(x) ||
+        y.reserveUsd - x.reserveUsd ||
+        y.volumeH24Usd - x.volumeH24Usd,
+    );
 }
 
 /** Launchpad bonding curves as CoinGecko on-chain names them (pool `dex` id). */
@@ -109,7 +123,11 @@ export type LaunchStage = {
 export function launchStage(pools: PoolSnap[]): LaunchStage | null {
   const main = pools[0];
   if (!main) return null;
-  const onCurve = LAUNCH_CURVES[main.dex];
+  // Only a pool where this token is the base says how it launched. letsbonk coins are
+  // quoted in BONK and PumpSwap coins in SOL, so their curve and PumpSwap pools also
+  // list BONK and SOL; counting those labelled 2022's Bonk a letsbonk.fun launch.
+  const own = (p: PoolSnap) => p.baseIsToken !== false;
+  const onCurve = own(main) ? LAUNCH_CURVES[main.dex] : undefined;
   if (onCurve) {
     return {
       stage: "curve",
@@ -118,8 +136,8 @@ export function launchStage(pools: PoolSnap[]): LaunchStage | null {
       note: `Still on ${onCurve}'s bonding curve. A sale is priced by the curve until the coin graduates to a DEX pool.`,
     };
   }
-  const curve = pools.find((p) => LAUNCH_CURVES[p.dex]);
-  const launchpad = (curve && LAUNCH_CURVES[curve.dex]) || GRADUATED_FROM[main.dex];
+  const curve = pools.find((p) => own(p) && LAUNCH_CURVES[p.dex]);
+  const launchpad = (curve && LAUNCH_CURVES[curve.dex]) || (own(main) ? GRADUATED_FROM[main.dex] : undefined);
   if (!launchpad) return null;
   return {
     stage: "graduated",
