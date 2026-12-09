@@ -197,6 +197,23 @@ describe("proxy", () => {
     expect(book.budget.perk).toBe(true);
   });
 
+  it("prices a paper-book token at its paper-book size on every screen in judge mode", async () => {
+    const { address } = wallet();
+    const bonk = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+    const fetching: FetchLike = async (url) => {
+      if (String(url).includes("/pools")) {
+        return { status: 200, body: { data: [{ attributes: { address: "pool", name: "BONK/SOL", base_token_price_usd: "0.00002", reserve_in_usd: "5000000", volume_usd: { h1: "100000", h24: "2000000" } }, relationships: { base_token: { data: { id: `solana_${bonk}` } }, dex: { data: { id: "raydium" } } } }] } };
+      }
+      if (String(url).includes("/info")) return { status: 200, body: { data: { attributes: { symbol: "BONK", name: "Bonk", decimals: 5, mint_authority: null, freeze_authority: null, is_honeypot: "false" } } } };
+      return { status: 404, body: {} };
+    };
+    const { app } = appFor({ key: "test-key", fetch: fetching });
+    // The phone asks for $2,000. The book and Exit rank hold $2,500 of BONK.
+    const token = await app.handle(new Request(`http://pocket.test/v1/tokens/${bonk}?wallet=${address}&mode=judge&positionUsd=2000`));
+    expect(token.status).toBe(200);
+    expect((await token.json()).row.quotedUsd).toBeCloseTo(2500);
+  });
+
   it("rejects a path-like mint and reports no market data without inventing a price", async () => {
     const { address } = wallet();
     const { app } = appFor({ key: "test-key" });
