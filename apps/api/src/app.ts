@@ -11,7 +11,7 @@ import { verifyWalletMessage } from "./verify";
 import type { GenesisResult } from "./genesis";
 import { DRIP_LAMPORTS, ENOUGH_LAMPORTS, type Dripper } from "./drip";
 import { indexSolanaPlatforms, nativeSol, parseTokenAccounts, SolanaCoinIndex, TOKEN_2022, TOKEN_PROGRAM, unpriced, type ChainHolding, type UnpricedHolding } from "./tokens";
-import { mapTop, mapTrending, TOP_PARAMS, TOP_PATH, TOP_TTL, TRENDING_PATH, TRENDING_TTL } from "./trending";
+import { coinIds, mapTop, mapTrending, TOP_PARAMS, TOP_PATH, TOP_SKIP_CATEGORIES, TOP_SKIP_TTL, TOP_TTL, topSkipParams, TRENDING_PATH, TRENDING_TTL } from "./trending";
 import { watchRows } from "./watch";
 
 export const ATTRIBUTION = "Data by Coingecko API";
@@ -426,7 +426,10 @@ export function createApp(deps: AppDeps) {
         }
         const body = await cg.get(TOP_PATH, { ...TOP_PARAMS }, TOP_TTL);
         const mints = await coins.mintsById(async () => indexSolanaPlatforms(await cg.get("/coins/list", { include_platform: "true" }, 24 * 60 * 60_000)));
-        return json({ attribution: ATTRIBUTION, source: "coingecko", ttlMs: TOP_TTL, rows: mapTop(body, mints) });
+        // A category that fails to load only lets its coins through; the list still serves.
+        const skipLists = await Promise.allSettled(TOP_SKIP_CATEGORIES.map((c) => cg.get(TOP_PATH, topSkipParams(c), TOP_SKIP_TTL)));
+        const skip = coinIds(skipLists.map((r) => (r.status === "fulfilled" ? r.value : null)));
+        return json({ attribution: ATTRIBUTION, source: "coingecko", ttlMs: TOP_TTL, rows: mapTop(body, mints, skip) });
       }
       if (req.method === "GET" && url.pathname === "/v1/budget") {
         return json({ ...budgetView(deps.store, billed.wallet, deps.env.dailyBudget, now()), attribution: ATTRIBUTION });
