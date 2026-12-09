@@ -6,6 +6,9 @@
   "build": {
     "preview": {
       "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_STEWARD_API_URL": "https://steward-api-avmj.onrender.com"
+      },
       "android": {
         "buildType": "apk"
       }
