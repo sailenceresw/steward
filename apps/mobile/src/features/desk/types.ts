@@ -110,6 +110,8 @@ export type TokenResponse = {
   row?: ExitRow
   decimals?: number
   security?: { mintAuthority: string | null; freezeAuthority: string | null; honeypot: string | null }
+  /** Bonding curve or graduated, read from the pool DEX ids CoinGecko returned. */
+  launch?: { stage: 'curve' | 'graduated'; launchpad: string; venue: string; note: string } | null
 }
 
 /** Hackathon kit phrase. The on-chain line next to the GeckoTerminal logo is in the attribution footer. */

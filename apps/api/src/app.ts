@@ -9,7 +9,7 @@ import {
   type Mandate,
 } from "@steward-pocket/desk";
 import { chargeCall, budgetView } from "./budget";
-import { CoinGecko, CoinGeckoError, holderNetFromTrades, mapHolders, mapLiquidity, mapOhlcv, mapPools, mapTokenMeta, mapWalletBalances, type FetchLike } from "./coingecko";
+import { CoinGecko, CoinGeckoError, holderNetFromTrades, launchStage, mapHolders, mapLiquidity, mapOhlcv, mapPools, mapTokenMeta, mapWalletBalances, type FetchLike } from "./coingecko";
 import type { Env } from "./env";
 import { jupiterQuotes, jupiterSwap } from "./jupiter";
 import { assembleRow, fixtureCatalog, fixtureRows, hourlyForPlan, PAPER_BOOK, quotesFor, rankRows, type MarketParts } from "./market";
@@ -140,7 +140,9 @@ export function createApp(deps: AppDeps) {
       if (err instanceof Error && err.name === "BudgetError") throw err;
     }
     const meta = infoBody ? mapTokenMeta(infoBody, mint) : { symbol: "?", name: mint, decimals: 0, mintAuthority: null, freezeAuthority: null, honeypot: null };
-    let pool = poolsBody ? (mapPools(poolsBody, mint)[0] ?? null) : null;
+    const allPools = poolsBody ? mapPools(poolsBody, mint) : [];
+    let pool = allPools[0] ?? null;
+    const launch = launchStage(allPools);
     if (!pool) {
       const priceBody = await softGet(`/onchain/simple/networks/solana/token_price/${mint}`, {}, 60_000);
       const price = Number((priceBody as any)?.data?.attributes?.token_prices?.[mint]);
@@ -183,6 +185,7 @@ export function createApp(deps: AppDeps) {
       liquidity: liqBody ? mapLiquidity(liqBody, since) : null,
       quotes: null,
       impactSource: "paper-reserve",
+      launch,
     };
     if (liveImpact && meta.decimals > 0 && balanceTokens > 0) {
       const sizes = [0.01, 0.1, 0.25, 1].map((f) => balanceTokens * f);
@@ -450,6 +453,7 @@ export function createApp(deps: AppDeps) {
             freezeAuthority: built.parts.meta.freezeAuthority,
             honeypot: built.parts.meta.honeypot,
           },
+          launch: built.parts.launch ?? null,
           budget: budgetView(deps.store, billed.wallet, deps.env.dailyBudget, now()),
           fetchedAt: new Date(now()).toISOString(),
         });
