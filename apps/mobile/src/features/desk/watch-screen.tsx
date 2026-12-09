@@ -129,7 +129,7 @@ export function WatchScreen() {
         <Text className="text-xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">{view === 'top' ? 'Top Solana tokens' : 'Trending on Solana'}</Text>
         <Text className="text-sm leading-5 text-[#6F6558] dark:text-[#A39888]">
           {view === 'top'
-            ? 'CoinGecko market cap order for the Solana ecosystem, without SOL and dollar stablecoins. Only coins with a Solana mint, so each one can be planned and sold. Tap a row to see what it really sells for. Tap the star to pin it.'
+            ? 'CoinGecko market cap order for the Solana ecosystem, without SOL, stablecoins, wrapped BTC, staked SOL and tokenized funds. Only coins with a Solana mint, so each one can be planned and sold. Tap a row to see what it really sells for. Tap the star to pin it.'
             : 'CoinGecko on-chain trending pools, one row per token. Tap a row to see what it really sells for. Tap the star to pin it.'}
         </Text>
         {list.isLoading ? <Text className="text-sm text-[#6F6558] dark:text-[#A39888]">{view === 'top' ? 'Reading top tokens' : 'Reading trending pools'}</Text> : null}
