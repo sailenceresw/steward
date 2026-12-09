@@ -1,15 +1,8 @@
-import {
-  ImpactCurve,
-  parseRule,
-  planExit,
-  runGuards,
-  type ExitRow,
-  type GuardContext,
-  type LiquidityHour,
-  type Mandate,
-} from "@steward-pocket/desk";
+import { ImpactCurve, parseRule, type ExitRow, type Mandate } from "@steward-pocket/desk";
+import type { GuardContext } from "@steward/core";
 import { chargeCall, budgetView } from "./budget";
-import { CoinGecko, CoinGeckoError, holderNetFromTrades, launchStage, mapHolders, mapLiquidity, mapOhlcv, mapPools, mapTokenMeta, mapWalletBalances, type FetchLike } from "./coingecko";
+import { asCoreLiquidity, coreMandate, planWithCore, runChecks, volumeHour, type LiquidityHour } from "./checks";
+import { CoinGecko, CoinGeckoError, holderNetFromTrades, launchStage, mapHolders, mapLiquidity, mapOhlcv, mapPools, mapTokenMeta, mapTraderTrades, mapWalletBalances, type FetchLike } from "./coingecko";
 import type { Env } from "./env";
 import { jupiterQuotes, jupiterSwap } from "./jupiter";
 import { assembleRow, fixtureCatalog, fixtureRows, hourlyForPlan, PAPER_BOOK, quotesFor, rankRows, type MarketParts } from "./market";
@@ -73,13 +66,17 @@ function liquidityOf(parts: MarketParts): LiquidityHour {
     kind: "events",
     addedUsd: parts.liquidity.addedUsd,
     removedUsd: parts.liquidity.removedUsd,
+    removeEvents: parts.liquidity.removeEvents,
     depthNowUsd: parts.pool.reserveUsd,
   };
 }
 
-function guardContext(run: RunRecord, tranche: TrancheState, nowIso: string, fresh: { probe: number | null; impact: number | null; paper: boolean }): GuardContext {
+/** Core's guard context for one tranche. The phone has no supervisor, so the limits are the mandate's. */
+function guardContext(run: RunRecord, tranche: TrancheState, nowIso: string, fresh: { probe: number | null; impact: number | null }): GuardContext {
   return {
-    mandate: run.mandate,
+    mandate: coreMandate(run.mandate),
+    trancheIndex: tranche.index,
+    sizeTokens: tranche.sizeTokens,
     now: nowIso,
     deadline: run.deadline,
     trancheUsd: tranche.sizeTokens * run.row.priceUsd,
@@ -87,11 +84,13 @@ function guardContext(run: RunRecord, tranche: TrancheState, nowIso: string, fre
     marketPriceUsd: run.row.priceUsd > 0 ? run.row.priceUsd : null,
     freshImpactBps: fresh.impact,
     lastHourVolumeUsd: run.row.volumeH1Usd,
-    liquidity: run.liquidity,
+    liquidity: asCoreLiquidity(run.liquidity),
+    volume: run.volume ?? undefined,
     holderAlarm: run.row.holder?.flagged ?? false,
     alarmAcknowledged: run.acknowledgedHolder,
     killSwitch: run.killed,
-    paperPriceGap: fresh.paper,
+    effectiveMaxImpactBps: run.mandate.maxImpactBps,
+    effectiveMaxParticipationPct: run.mandate.maxParticipationPct,
   };
 }
 
@@ -186,6 +185,7 @@ export function createApp(deps: AppDeps) {
       quotes: null,
       impactSource: "paper-reserve",
       launch,
+      trades: tradesBody ? mapTraderTrades(tradesBody) : null,
     };
     if (liveImpact && meta.decimals > 0 && balanceTokens > 0) {
       const sizes = [0.01, 0.1, 0.25, 1].map((f) => balanceTokens * f);
@@ -207,9 +207,12 @@ export function createApp(deps: AppDeps) {
 
   function snapshotRun(id: string, wallet: string, rule: string, defaultsUsed: string[], mandate: Mandate, built: Built): RunRecord {
     const { hourlyUsd, assumed } = hourlyForPlan({ ...built.row, quoteRank: 0, exitRank: 0, harderThanQuote: false }, built.parts.candles);
+    const volume = built.parts.pool
+      ? volumeHour({ volumeH1Usd: built.parts.pool.volumeH1Usd, candles: built.parts.candles, trades: built.parts.trades ?? null, nowMs: now() })
+      : null;
     let plan;
     try {
-      plan = planExit({
+      plan = planWithCore({
         mandate,
         positionTokens: built.row.balanceTokens,
         priceUsd: built.row.priceUsd,
@@ -217,6 +220,7 @@ export function createApp(deps: AppDeps) {
         hourlyUsd,
         now: new Date(now()).toISOString(),
         poolAddress: built.row.poolAddress ?? "",
+        volume,
       });
     } catch (err) {
       throw Object.assign(new Error(err instanceof Error ? err.message : "Could not price this exit"), { status: 422 });
@@ -235,6 +239,7 @@ export function createApp(deps: AppDeps) {
       hourlyUsd,
       decimals: built.parts.meta.decimals,
       liquidity: liquidityOf(built.parts),
+      volume,
       tranches,
       deadline: plan.deadline,
       createdAt: new Date(now()).toISOString(),
@@ -605,7 +610,7 @@ export function createApp(deps: AppDeps) {
               paper = false;
             }
           }
-          const outcome = runGuards(guardContext(current, currentTranche, new Date(now()).toISOString(), { ...fresh, paper }));
+          const outcome = runChecks(guardContext(current, currentTranche, new Date(now()).toISOString(), fresh), paper);
           if (!outcome.pass) {
             deps.store.update((db) => {
               const t = db.runs.find((r) => r.id === id)?.tranches.find((x) => x.index === index);
@@ -640,7 +645,7 @@ export function createApp(deps: AppDeps) {
         const signature = String(body.signature ?? "");
         if (!/^[1-9A-HJ-NP-Za-km-z]{32,128}$/.test(signature)) return fail(400, "Missing devnet or mainnet signature");
         const fresh = impactNow(current, currentTranche.sizeTokens);
-        const outcome = runGuards(guardContext(current, currentTranche, new Date(now()).toISOString(), { ...fresh, paper: current.mode === "judge" }));
+        const outcome = runChecks(guardContext(current, currentTranche, new Date(now()).toISOString(), fresh), current.mode === "judge");
         if (!outcome.pass) return json({ attribution: ATTRIBUTION, outcome, recorded: false }, 409);
         deps.store.update((db) => {
           const t = db.runs.find((r) => r.id === id)?.tranches.find((x) => x.index === index);
@@ -758,7 +763,7 @@ export function createApp(deps: AppDeps) {
         if (tranche.status !== "pending") continue;
         if (Date.parse(tranche.at) > at) continue;
         const fresh = impactNow(run, tranche.sizeTokens);
-        const outcome = runGuards(guardContext(run, tranche, new Date(at).toISOString(), { ...fresh, paper: run.mode === "judge" || run.row.impactSource !== "jupiter" }));
+        const outcome = runChecks(guardContext(run, tranche, new Date(at).toISOString(), fresh), run.mode === "judge" || run.row.impactSource !== "jupiter");
         if (!outcome.pass) {
           if (tranche.alertedBlock === outcome.reason) continue;
           const title = `${run.row.symbol} tranche blocked`;
