@@ -24,7 +24,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     apiKey: source.COINGECKO_API_KEY?.trim() ?? "",
     apiBase: (source.COINGECKO_API_BASE?.trim() || "https://pro-api.coingecko.com/api/v3").replace(/\/$/, ""),
     keyHeader: source.COINGECKO_KEY_HEADER?.trim() || "x-cg-pro-api-key",
-    dailyBudget: Number(source.POCKET_DAILY_BUDGET ?? 250) || 250,
+    dailyBudget: Number(source.POCKET_DAILY_BUDGET ?? 3000) || 3000,
     port: Number(source.PORT ?? 8787) || 8787,
     // Render's free disk is wiped on sleep and restart. /tmp is the ephemeral path the blueprint uses.
     dataFile: source.POCKET_DATA?.trim() || (source.RENDER ? "/tmp/steward-pocket.json" : "./data/pocket.json"),

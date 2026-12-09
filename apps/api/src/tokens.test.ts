@@ -56,6 +56,33 @@ describe("pool choice", () => {
     expect(pools[0]?.change24hPct).toBe(-22);
     expect(pools[1]?.address).toBe("busy");
   });
+
+  it("skips a spoofed pool whose reserve no trading backs up", () => {
+    // Shapes from GeckoTerminal's SOL pool list on 9 Dec 2026.
+    const mint = "So11111111111111111111111111111111111111112";
+    const pool = (address: string, name: string, reserve: number, h1: number, h24: number) => ({
+      attributes: {
+        address,
+        name,
+        reserve_in_usd: String(reserve),
+        volume_usd: { h1: String(h1), h24: String(h24) },
+        quote_token_price_usd: "62.5",
+        base_token_price_usd: "62.5",
+      },
+      relationships: { base_token: { data: { id: `solana_${mint}` } }, dex: { data: { id: "raydium" } } },
+    });
+    const pools = mapPools(
+      {
+        data: [
+          pool("spoof", "MONERO / SOL", 1_987_928_779, 20, 3_215_254),
+          pool("spoof2", "ETCHY / SOL", 130_980_156, 12_710, 2_238_887),
+          pool("real", "SOL / USDC", 14_865_401, 3_998_102, 74_653_998),
+        ],
+      },
+      mint,
+    );
+    expect(pools[0]?.address).toBe("real");
+  });
 });
 
 describe("token coverage", () => {

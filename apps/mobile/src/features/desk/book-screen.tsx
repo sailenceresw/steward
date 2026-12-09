@@ -96,6 +96,11 @@ export function BookScreen() {
         </Text>
       ) : null}
       {desk.account ? (
+        // Once connected, the Book had no wallet control at all, so there was no way
+        // to disconnect or switch to another wallet without clearing app data.
+        <DeskButton label="Disconnect wallet" onPress={() => void desk.disconnect().catch(() => undefined)} tone="ghost" />
+      ) : null}
+      {desk.account ? (
         <ModeBanner
           label={book.data?.label ?? (desk.mode === 'judge' ? 'JUDGE MODE · DEVNET' : 'MAINNET')}
           note={

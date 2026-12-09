@@ -13,6 +13,11 @@ export default function Layout() {
   )
 }
 
+// Routes opened from buttons, not from the tab bar. Do not use `href: null` here:
+// in expo-router 58 it marks the tab hidden, and a focused hidden tab is redirected
+// to the first tab, so router.push("/scan") or ("/ladder") bounced straight back to Book.
+const hiddenTab = { tabBarButton: () => null, tabBarItemStyle: { display: 'none' as const } }
+
 function AppTabs() {
   const { backgroundColor, isDark, mutedColor, tintColor } = useTheme()
 
@@ -48,8 +53,8 @@ function AppTabs() {
           title: 'Watch',
         }}
       />
-      <Tabs.Screen name="ladder" options={{ href: null }} />
-      <Tabs.Screen name="scan" options={{ href: null }} />
+      <Tabs.Screen name="ladder" options={hiddenTab} />
+      <Tabs.Screen name="scan" options={hiddenTab} />
       <Tabs.Screen
         name="alerts"
         options={{
@@ -77,7 +82,7 @@ function AppTabs() {
           title: 'Settings',
         }}
       />
-      <Tabs.Screen name="tools" options={{ href: null }} />
+      <Tabs.Screen name="tools" options={hiddenTab} />
     </Tabs>
   )
 }

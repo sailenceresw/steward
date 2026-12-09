@@ -65,19 +65,25 @@ export function SettingsFeatureEntry() {
               ? 'On. Fills are paper and the signature is a devnet memo. Jupiter has no devnet, so a real swap stays mainnet-only.'
               : 'Off. This mainnet wallet can sign a Jupiter swap after the guards pass.'}
           </Card.Description>
-          <DeskButton
-            label={desk.judge ? 'Turn judge mode off' : 'Turn judge mode on'}
-            onPress={() => setJudgeMode(!desk.judge)}
-            tone="ghost"
-          />
-          {desk.cluster !== 'mainnet' && !desk.judge ? (
-            <Text className="text-sm text-[#E07A5F]">Devnet still uses judge mode. Live swaps need mainnet.</Text>
-          ) : null}
+          {desk.cluster === 'mainnet' ? (
+            <DeskButton
+              label={desk.judge ? 'Turn judge mode off' : 'Turn judge mode on'}
+              onPress={() => setJudgeMode(!desk.judge)}
+              tone="ghost"
+            />
+          ) : (
+            // On devnet the mode is always judge (see use-desk.ts), so a toggle here
+            // did nothing and its label contradicted the "On." status above.
+            <Text className="text-sm text-[#E07A5F]">
+              Devnet always uses judge mode. Switch the cluster to mainnet for live swaps.
+            </Text>
+          )}
         </Card>
         <Card className="gap-3 p-5">
           <Card.Title className="text-xl font-bold">Proxy</Card.Title>
           <Card.Description className="leading-relaxed">
-            CoinGecko key stays on this server. A saved URL here overrides the build-time EXPO_PUBLIC_STEWARD_API_URL. The fallback is http://10.0.2.2:8787 on an emulator.
+            CoinGecko key stays on this server. A saved URL here overrides the build-time EXPO_PUBLIC_STEWARD_API_URL.
+            The fallback is http://10.0.2.2:8787 on an emulator.
           </Card.Description>
           <TextInput
             autoCapitalize="none"
@@ -91,7 +97,8 @@ export function SettingsFeatureEntry() {
         <Card className="gap-3 p-5">
           <Card.Title className="text-xl font-bold">Seeker Genesis Token</Card.Title>
           <Card.Description className="leading-relaxed">
-            Holders skip the shared daily CoinGecko budget. The check uses @solana-mobile/skr-genesis-token on mainnet, after you sign a message. A devnet Fake Wallet will not hold one. That is a normal result, not a crash.
+            Holders skip the shared daily CoinGecko budget. The check uses @solana-mobile/skr-genesis-token on mainnet,
+            after you sign a message. A devnet Fake Wallet will not hold one. That is a normal result, not a crash.
           </Card.Description>
           {desk.account ? (
             <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">
@@ -112,7 +119,9 @@ export function SettingsFeatureEntry() {
             onPress={() => void verifyGenesis()}
             tone="ghost"
           />
-          {genesisNote ? <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{genesisNote}</Text> : null}
+          {genesisNote ? (
+            <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{genesisNote}</Text>
+          ) : null}
         </Card>
         <Link asChild href="/settings/cluster">
           <Pressable accessibilityRole="button">
