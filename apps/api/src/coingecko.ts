@@ -79,6 +79,56 @@ export function mapPools(json: any, mint: string): PoolSnap[] {
     .sort((x, y) => credibleDepthUsd(y) - credibleDepthUsd(x) || y.reserveUsd - x.reserveUsd || y.volumeH24Usd - x.volumeH24Usd);
 }
 
+/** Launchpad bonding curves as CoinGecko on-chain names them (pool `dex` id). */
+const LAUNCH_CURVES: Record<string, string> = {
+  "pump-fun": "pump.fun",
+  stonkfun: "StonkFun",
+  "raydium-launchlab": "Raydium LaunchLab",
+  "meteora-dbc": "Meteora DBC",
+  "letsbonk-fun": "letsbonk.fun",
+  "bags-fm": "Bags",
+  "boop-fun": "Boop.fun",
+  moonshot: "Moonshot",
+  moonit: "Moonit",
+  heaven: "Heaven",
+};
+/** Where pump.fun coins trade after they graduate. */
+const GRADUATED_FROM: Record<string, string> = { pumpswap: "pump.fun" };
+
+export type LaunchStage = {
+  stage: "curve" | "graduated";
+  launchpad: string;
+  venue: string;
+  note: string;
+};
+
+/**
+ * Where a long-tail token is in its launch life, read from the pools CoinGecko already returned.
+ * A coin still on a bonding curve sells against the curve, not a DEX pool, so its exit math differs.
+ */
+export function launchStage(pools: PoolSnap[]): LaunchStage | null {
+  const main = pools[0];
+  if (!main) return null;
+  const onCurve = LAUNCH_CURVES[main.dex];
+  if (onCurve) {
+    return {
+      stage: "curve",
+      launchpad: onCurve,
+      venue: main.dex,
+      note: `Still on ${onCurve}'s bonding curve. A sale is priced by the curve until the coin graduates to a DEX pool.`,
+    };
+  }
+  const curve = pools.find((p) => LAUNCH_CURVES[p.dex]);
+  const launchpad = (curve && LAUNCH_CURVES[curve.dex]) || GRADUATED_FROM[main.dex];
+  if (!launchpad) return null;
+  return {
+    stage: "graduated",
+    launchpad,
+    venue: main.dex,
+    note: `Launched on ${launchpad} and graduated. It now trades in a ${main.dex} pool${main.name ? ` (${main.name})` : ""}.`,
+  };
+}
+
 export function credibleDepthUsd(p: Pick<PoolSnap, "reserveUsd" | "volumeH1Usd" | "volumeH24Usd">): number {
   return Math.min(p.reserveUsd, 50 * p.volumeH24Usd, 500 * p.volumeH1Usd);
 }

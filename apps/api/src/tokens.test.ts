@@ -3,7 +3,7 @@ import { createApp } from "./app";
 import type { FetchLike } from "./coingecko";
 import { readEnv } from "./env";
 import { memoryStore } from "./store";
-import { mapPools } from "./coingecko";
+import { launchStage, mapPools } from "./coingecko";
 import { indexSolanaPlatforms, nativeSol, parseTokenAccounts, SolanaCoinIndex, unpriced } from "./tokens";
 
 const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -187,5 +187,28 @@ describe("token coverage", () => {
     expect(illiquid.realisableUsd).toBeLessThan(illiquid.quotedUsd);
     const token2022 = body.rows.find((r: { mint: string }) => r.mint === PYUSD);
     expect(token2022.quotedUsd).toBeGreaterThan(0);
+  });
+});
+
+describe("launch stage", () => {
+  const snap = (dex: string, reserveUsd: number, name = "") => ({ address: dex, name, dex, priceUsd: 1, reserveUsd, volumeH1Usd: reserveUsd, volumeH24Usd: reserveUsd * 24 });
+
+  it("reads a coin still on pump.fun's bonding curve", () => {
+    const stage = launchStage([snap("pump-fun", 30_000)]);
+    expect(stage?.stage).toBe("curve");
+    expect(stage?.launchpad).toBe("pump.fun");
+  });
+
+  it("reads a pump.fun coin that graduated to PumpSwap", () => {
+    expect(launchStage([snap("pumpswap", 80_000, "COIN / SOL")])).toMatchObject({ stage: "graduated", launchpad: "pump.fun", venue: "pumpswap" });
+  });
+
+  it("reads a StonkFun coin that graduated to Raydium", () => {
+    expect(launchStage([snap("raydium", 90_000), snap("stonkfun", 100)])).toMatchObject({ stage: "graduated", launchpad: "StonkFun" });
+  });
+
+  it("says nothing for a coin with no launchpad pool", () => {
+    expect(launchStage([snap("orca", 1_000_000)])).toBeNull();
+    expect(launchStage([])).toBeNull();
   });
 });

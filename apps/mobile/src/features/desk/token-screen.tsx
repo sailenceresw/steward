@@ -41,6 +41,14 @@ export function TokenScreen({ mint }: { mint: string }) {
             <Text className="text-sm text-[#6F6558] dark:text-[#A39888]">{row.name}</Text>
             <Text className="text-xs text-[#6F6558] dark:text-[#A39888]">{row.mint}</Text>
           </View>
+          {token.data.launch ? (
+            <View className="gap-1 rounded-2xl border border-[#E8A54B] px-4 py-3">
+              <Text className="text-xs font-bold tracking-wide text-[#E8A54B]">
+                {token.data.launch.stage === 'curve' ? 'ON THE BONDING CURVE' : 'GRADUATED'} · {token.data.launch.launchpad.toUpperCase()}
+              </Text>
+              <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{token.data.launch.note}</Text>
+            </View>
+          ) : null}
           <View className="flex-row flex-wrap gap-2">
             <Stat label="Quoted" value={usd(row.quotedUsd)} />
             <Stat label="Would clear" value={usd(row.realisableUsd)} />

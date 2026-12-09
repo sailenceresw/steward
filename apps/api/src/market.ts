@@ -10,7 +10,7 @@ import {
   type ImpactSource,
   type Quote,
 } from "@steward-pocket/desk";
-import type { LiquiditySums, PoolSnap, TokenMeta } from "./coingecko";
+import type { LaunchStage, LiquiditySums, PoolSnap, TokenMeta } from "./coingecko";
 
 export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
@@ -33,6 +33,8 @@ export type MarketParts = {
   liquidity: LiquiditySums;
   quotes: Quote[] | null;
   impactSource: ImpactSource;
+  /** Bonding curve or graduated, from the pool DEX ids CoinGecko returned. */
+  launch?: LaunchStage | null;
 };
 
 export function quotesFor(parts: MarketParts): Quote[] {
