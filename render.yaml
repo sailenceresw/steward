@@ -19,8 +19,11 @@ services:
         value: https://pro-api.coingecko.com/api/v3
       - key: COINGECKO_KEY_HEADER
         value: x-cg-pro-api-key
+      # Shared CoinGecko calls per UTC day. 250 ran out after one or two real wallet refreshes
+      # and then every price, plan and alert failed until midnight. The Analyst plan allows
+      # about 500k calls a month (~16k a day), so 3000 leaves plenty of headroom.
       - key: POCKET_DAILY_BUDGET
-        value: "250"
+        value: "3000"
       - key: POCKET_DATA
         value: /tmp/steward-pocket.json
       - key: POCKET_POLL_MS

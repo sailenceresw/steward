@@ -56,15 +56,19 @@ export function WalletUiConnectButton({
         actionLabel: 'Try again',
         description: isCanceled
           ? 'The wallet connection request was dismissed before authorization completed.'
-          : formatError(error),
-        duration: 'persistent',
+          : /no installed wallet/i.test(getErrorMessage(error))
+            ? 'No Solana wallet app is installed. Install Solflare or Phantom, switch it to Devnet, then try again.'
+            : formatError(error),
+        // A persistent bottom toast sat on top of the tab bar and blocked navigation
+        // until the user pressed "Try again". Show it at the top and let it time out.
+        duration: 8000,
         id: WALLET_CONNECT_TOAST_ID,
         label: isCanceled ? 'Wallet connection canceled' : 'Could not connect wallet',
         onActionPress: ({ hide }) => {
           hide(WALLET_CONNECT_TOAST_ID)
           void handleConnect()
         },
-        placement: 'bottom',
+        placement: 'top',
         variant: isCanceled ? 'warning' : 'danger',
       })
     }

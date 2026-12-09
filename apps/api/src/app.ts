@@ -266,7 +266,14 @@ export function createApp(deps: AppDeps) {
 
   async function devnetHoldings(wallet: string): Promise<UnpricedHolding[]> {
     const chain = await readWalletTokens(deps.fetch, deps.env.devnetRpc, wallet);
-    return chain.map((holding) => unpriced(holding, "Devnet token. CoinGecko prices mainnet mints, so this balance has no market data."));
+    return chain.map((holding) =>
+      unpriced(
+        holding,
+        holding.program === "native"
+          ? "Devnet SOL. It pays the memo fee for each tranche and has no market value, so it is not in the exit book."
+          : "Devnet token. CoinGecko prices mainnet mints, so this balance has no market data.",
+      ),
+    );
   }
 
   async function book(wallet: string, mode: "judge" | "live", cluster: string): Promise<Record<string, unknown>> {
@@ -336,7 +343,18 @@ export function createApp(deps: AppDeps) {
     }
     const priced: Built[] = [];
     const quiet: UnpricedHolding[] = [];
-    const ordered = [...holdings].sort((a, b) => b.balance - a.balance);
+    // Only the first 24 holdings are priced per refresh. Ordering them by raw token count
+    // priced 1,000,000 worthless airdrop tokens and left the wallet's SOL "not loaded".
+    // Price SOL first, then the most valuable holdings, then fall back to token count.
+    const valueByMint = new Map<string, number>();
+    try {
+      const valued = mapWalletBalances(await cg.get(`/onchain/wallets/${wallet}/balances`, { networks: "solana", per_page: 50, sort: "value_usd_desc" }, 60_000));
+      for (const v of valued) if (v.valueUsd !== null && v.valueUsd > 0) valueByMint.set(v.mint, v.valueUsd);
+    } catch (err) {
+      if (err instanceof Error && err.name === "BudgetError") throw err;
+    }
+    const valueOf = (h: ChainHolding) => (h.program === "native" ? Number.POSITIVE_INFINITY : (valueByMint.get(h.mint) ?? -1));
+    const ordered = [...holdings].sort((a, b) => valueOf(b) - valueOf(a) || b.balance - a.balance);
     for (const [index, holding] of ordered.entries()) {
       if (index >= 24) {
         quiet.push(unpriced(holding, "Not loaded in this refresh. Open the token to fetch it."));

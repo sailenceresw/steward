@@ -68,10 +68,19 @@ export function mapPools(json: any, mint: string): PoolSnap[] {
       change24hPct: Number.isFinite(num(a.price_change_percentage?.h24)) ? num(a.price_change_percentage?.h24) : null,
     };
   });
-  // The token's main pool is the deepest book. Volume is only the tie-break.
+  // The token's main pool is the deepest book that trading backs up. Raw reserve alone
+  // is spoofable: SOL's pool list carries "MONERO / SOL" pools reporting $1-2B of
+  // reserve with ~$0 traded per hour, which made SOL look like a 0 bps, $2B exit.
+  // A real AMM pool turns over at least ~2% of its reserve a day and ~0.2% an hour,
+  // so reserve beyond 50x daily or 500x hourly volume is not counted as depth.
+  // Raw reserve, then daily volume, break ties (for example when every pool is quiet).
   return pools
     .filter((p) => p.address && p.priceUsd > 0)
-    .sort((x, y) => y.reserveUsd - x.reserveUsd || y.volumeH24Usd - x.volumeH24Usd);
+    .sort((x, y) => credibleDepthUsd(y) - credibleDepthUsd(x) || y.reserveUsd - x.reserveUsd || y.volumeH24Usd - x.volumeH24Usd);
+}
+
+export function credibleDepthUsd(p: Pick<PoolSnap, "reserveUsd" | "volumeH1Usd" | "volumeH24Usd">): number {
+  return Math.min(p.reserveUsd, 50 * p.volumeH24Usd, 500 * p.volumeH1Usd);
 }
 
 export function mapOhlcv(json: any): Candle[] {

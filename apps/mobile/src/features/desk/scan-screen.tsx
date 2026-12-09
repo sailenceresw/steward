@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions } from 'expo-camera'
-import { useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useFocusEffect, useRouter } from 'expo-router'
+import { useCallback, useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
 import { mintFromScan } from '@/features/desk/format'
 import { Attribution, DeskButton } from '@/features/desk/ui'
@@ -12,6 +12,9 @@ export function ScanScreen() {
   const [manual, setManual] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [locked, setLocked] = useState(false)
+  // The Scan tab stays mounted after it opens a token. Unlock on return, or the
+  // camera ignores every QR until the app restarts.
+  useFocusEffect(useCallback(() => setLocked(false), []))
 
   function openMint(raw: string) {
     const mint = mintFromScan(raw)
