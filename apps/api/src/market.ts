@@ -38,6 +38,8 @@ export type MarketParts = {
   launch?: LaunchStage | null;
   /** One page of the main pool's trades over the last day, for the volume concentration check. Null when not fetched. */
   trades?: PoolTrades | null;
+  /** Largest single trade in the main pool over the last hour, in USD. */
+  largestTradeH1Usd?: number | null;
 };
 
 export function quotesFor(parts: MarketParts): Quote[] {

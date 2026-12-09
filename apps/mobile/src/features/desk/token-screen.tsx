@@ -89,7 +89,7 @@ export function TokenScreen({ mint }: { mint: string }) {
             <Text className="text-base font-bold text-[#F4EFE6]">Why it might be dumping</Text>
             {explainDump({
               holderSharePct: row.holder?.shareNowPct ?? null,
-              largestTradeUsd: null,
+              largestTradeUsd: token.data.largestTradeUsd ?? null,
               lpRemovedPct: row.lpRemovedPct,
               priceChange1hPct: row.priceChange1hPct ?? null,
               priceChange24hPct: row.priceChange24hPct ?? null,
