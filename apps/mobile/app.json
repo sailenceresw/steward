@@ -2,7 +2,7 @@
   "expo": {
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#12100E",
+        "backgroundColor": "#0B1120",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -38,7 +38,7 @@
             "image": "./assets/images/splash-icon.png",
             "imageWidth": 76
           },
-          "backgroundColor": "#12100E"
+          "backgroundColor": "#0B1120"
         }
       ],
       "expo-status-bar",
@@ -61,7 +61,7 @@
     ],
     "scheme": "steward",
     "slug": "steward",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "version": "0.1.4",
     "web": {
       "favicon": "./assets/images/favicon.png",

@@ -47,12 +47,12 @@ export function AppClusterSwitcher({
                 <Label
                   className={cn(
                     'text-base font-semibold',
-                    isSelected ? 'text-blue-700 dark:text-blue-300' : 'text-neutral-900 dark:text-white',
+                    isSelected ? 'text-blue-700 dark:text-blue-300' : 'text-[#EEF2FA]',
                   )}
                 >
                   {cluster.label}
                 </Label>
-                {isActive ? <Ionicons color="#22C55E" name="checkmark-circle" size={16} /> : null}
+                {isActive ? <Ionicons color="#34D399" name="checkmark-circle" size={16} /> : null}
               </View>
               <Description>{cluster.url || 'No RPC URL configured.'}</Description>
             </View>

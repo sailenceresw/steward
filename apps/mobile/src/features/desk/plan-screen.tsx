@@ -101,13 +101,13 @@ export function PlanScreen({ mint, symbol }: { mint: string; symbol?: string }) 
         label={desk.mode === 'judge' ? 'JUDGE MODE · DEVNET · PAPER FILL' : 'MAINNET · JUPITER SWAP'}
         note={desk.mode === 'judge' ? 'The plan uses CoinGecko volume. Signing writes a devnet memo, not a swap. Jupiter has no devnet.' : 'Each tranche becomes a Jupiter swap you sign in the wallet.'}
       />
-      <Text className="text-base leading-6 text-[#6F6558] dark:text-[#A39888]">Say what you want out of {symbol || 'this token'}.</Text>
+      <Text className="text-base leading-6 text-[#8D9BB5]">Say what you want out of {symbol || 'this token'}.</Text>
       <TextInput
-        className="min-h-24 rounded-2xl bg-[#1C1916] px-4 py-3 text-base text-[#F4EFE6]"
+        className="min-h-24 rounded-2xl bg-[#131C2E] px-4 py-3 text-base text-[#EEF2FA]"
         multiline
         onChangeText={changeRule}
         placeholder="sell all within 2 hours, never lose more than 2% to impact"
-        placeholderTextColor="#6F6558"
+        placeholderTextColor="#64748B"
         value={rule}
       />
       <View className="gap-2">
@@ -116,28 +116,28 @@ export function PlanScreen({ mint, symbol }: { mint: string; symbol?: string }) 
         ))}
       </View>
       <DeskButton disabled={busy || !desk.account} label={busy ? 'Working…' : 'Read the rule'} onPress={preview} />
-      {!desk.account ? <Text className="text-sm text-[#E07A5F]">Connect a wallet on the Book tab first.</Text> : null}
-      {question ? <Text className="text-base text-[#1C1916] dark:text-[#F4EFE6]">{question}</Text> : null}
-      {error ? <Text className="text-sm text-[#E07A5F]">{error}</Text> : null}
+      {!desk.account ? <Text className="text-sm text-[#F87171]">Connect a wallet on the Portfolio tab first.</Text> : null}
+      {question ? <Text className="text-base text-[#EEF2FA]">{question}</Text> : null}
+      {error ? <Text className="text-sm text-[#F87171]">{error}</Text> : null}
       {draft ? (
         <View className="gap-3">
-          <Text className="text-base text-[#1C1916] dark:text-[#F4EFE6]">
+          <Text className="text-base text-[#EEF2FA]">
             Sell {(draft.mandate.sellFraction * 100).toFixed(0)}% within {draft.mandate.deadlineHours}h{draft.mandate.trigger ? ' once it fires' : ''}, impact cap {draft.mandate.maxImpactBps} bps, at most {draft.mandate.maxParticipationPct}% of an hour&apos;s volume.
           </Text>
           {draft.mandate.trigger ? <TriggerChips trigger={draft.mandate.trigger} /> : null}
-          {draft.defaultsUsed.length ? <Text className="text-xs text-[#6F6558] dark:text-[#A39888]">Assumed: {draft.defaultsUsed.join(', ')}.</Text> : null}
-          {draft.volumeAssumed ? <Text className="text-xs text-[#6F6558] dark:text-[#A39888]">Hourly volume is the 24h figure spread flat. CoinGecko sent no candles.</Text> : null}
+          {draft.defaultsUsed.length ? <Text className="text-xs text-[#8D9BB5]">Assumed: {draft.defaultsUsed.join(', ')}.</Text> : null}
+          {draft.volumeAssumed ? <Text className="text-xs text-[#8D9BB5]">Hourly volume is the 24h figure spread flat. CoinGecko sent no candles.</Text> : null}
           {draft.tranches.length === 0 ? (
-            <Text className="text-base leading-6 text-[#E07A5F]">The pool cannot take this sale inside the deadline without breaking the caps. Nothing is sent to the wallet.</Text>
+            <Text className="text-base leading-6 text-[#F87171]">The pool cannot take this sale inside the deadline without breaking the caps. Nothing is sent to the wallet.</Text>
           ) : (
             <>
-            {draft.mandate.trigger ? <Text className="text-xs font-bold text-[#6F6558] dark:text-[#A39888]">IF IT FIRED NOW. THE PLAN IS MADE AGAIN WHEN IT FIRES.</Text> : null}
+            {draft.mandate.trigger ? <Text className="text-xs font-bold text-[#8D9BB5]">IF IT FIRED NOW. THE PLAN IS MADE AGAIN WHEN IT FIRES.</Text> : null}
             {draft.tranches.map((tranche) => (
-              <View key={tranche.index} className="rounded-2xl bg-[#1C1916] px-4 py-3">
-                <Text className="text-base font-semibold text-[#F4EFE6]">
+              <View key={tranche.index} className="rounded-2xl bg-[#131C2E] px-4 py-3">
+                <Text className="text-base font-semibold text-[#EEF2FA]">
                   Tranche {tranche.index + 1} · {when(tranche.at)}
                 </Text>
-                <Text className="text-sm text-[#A39888]">
+                <Text className="text-sm text-[#8D9BB5]">
                   {tokenAmount(tranche.sizeTokens)} tokens · about {usd(tranche.expectedOutUsd)} · impact {bps(tranche.expectedImpactBps)}
                 </Text>
               </View>

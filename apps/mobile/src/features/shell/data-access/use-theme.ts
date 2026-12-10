@@ -1,32 +1,34 @@
 import * as SystemUI from 'expo-system-ui'
 import { useEffect } from 'react'
-import { Uniwind, useUniwind } from 'uniwind'
+import { Uniwind } from 'uniwind'
 
-export type Theme = 'dark' | 'light' | 'system'
-export type ThemeOption = { label: string; name: Theme }
+/**
+ * The app has one look: dark navy with a blue accent. Blue is the colour most
+ * people pick as their favourite, and a dark page keeps figures easy to read.
+ * Screens use the same values as Tailwind classes, for example bg-[#131C2E].
+ */
+export const PALETTE = {
+  background: '#0B1120',
+  surface: '#131C2E',
+  border: '#1C2740',
+  foreground: '#EEF2FA',
+  muted: '#8D9BB5',
+  accent: '#5B9BFF',
+  accentFill: '#2563EB',
+  good: '#34D399',
+  bad: '#F87171',
+  warn: '#FBBF24',
+} as const
 
-const ACTIVE_TINT = '#E8A54B'
-const BG_DARK = '#12100E'
-const BG_LIGHT = '#F6F1E8'
-const FG_DARK = '#F4EFE6'
-const FG_LIGHT = '#1C1916'
-const MUTED_DARK = '#A39888'
-const MUTED_LIGHT = '#6F6558'
-
-const themes: ThemeOption[] = [
-  { label: 'Dark', name: 'dark' },
-  { label: 'Light', name: 'light' },
-  { label: 'System', name: 'system' },
-]
+// Set once, before the first render, so `dark:` classes and HeroUI read the dark values.
+Uniwind.setTheme('dark')
 
 export interface UseThemeResult {
-  activeTheme: Theme
   backgroundColor: string
+  borderColor: string
   foregroundColor: string
-  iconColor: { default: string; selected: string }
-  indicatorColor: string
-  isDark: boolean
-  isLight: boolean
+  isDark: true
+  isLight: false
   mutedColor: string
   navigationHeaderOptions: {
     headerShadowVisible: false
@@ -35,45 +37,30 @@ export interface UseThemeResult {
     headerTintColor: string
     headerTitleStyle: { color: string }
   }
-  theme: 'dark' | 'light'
-  themes: ThemeOption[]
+  theme: 'dark'
   tintColor: string
 }
 
-export function setTheme(theme: Theme) {
-  Uniwind.setTheme(theme)
-}
-
 export function useTheme(): UseThemeResult {
-  const { hasAdaptiveThemes, theme } = useUniwind()
-  const isDark = theme === 'dark'
-  const isLight = theme === 'light'
-  const backgroundColor = isLight ? BG_LIGHT : BG_DARK
-  const foregroundColor = isLight ? FG_LIGHT : FG_DARK
-  const mutedColor = isLight ? MUTED_LIGHT : MUTED_DARK
-
   useEffect(() => {
-    SystemUI.setBackgroundColorAsync(backgroundColor).catch(() => undefined)
-  }, [backgroundColor])
+    SystemUI.setBackgroundColorAsync(PALETTE.background).catch(() => undefined)
+  }, [])
 
   return {
-    activeTheme: hasAdaptiveThemes ? 'system' : theme,
-    backgroundColor,
-    foregroundColor,
-    iconColor: { default: mutedColor, selected: ACTIVE_TINT },
-    indicatorColor: isLight ? '#E6F4FE' : '#102A43',
-    isDark,
-    isLight,
-    mutedColor,
+    backgroundColor: PALETTE.background,
+    borderColor: PALETTE.border,
+    foregroundColor: PALETTE.foreground,
+    isDark: true,
+    isLight: false,
+    mutedColor: PALETTE.muted,
     navigationHeaderOptions: {
       headerShadowVisible: false,
-      headerStyle: { backgroundColor },
+      headerStyle: { backgroundColor: PALETTE.background },
       headerTitleAlign: 'left',
-      headerTintColor: ACTIVE_TINT,
-      headerTitleStyle: { color: foregroundColor },
+      headerTintColor: PALETTE.accent,
+      headerTitleStyle: { color: PALETTE.foreground },
     },
-    theme,
-    themes,
-    tintColor: ACTIVE_TINT,
+    theme: 'dark',
+    tintColor: PALETTE.accent,
   }
 }

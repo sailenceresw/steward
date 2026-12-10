@@ -28,17 +28,17 @@ export function HistoryScreen() {
   return (
     <ShellUiPage contentContainerClassName="pb-8">
       <View className="gap-2">
-        <Text className="text-3xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">History</Text>
-        <Text className="text-base leading-6 text-[#6F6558] dark:text-[#A39888]">Signed memos and swaps stay on this phone. USD is the quote at the moment you signed.</Text>
+        <Text className="text-3xl font-bold text-[#EEF2FA]">History</Text>
+        <Text className="text-base leading-6 text-[#8D9BB5]">Signed memos and swaps stay on this phone. USD is the quote at the moment you signed.</Text>
       </View>
-      {rows.length === 0 ? <Text className="text-base text-[#1C1916] dark:text-[#F4EFE6]">Nothing signed yet.</Text> : null}
+      {rows.length === 0 ? <Text className="text-base text-[#EEF2FA]">Nothing signed yet.</Text> : null}
       {rows.map((entry) => (
-        <View key={entry.id} className="gap-2 rounded-2xl bg-[#1C1916] px-4 py-4">
-          <Text className="text-lg font-bold text-[#F4EFE6]">{entry.symbol}</Text>
-          <Text className="text-sm leading-5 text-[#F4EFE6]">{card(entry)}</Text>
-          <Text className="text-xs text-[#A39888]">{new Date(entry.at).toLocaleString()} · {entry.paper ? 'Paper memo' : 'Swap'}{entry.chunkIndex !== null ? ` · chunk ${(entry.chunkIndex ?? 0) + 1} of ${entry.chunks}` : ''}</Text>
-          {entry.gainGbp !== null ? <Text className="text-xs text-[#A39888]">Recorded gain £{entry.gainGbp.toFixed(0)}. Estimate, not tax advice.</Text> : null}
-          <Text className="text-xs text-[#E8A54B]" onPress={() => void Linking.openURL(explorer(entry.signature, entry.paper))}>
+        <View key={entry.id} className="gap-2 rounded-2xl bg-[#131C2E] px-4 py-4">
+          <Text className="text-lg font-bold text-[#EEF2FA]">{entry.symbol}</Text>
+          <Text className="text-sm leading-5 text-[#EEF2FA]">{card(entry)}</Text>
+          <Text className="text-xs text-[#8D9BB5]">{new Date(entry.at).toLocaleString()} · {entry.paper ? 'Paper memo' : 'Swap'}{entry.chunkIndex !== null ? ` · chunk ${(entry.chunkIndex ?? 0) + 1} of ${entry.chunks}` : ''}</Text>
+          {entry.gainGbp !== null ? <Text className="text-xs text-[#8D9BB5]">Recorded gain £{entry.gainGbp.toFixed(0)}. Estimate, not tax advice.</Text> : null}
+          <Text className="text-xs text-[#5B9BFF]" onPress={() => void Linking.openURL(explorer(entry.signature, entry.paper))}>
             {ellipsify(entry.signature, 8)} on Solscan
           </Text>
           <DeskButton
@@ -50,7 +50,7 @@ export function HistoryScreen() {
           />
         </View>
       ))}
-      {shared ? <Text className="text-sm text-[#6F6558] dark:text-[#A39888]">Share sheet opened.</Text> : null}
+      {shared ? <Text className="text-sm text-[#8D9BB5]">Share sheet opened.</Text> : null}
       <Attribution />
     </ShellUiPage>
   )

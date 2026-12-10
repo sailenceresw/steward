@@ -24,18 +24,18 @@ function useReduceMotion(): boolean {
 }
 
 const TONE = {
-  neutral: 'text-[#F4EFE6]',
-  good: 'text-[#8FBF9F]',
-  warn: 'text-[#E8A54B]',
-  bad: 'text-[#E07A5F]',
+  neutral: 'text-[#EEF2FA]',
+  good: 'text-[#34D399]',
+  warn: 'text-[#FBBF24]',
+  bad: 'text-[#F87171]',
 } as const
 
 const LAMP = {
-  pass: { word: 'Pass', dot: 'bg-[#8FBF9F]', text: 'text-[#8FBF9F]' },
-  fail: { word: 'Stop', dot: 'bg-[#E07A5F]', text: 'text-[#E07A5F]' },
+  pass: { word: 'Pass', dot: 'bg-[#34D399]', text: 'text-[#34D399]' },
+  fail: { word: 'Stop', dot: 'bg-[#F87171]', text: 'text-[#F87171]' },
   // A check that could not run is grey, never green: it did not pass.
-  unavailable: { word: 'Could not check', dot: 'bg-[#A39888]', text: 'text-[#A39888]' },
-  idle: { word: 'Not reached', dot: 'border border-[#6F6558] bg-transparent', text: 'text-[#6F6558]' },
+  unavailable: { word: 'Could not check', dot: 'bg-[#8D9BB5]', text: 'text-[#8D9BB5]' },
+  idle: { word: 'Not reached', dot: 'border border-[#64748B] bg-transparent', text: 'text-[#64748B]' },
 } as const
 
 /** One check lamp. The lamps light one after another, in the order the checks ran, unless motion is reduced. */
@@ -55,7 +55,7 @@ function Lamp({ lamp, order, reduce }: { lamp: ReplayLamp; order: number; reduce
     <Animated.View
       accessible
       accessibilityLabel={`${look.word}, ${lamp.label}. ${lamp.detail}`}
-      className="flex-row gap-3 rounded-xl bg-[#12100E] px-3 py-2"
+      className="flex-row gap-3 rounded-xl bg-[#0B1120] px-3 py-2"
       style={{ opacity }}
     >
       <View className={`mt-1.5 h-2.5 w-2.5 rounded-full ${look.dot}`} />
@@ -63,7 +63,7 @@ function Lamp({ lamp, order, reduce }: { lamp: ReplayLamp; order: number; reduce
         <Text className={`text-sm font-semibold ${look.text}`}>
           {lamp.label} · {look.word}
         </Text>
-        <Text className="text-xs leading-4 text-[#A39888]">{lamp.detail}</Text>
+        <Text className="text-xs leading-4 text-[#8D9BB5]">{lamp.detail}</Text>
       </View>
     </Animated.View>
   )
@@ -71,11 +71,11 @@ function Lamp({ lamp, order, reduce }: { lamp: ReplayLamp; order: number; reduce
 
 function Step({ step, reduce }: { step: ReplayStep; reduce: boolean }) {
   return (
-    <View className="gap-2 rounded-2xl bg-[#1C1916] px-4 py-4">
+    <View className="gap-2 rounded-2xl bg-[#131C2E] px-4 py-4">
       <Text className={`text-base font-bold ${TONE[step.tone]}`}>{step.title}</Text>
-      <Text className="text-xs text-[#A39888]">{when(step.at)}</Text>
+      <Text className="text-xs text-[#8D9BB5]">{when(step.at)}</Text>
       {step.lines.map((line, i) => (
-        <Text className="text-sm leading-5 text-[#F4EFE6]" key={i}>
+        <Text className="text-sm leading-5 text-[#EEF2FA]" key={i}>
           {line}
         </Text>
       ))}
@@ -88,7 +88,7 @@ function Step({ step, reduce }: { step: ReplayStep; reduce: boolean }) {
       ) : null}
       {step.link ? (
         <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(step.link!)}>
-          <Text className="text-sm font-semibold text-[#E8A54B]">Open the transaction in Solana Explorer</Text>
+          <Text className="text-sm font-semibold text-[#5B9BFF]">Open the transaction in Solana Explorer</Text>
         </Pressable>
       ) : null}
     </View>
@@ -104,13 +104,13 @@ export function ReplayPanel({ apiUrl, id, version }: { apiUrl: string; id: strin
   const replay = useQuery({ queryFn: () => fetchReplay(apiUrl, id), queryKey: ['replay', apiUrl, id, version] })
   const [stageIndex, setStageIndex] = useState(0)
 
-  if (replay.isLoading) return <ActivityIndicator color="#E8A54B" />
-  if (replay.error) return <Text className="text-sm text-[#E07A5F]">{replay.error.message}</Text>
+  if (replay.isLoading) return <ActivityIndicator color="#5B9BFF" />
+  if (replay.error) return <Text className="text-sm text-[#F87171]">{replay.error.message}</Text>
   const data = replay.data
   if (!data) return null
   if (!data.steps.length) {
     return (
-      <Text className="text-sm leading-5 text-[#6F6558] dark:text-[#A39888]">
+      <Text className="text-sm leading-5 text-[#8D9BB5]">
         This run has no recorded events. Runs made before the replay was added have none.
       </Text>
     )
@@ -131,12 +131,12 @@ export function ReplayPanel({ apiUrl, id, version }: { apiUrl: string; id: strin
               accessibilityLabel={`${s.name}, ${count} ${count === 1 ? 'step' : 'steps'}`}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              className={`rounded-full px-3 py-2 ${active ? 'bg-[#E8A54B]' : 'border border-[#3A332C]'}`}
+              className={`rounded-full px-3 py-2 ${active ? 'bg-[#2563EB]' : 'border border-[#2A3852]'}`}
               key={s.id}
               onPress={() => setStageIndex(i)}
             >
               <Text
-                className={`text-xs font-bold ${active ? 'text-[#1C1916]' : count ? 'text-[#1C1916] dark:text-[#F4EFE6]' : 'text-[#A39888]'}`}
+                className={`text-xs font-bold ${active ? 'text-white' : count ? 'text-[#EEF2FA]' : 'text-[#8D9BB5]'}`}
               >
                 {i + 1}. {s.name}
               </Text>
@@ -145,8 +145,8 @@ export function ReplayPanel({ apiUrl, id, version }: { apiUrl: string; id: strin
         })}
       </View>
       <View className="gap-1">
-        <Text className="text-lg font-bold text-[#1C1916] dark:text-[#F4EFE6]">{stage.name}</Text>
-        <Text className="text-sm leading-5 text-[#6F6558] dark:text-[#A39888]">{stage.does}</Text>
+        <Text className="text-lg font-bold text-[#EEF2FA]">{stage.name}</Text>
+        <Text className="text-sm leading-5 text-[#8D9BB5]">{stage.does}</Text>
       </View>
       {steps.length ? (
         // Keyed by stage so the lamps light again each time the stage opens.
@@ -156,7 +156,7 @@ export function ReplayPanel({ apiUrl, id, version }: { apiUrl: string; id: strin
           ))}
         </View>
       ) : (
-        <Text className="text-sm leading-5 text-[#6F6558] dark:text-[#A39888]">
+        <Text className="text-sm leading-5 text-[#8D9BB5]">
           Nothing in this run has reached this stage yet.
         </Text>
       )}
