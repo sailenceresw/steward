@@ -1,8 +1,17 @@
 import { evaluateAlert, explainDump } from '@steward-pocket/desk'
 import { AppState } from 'react-native'
-import { fetchWatch } from '@/features/desk/api'
-import { markChecked, readAlerts, readApiUrl, readCheckedAt, readWatch } from '@/features/desk/local-store'
-import { notifyWatch } from '@/features/desk/notify'
+import { fetchAlerts, fetchWatch } from '@/features/desk/api'
+import {
+  markAlertsSeen,
+  markChecked,
+  readAlertWallet,
+  readAlerts,
+  readApiUrl,
+  readCheckedAt,
+  readSeenAlerts,
+  readWatch,
+} from '@/features/desk/local-store'
+import { notifyWatch, scheduleTrancheNotification } from '@/features/desk/notify'
 
 const TASK = 'steward-watch'
 const MIN_MS = 15 * 60_000
@@ -65,6 +74,55 @@ async function runCheck(): Promise<WatchNotice[]> {
   return fired
 }
 
+type ServerAlert = {
+  id: string
+  kind: 'due' | 'blocked' | 'fired'
+  title: string
+  body: string
+  createdAt: string
+  runId: string
+}
+
+/**
+ * Shows each new server alert as a local notification with its run id, so a tap opens that run.
+ * Remote push needs FCM on the build; this works without it. A due alert opens ready to sign, and
+ * the wallet still asks before anything is sent. Alerts older than 30 minutes are only marked seen.
+ */
+export async function notifyServerAlerts(alerts: ServerAlert[], now = Date.now()): Promise<number> {
+  const seen = new Set(readSeenAlerts())
+  const fresh = alerts.filter((alert) => !seen.has(alert.id))
+  let shown = 0
+  for (const alert of fresh) {
+    if (now - Date.parse(alert.createdAt) > 30 * 60_000) continue
+    await scheduleTrancheNotification(
+      alert.title,
+      alert.body,
+      new Date(now).toISOString(),
+      alert.runId,
+      alert.kind === 'due',
+    ).catch(() => undefined)
+    shown++
+  }
+  markAlertsSeen(fresh.map((alert) => alert.id))
+  return shown
+}
+
+let alertsInflight: Promise<number> | null = null
+
+/** One read of the proxy's alerts for the wallet that armed an exit. No CoinGecko call. */
+export function checkServerAlerts(): Promise<number> {
+  const wallet = readAlertWallet()
+  if (!wallet) return Promise.resolve(0)
+  if (alertsInflight) return alertsInflight
+  alertsInflight = fetchAlerts(readApiUrl(), wallet)
+    .then((res) => notifyServerAlerts(res.alerts))
+    .catch(() => 0)
+    .finally(() => {
+      alertsInflight = null
+    })
+  return alertsInflight
+}
+
 try {
   // The native module is present only after a build that includes expo-task-manager.
   // A dev client from before that install keeps working: opening the app still checks.
@@ -73,6 +131,7 @@ try {
   if (!TaskManager.isTaskDefined(TASK)) {
     TaskManager.defineTask(TASK, async () => {
       try {
+        await checkServerAlerts()
         await checkWatchAlerts()
         return BackgroundFetch.BackgroundFetchResult.NewData
       } catch {
@@ -90,5 +149,14 @@ try {
 }
 
 AppState.addEventListener('change', (state) => {
-  if (state === 'active') void checkWatchAlerts()
+  if (state === 'active') {
+    void checkServerAlerts()
+    void checkWatchAlerts()
+  }
 })
+
+// While the app is open, read the alerts once a minute, so an armed exit that fires shows up
+// without waiting for Android's background fetch.
+setInterval(() => {
+  if (AppState.currentState === 'active') void checkServerAlerts()
+}, 60_000)

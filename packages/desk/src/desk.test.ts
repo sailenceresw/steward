@@ -4,7 +4,7 @@ import { buildExitRow, rankLadder } from "./ladder";
 import { daysToExit, haircutBps, holderRace } from "./metrics";
 import { planExit } from "./plan";
 import { runGuards, type GuardContext } from "./guards";
-import { parseRule } from "./rules";
+import { parseRule, TAKE_PROFIT_QUESTION } from "./rules";
 import type { Mandate } from "./types";
 
 const mandate: Mandate = {
@@ -177,6 +177,60 @@ describe("rules", () => {
   it("asks when the deadline is missing", () => {
     const r = parseRule("sell half", { holdings: [], selectedMint: "MintThin", mode: "judge" });
     expect(r.kind).toBe("question");
+  });
+
+  const opts = { holdings: [{ symbol: "THIN", mint: "MintThin", priceUsd: 0.5 }], selectedMint: "MintThin", mode: "judge" as const };
+  const mandateOf = (rule: string, o = opts) => {
+    const r = parseRule(rule, o);
+    if (r.kind !== "mandate") throw new Error(`asked: ${r.question}`);
+    return r;
+  };
+
+  it("parses the plain rules exactly as before, with no trigger", () => {
+    for (const rule of ["sell all within 2 hours, never lose more than 2% to impact", "sell half within 3 days", "sell 25% today, floor at $0.01"]) {
+      const r = mandateOf(rule);
+      expect(r.mandate.trigger).toBeUndefined();
+      expect(r.defaultsUsed).not.toContain("sell within a day once it fires");
+    }
+    expect(mandateOf("sell 25% today, floor at $0.01").mandate).toMatchObject({ sellFraction: 0.25, deadlineHours: 12, minPriceUsd: 0.01 });
+  });
+
+  it("reads a trailing stop without taking its percent for the share to sell", () => {
+    const r = mandateOf("trailing stop 20%");
+    expect(r.mandate.trigger).toEqual({ trailingPct: 20, watchHours: 336 });
+    expect(r.mandate.sellFraction).toBe(1);
+    expect(r.mandate.deadlineHours).toBe(24);
+    expect(r.defaultsUsed).toContain("sell within a day once it fires");
+    expect(r.defaultsUsed).toContain("watch the trigger for 14 days");
+    expect(mandateOf("sell 40% if it drops 15% from the high within 6 hours").mandate).toMatchObject({ sellFraction: 0.4, deadlineHours: 6, trigger: { trailingPct: 15 } });
+  });
+
+  it("turns a take-profit multiple into a price level", () => {
+    expect(mandateOf("take profit at 2x").mandate.trigger).toEqual({ priceAboveUsd: 1, watchHours: 336 });
+    const half = mandateOf("sell half when it doubles");
+    expect(half.mandate.sellFraction).toBe(0.5);
+    expect(half.mandate.trigger?.priceAboveUsd).toBe(1);
+    expect(mandateOf("take profit at $0.9").mandate.trigger?.priceAboveUsd).toBe(0.9);
+  });
+
+  it("asks for the level when a multiple has no price to start from", () => {
+    const r = parseRule("take profit at 2x", { holdings: [{ symbol: "THIN", mint: "MintThin" }], selectedMint: "MintThin", mode: "judge" });
+    expect(r).toEqual({ kind: "question", question: TAKE_PROFIT_QUESTION });
+  });
+
+  it("reads a stop-loss level and the creator selling", () => {
+    expect(mandateOf("stop loss at $0.4").mandate.trigger).toEqual({ priceBelowUsd: 0.4, watchHours: 336 });
+    expect(mandateOf("sell all if it drops below $0.3 within 2 hours").mandate).toMatchObject({ deadlineHours: 2, trigger: { priceBelowUsd: 0.3 } });
+    const dev = mandateOf("exit if the dev sells");
+    expect(dev.mandate.trigger).toEqual({ onDevSell: true, watchHours: 336 });
+    expect(dev.mandate.sellFraction).toBe(1);
+  });
+
+  it("keeps the watch window out of the deadline", () => {
+    const r = mandateOf("trailing stop 10%, watch for 3 days");
+    expect(r.mandate.trigger?.watchHours).toBe(72);
+    expect(r.mandate.deadlineHours).toBe(24);
+    expect(r.defaultsUsed).not.toContain("watch the trigger for 14 days");
   });
 });
 

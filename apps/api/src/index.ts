@@ -46,7 +46,7 @@ const nodeFetch: FetchLike = async (url, init) => {
   return { status: res.status, body };
 };
 
-async function pushExpo(token: string, title: string, body: string, accessToken: string) {
+async function pushExpo(token: string, title: string, body: string, accessToken: string, data?: { runId: string; autosign: boolean }) {
   if (!token.startsWith("ExponentPushToken")) return;
   await fetch("https://exp.host/--/api/v2/push/send", {
     method: "POST",
@@ -55,7 +55,7 @@ async function pushExpo(token: string, title: string, body: string, accessToken:
       accept: "application/json",
       ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
     },
-    body: JSON.stringify({ to: token, title, body, sound: "default", data: { title } }),
+    body: JSON.stringify({ to: token, title, body, sound: "default", data: { title, ...(data ?? {}) } }),
   });
 }
 
@@ -70,7 +70,7 @@ const app = createApp({
   store: fileStore(resolve(process.cwd(), env.dataFile)),
   fetch: nodeFetch,
   genesis: (wallet) => checkGenesis(wallet, env.mainnetRpc),
-  push: (token, title, body) => pushExpo(token, title, body, env.expoAccessToken),
+  push: (token, title, body, data) => pushExpo(token, title, body, env.expoAccessToken, data),
   drip,
 });
 

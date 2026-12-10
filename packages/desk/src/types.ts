@@ -56,6 +56,19 @@ export type Mandate = {
   maxParticipationPct: number;
   minPriceUsd?: number;
   mode: "judge" | "live";
+  /** Wait for this before selling. The deadline then counts from when it fires. Same shape as `@steward/core`. */
+  trigger?: ExitTrigger;
+};
+
+/** A start condition for an armed exit. Any one condition fires it. Same shape as `@steward/core`. */
+export type ExitTrigger = {
+  priceBelowUsd?: number;
+  priceAboveUsd?: number;
+  trailingPct?: number;
+  onDevSell?: boolean;
+  onHolderAlarm?: boolean;
+  /** How long to watch, counted from when the run is armed. */
+  watchHours: number;
 };
 
 export type Tranche = {

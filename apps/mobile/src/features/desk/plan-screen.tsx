@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
 import { createRun, planExit } from '@/features/desk/api'
 import { bps, usd, when } from '@/features/desk/format'
-import { scheduleTrancheNotification } from '@/features/desk/notify'
+import { rememberAlertWallet } from '@/features/desk/local-store'
+import { ensureNotificationPermission, scheduleTrancheNotification } from '@/features/desk/notify'
+import { TriggerChips } from '@/features/desk/trigger-view'
 import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
 import { useDesk } from '@/features/desk/use-desk'
 import type { RunView } from '@/features/desk/types'
@@ -13,6 +15,7 @@ const EXAMPLES = [
   'sell all within 2 hours, never lose more than 2% to impact',
   'sell half within 3 days',
   'sell 25% today, floor at $0.01',
+  'trailing stop 20%, sell within 2 hours',
 ]
 
 export function PlanScreen({ mint, symbol }: { mint: string; symbol?: string }) {
@@ -72,6 +75,9 @@ export function PlanScreen({ mint, symbol }: { mint: string; symbol?: string }) 
         cluster: desk.cluster,
         holdings: symbol ? [{ symbol, mint }] : [],
       })
+      // An armed run has no tranches yet. The alert check reads this wallet's alerts for when it fires.
+      rememberAlertWallet(desk.account.address)
+      if (result.run.mandate.trigger) await ensureNotificationPermission().catch(() => false)
       for (const tranche of result.run.tranches) {
         await scheduleTrancheNotification(
           `${result.run.row.symbol} tranche ${tranche.index + 1}`,
@@ -116,14 +122,17 @@ export function PlanScreen({ mint, symbol }: { mint: string; symbol?: string }) 
       {draft ? (
         <View className="gap-3">
           <Text className="text-base text-[#1C1916] dark:text-[#F4EFE6]">
-            Sell {(draft.mandate.sellFraction * 100).toFixed(0)}% within {draft.mandate.deadlineHours}h, impact cap {draft.mandate.maxImpactBps} bps, at most {draft.mandate.maxParticipationPct}% of an hour's volume.
+            Sell {(draft.mandate.sellFraction * 100).toFixed(0)}% within {draft.mandate.deadlineHours}h{draft.mandate.trigger ? ' once it fires' : ''}, impact cap {draft.mandate.maxImpactBps} bps, at most {draft.mandate.maxParticipationPct}% of an hour's volume.
           </Text>
+          {draft.mandate.trigger ? <TriggerChips trigger={draft.mandate.trigger} /> : null}
           {draft.defaultsUsed.length ? <Text className="text-xs text-[#6F6558] dark:text-[#A39888]">Assumed: {draft.defaultsUsed.join(', ')}.</Text> : null}
           {draft.volumeAssumed ? <Text className="text-xs text-[#6F6558] dark:text-[#A39888]">Hourly volume is the 24h figure spread flat. CoinGecko sent no candles.</Text> : null}
           {draft.tranches.length === 0 ? (
             <Text className="text-base leading-6 text-[#E07A5F]">The pool cannot take this sale inside the deadline without breaking the caps. Nothing is sent to the wallet.</Text>
           ) : (
-            draft.tranches.map((tranche) => (
+            <>
+            {draft.mandate.trigger ? <Text className="text-xs font-bold text-[#6F6558] dark:text-[#A39888]">IF IT FIRED NOW. THE PLAN IS MADE AGAIN WHEN IT FIRES.</Text> : null}
+            {draft.tranches.map((tranche) => (
               <View key={tranche.index} className="rounded-2xl bg-[#1C1916] px-4 py-3">
                 <Text className="text-base font-semibold text-[#F4EFE6]">
                   Tranche {tranche.index + 1} · {when(tranche.at)}
@@ -132,9 +141,10 @@ export function PlanScreen({ mint, symbol }: { mint: string; symbol?: string }) 
                   {tranche.sizeTokens.toPrecision(4)} tokens · about {usd(tranche.expectedOutUsd)} · impact {bps(tranche.expectedImpactBps)}
                 </Text>
               </View>
-            ))
+            ))}
+            </>
           )}
-          {draft.tranches.length > 0 ? <DeskButton disabled={busy} label="Arm this exit" onPress={arm} /> : null}
+          {draft.tranches.length > 0 ? <DeskButton disabled={busy} label={draft.mandate.trigger ? 'Arm this trigger' : 'Arm this exit'} onPress={arm} /> : null}
         </View>
       ) : null}
       <Attribution />
