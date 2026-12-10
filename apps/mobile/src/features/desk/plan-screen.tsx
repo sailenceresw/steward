@@ -122,7 +122,7 @@ export function PlanScreen({ mint, symbol }: { mint: string; symbol?: string }) 
       {draft ? (
         <View className="gap-3">
           <Text className="text-base text-[#1C1916] dark:text-[#F4EFE6]">
-            Sell {(draft.mandate.sellFraction * 100).toFixed(0)}% within {draft.mandate.deadlineHours}h{draft.mandate.trigger ? ' once it fires' : ''}, impact cap {draft.mandate.maxImpactBps} bps, at most {draft.mandate.maxParticipationPct}% of an hour's volume.
+            Sell {(draft.mandate.sellFraction * 100).toFixed(0)}% within {draft.mandate.deadlineHours}h{draft.mandate.trigger ? ' once it fires' : ''}, impact cap {draft.mandate.maxImpactBps} bps, at most {draft.mandate.maxParticipationPct}% of an hour&apos;s volume.
           </Text>
           {draft.mandate.trigger ? <TriggerChips trigger={draft.mandate.trigger} /> : null}
           {draft.defaultsUsed.length ? <Text className="text-xs text-[#6F6558] dark:text-[#A39888]">Assumed: {draft.defaultsUsed.join(', ')}.</Text> : null}
