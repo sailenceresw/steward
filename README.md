@@ -70,7 +70,7 @@ Jupiter Swap API v2 (`GET /swap/v2/order`) builds the mainnet transaction. The p
 - **.skr.** `@solana-mobile/skr-domain` resolves the wallet's primary Seeker name from mainnet and shows it on the book.
 - **Camera.** `expo-camera` reads a mint QR.
 - **Notifications.** Arming an exit schedules a local notification with a **Sign exit** action. Tapping it opens that tranche and starts the wallet prompt. The proxy poll writes due and blocked alerts. Remote Expo push is optional.
-- **Devnet airdrop.** The Book tab can request 1 SOL so the Fake Wallet can pay the memo fee.
+- **Devnet airdrop.** The Portfolio tab can request 1 SOL so the Fake Wallet can pay the memo fee.
 - **Sell ladder.** Each chunk uses the same sign-and-send path. Judge mode sends `Steward|judge|<symbol>|c<index>|<size>|paper`. Mainnet sends that chunk's Jupiter transaction. The user signs one chunk at a time.
 - **Dust.** Burn and close are wallet transactions. A devnet-only helper creates a throwaway mint and a 1-raw-unit account so a judge can close it and see the rent return. Token-2022 accounts with extensions are not closed.
 - **Notifications.** A price or liquidity alert opens `/sell/<mint>` with the size. It does not sign. The Android notification uses the `watch` channel so it can buzz. Android 13+ permission is requested when the alert is saved. If the user says no, the rule is still stored and the Alerts tab still shows the reason.

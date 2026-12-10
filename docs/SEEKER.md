@@ -11,7 +11,7 @@ Submission target: 14 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 ## What the phone does
 
 - Connect and sign with Mobile Wallet Adapter. Devnet and the Fake Wallet are enough for a judge.
-- Book: quoted value next to what a sale of that size clears, and days to a clean exit.
+- Portfolio: quoted value next to what a sale of that size clears, and days to a clean exit.
 - Exit ladder. Quote rank is price impact alone. Exit rank also counts days and holders who are selling. A ▼ marks a token that is harder to sell than its quote.
 - Token: holder race, pool liquidity, mint and freeze authority.
 - Transfer tax. A Token-2022 mint with a transfer fee shows "Transfer tax x%" on the book and the token screen. The proxy reads the fee from Solana RPC and takes it out of what a sale clears and out of each tranche, once.
@@ -24,7 +24,7 @@ Submission target: 14 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 - Camera scan of a mint QR.
 - Seeker Genesis Token holders skip the shared daily CoinGecko budget, after a signed message and a mainnet check with `@solana-mobile/skr-genesis-token`. A `.skr` name, when the wallet has one, shows on the book. Devnet degrades without crashing.
 - Any SPL or Token-2022 mint in the wallet, plus native SOL. Listed coins are matched through CoinGecko's platform map (`/coins/list?include_platform=true`). Unlisted mints use the on-chain pool endpoints. A mint with neither is shown as **No market data**, not as a zero.
-- Watchlist. Pin a mint from the wallet, paste one, or star one in the list at the top of the Watch tab. Trending shows CoinGecko's on-chain trending Solana pools, one row per token, without SOL and stablecoin pools. Top by market cap shows CoinGecko's Solana ecosystem in market cap order, without SOL, stablecoins, and coins that stand for another asset (wrapped BTC, staked SOL, LP shares, yield vaults, tokenized funds, gold and stocks), and only coins with a Solana mint. A tap opens the token screen. The pin list stays on the phone. Each row shows the proxy's price, 24h change when CoinGecko sends it, pool liquidity, and a risk score from the haircut, pool depth, LP pull, and holder alarm.
+- Watchlist. Pin a mint from the wallet, paste one on the Watchlist tab, or star one on the Markets tab. Trending shows CoinGecko's on-chain trending Solana pools, one row per token, without SOL and stablecoin pools. Top by market cap shows CoinGecko's Solana ecosystem in market cap order, without SOL, stablecoins, and coins that stand for another asset (wrapped BTC, staked SOL, LP shares, yield vaults, tokenized funds, gold and stocks), and only coins with a Solana mint. A tap opens the token screen. The pin list stays on the phone. Each row shows the proxy's price, 24h change when CoinGecko sends it, pool liquidity, and a risk score from the haircut, pool depth, LP pull, and holder alarm.
 - Alerts on a pin: price above, price below, or a pool-liquidity drop. Checks call the proxy at most every 15 minutes. Tapping the notification opens the sell screen with the size filled in. Nothing is signed automatically.
 - Sell ladder. Split a sale into 2–5 chunks. Each chunk shows an estimated fill and the impact saved versus one sale, as an upper bound. Devnet signs a memo per chunk. Mainnet signs a separate Jupiter transaction per chunk. Stop whenever you want.
 - Exit history on the phone: token, amount, USD at signing, signature, Solscan link, and the estimated saving versus one sale. Share sends that text.
@@ -141,8 +141,8 @@ The logo files are the brand-kit originals. They are not redrawn.
 | `/onchain/networks/solana/pools/{pool}/trades/range` | Whether those holders bought or sold in the last day. The trades just before a fill, to score it in the replay. |
 | `/onchain/networks/solana/pools/{pool}/liquidity_events` | LP-pull guard. Net removal over 15% of depth blocks the tranche. |
 | `/onchain/wallets/{address}/balances?networks=solana` | Mainnet wallet book, when judge mode is off. |
-| `/onchain/networks/solana/trending_pools?include=base_token` | Trending list on the Watch tab. One shared list, cached for 10 minutes. |
-| `/coins/markets?category=solana-ecosystem&order=market_cap_desc` | Top by market cap on the Watch tab. One shared list, cached for 10 minutes. Coins map to mints through `/coins/list`. The same endpoint with nine other categories (wrapped tokens, tokenized BTC, crypto-backed tokens, liquid staking tokens, LP tokens, stablecoins, yield-bearing stablecoins and tokens, tokenized assets) lists coins to leave out, read once a day. |
+| `/onchain/networks/solana/trending_pools?include=base_token` | Trending list on the Markets tab. One shared list, cached for 10 minutes. |
+| `/coins/markets?category=solana-ecosystem&order=market_cap_desc` | Top by market cap on the Markets tab. One shared list, cached for 10 minutes. Coins map to mints through `/coins/list`. The same endpoint with nine other categories (wrapped tokens, tokenized BTC, crypto-backed tokens, liquid staking tokens, LP tokens, stablecoins, yield-bearing stablecoins and tokens, tokenized assets) lists coins to leave out, read once a day. |
 | `/coins/{id}/history?date=` | Optional cost basis: the USD price on a date the user picks. Cached for a day. |
 | Solana RPC `getAccountInfo` (jsonParsed) | A mint's Token-2022 transfer fee, for the tax on each sale. Cached for an hour. Not a CoinGecko call. |
 | StonkFun `/api/public/v1/tokens/{mint}` | Whether StonkFun launched the coin and when it graduated, for the launch cooldown. Read for the token screen, plans and runs, not the whole book. Not a CoinGecko call. |
@@ -167,7 +167,7 @@ The same section is in the repository [README](../README.md#how-solana-mobile-is
 - **.skr.** `@solana-mobile/skr-domain` resolves the wallet's primary Seeker name from mainnet and shows it on the book.
 - **Camera.** `expo-camera` reads a mint QR.
 - **Notifications.** Arming an exit schedules a local notification with a **Sign exit** action. Tapping it opens that tranche and starts the wallet prompt. The proxy poll writes due and blocked alerts. The phone reads them once a minute while the app is open, and on Android's background fetch, and shows a new one as a notification for its run. Remote Expo push is optional.
-- **Devnet airdrop.** The Book tab can request 1 SOL so the Fake Wallet can pay the memo fee.
+- **Devnet airdrop.** The Portfolio tab can request 1 SOL so the Fake Wallet can pay the memo fee.
 - **Sell ladder.** Each chunk uses the same sign-and-send path. Judge mode sends `Steward|judge|<symbol>|c<index>|<size>|paper`. Mainnet sends that chunk's Jupiter transaction. The user signs one chunk at a time.
 - **Dust.** Burn and close are wallet transactions. A devnet-only helper creates a throwaway mint and a 1-raw-unit account so a judge can close it and see the rent return. Token-2022 accounts with extensions are not closed.
 - **Notifications.** A price or liquidity alert opens `/sell/<mint>` with the size. It does not sign. The Android notification uses the `watch` channel so it can buzz. Android 13+ permission is requested when the alert is saved. If the user says no, the rule is still stored and the Alerts tab still shows the reason.
