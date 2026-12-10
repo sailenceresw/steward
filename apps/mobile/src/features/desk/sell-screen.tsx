@@ -1,6 +1,6 @@
 import { allowanceSentence, bedAndBreakfastWarning, compareLadder, disposeFromPool, estimateCgt, priceLadder, sameDayWarning, type CostPool } from '@steward-pocket/desk'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
 import { fetchPriceOn, fetchToken, sellChunk } from '@/features/desk/api'
 import { tokenAmount } from '@/features/desk/format'
@@ -20,9 +20,12 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
   })
   const row = token.data?.row
   const [size, setSize] = useState(tokens && Number(tokens) > 0 ? tokens : '')
-  useEffect(() => {
+  // A notification can open this screen again with a new size. Copy it in when the params change.
+  const [params, setParams] = useState(`${mint}|${tokens}`)
+  if (params !== `${mint}|${tokens}`) {
+    setParams(`${mint}|${tokens}`)
     if (tokens && Number(tokens) > 0) setSize(tokens)
-  }, [mint, tokens])
+  }
   const [parts, setParts] = useState('3')
   const [step, setStep] = useState('0')
   const [busy, setBusy] = useState<number | null>(null)
