@@ -2,6 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
 import type { ExitRow, Mandate, Quote, Tranche } from "@steward-pocket/desk";
 import type { LiquidityHour, VolumeHour } from "./checks";
+import type { LaunchStage } from "./coingecko";
+import type { TaxOnSale } from "./tax";
 import type { WatchState } from "./trigger";
 
 export type TrancheState = Tranche & {
@@ -32,6 +34,12 @@ export type RunRecord = {
   watch?: WatchState | null;
   tranches: TrancheState[];
   deadline: string;
+  /** Launch stage when planned, with the StonkFun graduation time the launch cooldown reads. Missing on older runs. */
+  launch?: LaunchStage | null;
+  /** "unavailable" when StonkFun did not answer at planning time. */
+  launchCheck?: "stonkfun" | "none" | "unavailable";
+  /** Token-2022 transfer tax each sale pays. Null for none; missing on older runs. */
+  tax?: TaxOnSale | null;
   createdAt: string;
   acknowledgedHolder: boolean;
   killed: boolean;
