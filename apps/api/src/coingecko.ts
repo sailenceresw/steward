@@ -115,6 +115,8 @@ export type LaunchStage = {
   launchpad: string;
   venue: string;
   note: string;
+  /** When the coin left the bonding curve, from the StonkFun record. Only StonkFun coins have it. */
+  graduatedAt?: string | null;
 };
 
 /**
