@@ -1,5 +1,6 @@
-import { ImpactCurve, parseRule, type ExitRow, type Mandate } from "@steward-pocket/desk";
-import type { GuardContext } from "@steward/core";
+import { ImpactCurve, parseRule, TAKE_PROFIT_QUESTION, type ExitRow, type HoldingRef, type Mandate } from "@steward-pocket/desk";
+import { describeTrigger, watchesPrice, type DevSale, type GuardContext } from "@steward/core";
+import { armWatch, checkDue, closesSince, creatorSales, decide, developerOf, isWatching, mapWalletTrades, PROBE_USD } from "./trigger";
 import { chargeCall, budgetView } from "./budget";
 import { asCoreLiquidity, coreMandate, planWithCore, runChecks, volumeHour, type LiquidityHour } from "./checks";
 import { CoinGecko, CoinGeckoError, holderNetFromTrades, launchStage, mapHolders, mapLiquidity, mapOhlcv, mapPools, mapTokenMeta, mapTraderTrades, mapWalletBalances, type FetchLike } from "./coingecko";
@@ -17,7 +18,8 @@ export const ATTRIBUTION = "Data by Coingecko API";
 
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
-export type PushFn = (token: string, title: string, body: string) => Promise<void>;
+/** `data` carries the run id, so tapping the push opens that run. */
+export type PushFn = (token: string, title: string, body: string, data?: { runId: string; autosign: boolean }) => Promise<void>;
 
 export type AppDeps = {
   env: Env;
@@ -547,19 +549,31 @@ export function createApp(deps: AppDeps) {
         const mode = body.mode === "live" ? "live" : "judge";
         const cluster = body.cluster === "mainnet" ? "mainnet" : "devnet";
         if (mode === "live" && cluster !== "mainnet") return fail(409, "Live mode signs a Jupiter swap, and Jupiter has no devnet. Use judge mode on devnet, or switch the wallet to mainnet.");
-        const parsed = parseRule(String(body.rule ?? ""), {
-          holdings: Array.isArray(body.holdings) ? body.holdings : [],
-          selectedMint: mint || null,
-          mode,
-        });
+        const holdings: HoldingRef[] = Array.isArray(body.holdings) ? body.holdings : [];
+        const positionUsd = Number(body.positionUsd) || undefined;
+        const balanceTokens = Number(body.balanceTokens) || undefined;
+        let parsed = parseRule(String(body.rule ?? ""), { holdings, selectedMint: mint || null, mode });
+        let early: Awaited<ReturnType<typeof resolveBuilt>> | null = null;
+        // "Take profit at 2x" needs the price now. The phone does not send it, so read it once and parse again.
+        if (parsed.kind === "question" && parsed.question === TAKE_PROFIT_QUESTION && mint) {
+          early = await resolveBuilt(mint, mode, positionUsd, balanceTokens);
+          const priced = { symbol: early.built.row.symbol, mint, priceUsd: early.built.row.priceUsd };
+          parsed = parseRule(String(body.rule ?? ""), { holdings: [...holdings, priced], selectedMint: mint, mode });
+        }
         if (parsed.kind === "question") return json({ kind: "question", question: parsed.question, attribution: ATTRIBUTION });
-        const { built, source } = await resolveBuilt(parsed.mandate.tokenMint, mode, Number(body.positionUsd) || undefined, Number(body.balanceTokens) || undefined);
+        const { built, source } = early && parsed.mandate.tokenMint === mint ? early : await resolveBuilt(parsed.mandate.tokenMint, mode, positionUsd, balanceTokens);
         if (url.pathname === "/v1/plan") {
           const draft = snapshotRun("draft", wallet, String(body.rule ?? ""), parsed.defaultsUsed, parsed.mandate, built);
           return json({ kind: "plan", source, attribution: ATTRIBUTION, run: publicRun(draft), budget: budgetView(deps.store, wallet, deps.env.dailyBudget, now()) });
         }
         const id = crypto.randomUUID();
         const run = snapshotRun(id, wallet, String(body.rule ?? ""), parsed.defaultsUsed, parsed.mandate, built);
+        if (parsed.mandate.trigger) {
+          // Armed: nothing is due until the trigger fires. The exit is planned again at that moment.
+          run.watch = armWatch(parsed.mandate.trigger, built.row.priceUsd, now());
+          run.tranches = [];
+          run.deadline = run.watch.endsAt;
+        }
         deps.store.update((db) => {
           db.runs.unshift(run);
         });
@@ -755,8 +769,148 @@ export function createApp(deps: AppDeps) {
     }
   }
 
+  /** Prices, the trailing high's candles and the creator's sales for one armed run. Anything that fails is left null, which never fires it. */
+  async function observeTrigger(run: RunRecord, at: number) {
+    const t = run.mandate.trigger!;
+    const w = run.watch!;
+    const mint = run.mandate.tokenMint;
+    let marketPriceUsd: number | null = null;
+    let probePriceUsd: number | null = null;
+    let closes: number[] = [];
+    let devSale: DevSale | null = null;
+    if (!cg.configured) {
+      // Sample book: one sample price stands for both sources. Labelled sample data on the phone.
+      const parts = fixtureCatalog().find((p) => p.mint === mint);
+      const price = parts ? assembleRow(parts).priceUsd : null;
+      return { marketPriceUsd: price, probePriceUsd: price, closes, devSale: null };
+    }
+    if (watchesPrice(t)) {
+      const poolsBody = await softGet(`/onchain/networks/solana/tokens/${mint}/pools`, { page: 1 }, 60_000);
+      const pool = poolsBody ? (mapPools(poolsBody, mint)[0] ?? null) : null;
+      marketPriceUsd = pool && pool.priceUsd > 0 ? pool.priceUsd : null;
+      if (marketPriceUsd && run.decimals > 0) {
+        const tokens = PROBE_USD / marketPriceUsd;
+        const quotes = await jupiterQuotes({ quoteUrl: deps.env.jupiterQuoteUrl, apiKey: deps.env.jupiterApiKey, mint, decimals: run.decimals, sizes: [tokens], fetch: deps.fetch }).catch(() => null);
+        const q = quotes?.[0];
+        probePriceUsd = q && q.inTokens > 0 && q.outUsd > 0 ? q.outUsd / q.inTokens : null;
+      }
+      if (t.trailingPct && pool?.address && BASE58.test(pool.address)) {
+        const hours = Math.min(1000, Math.max(2, Math.ceil((at - Date.parse(w.armedAt)) / 3_600_000) + 1));
+        const ohlcv = await softGet(`/onchain/networks/solana/pools/${pool.address}/ohlcv/hour`, { aggregate: 1, limit: hours, currency: "usd", token: mint }, 15 * 60_000);
+        if (ohlcv) closes = closesSince(mapOhlcv(ohlcv), w.armedAt);
+      }
+    }
+    if (t.onDevSell) {
+      const info = await softGet(`/onchain/networks/solana/tokens/${mint}/info`, {}, 60 * 60_000);
+      const dev = info ? developerOf(info) : null;
+      if (dev) {
+        const trades = await softGet(
+          `/onchain/networks/solana/wallets/${dev}/trades`,
+          { from: w.armedAt.slice(0, 16), to: new Date(at).toISOString().slice(0, 16), per_page: 300 },
+          10 * 60_000,
+        );
+        if (trades) devSale = creatorSales(mapWalletTrades(trades), mint, dev, w.armedAt);
+      }
+    }
+    return { marketPriceUsd, probePriceUsd, closes, devSale };
+  }
+
+  /** One check of an armed run. When the trigger fires, plans the exit from now and raises a due alert with the run id. */
+  async function watchTrigger(run: RunRecord, at: number): Promise<void> {
+    const t = run.mandate.trigger!;
+    const w = run.watch!;
+    const symbol = run.row.symbol;
+    const patch = (fn: (r: RunRecord) => void) =>
+      deps.store.update((db) => {
+        const r = db.runs.find((x) => x.id === run.id);
+        if (r) fn(r);
+      });
+    if (at > Date.parse(w.endsAt)) {
+      const reason = "The watch ended without the trigger firing. Nothing was sold.";
+      patch((r) => Object.assign(r.watch!, { endedAt: new Date(at).toISOString(), endReason: reason }));
+      remember(run, "blocked", `${symbol} watch ended`, reason);
+      await send(run.wallet, `${symbol} watch ended`, reason, { runId: run.id, autosign: false });
+      return;
+    }
+    billed.wallet = run.wallet;
+    let seen;
+    try {
+      seen = await observeTrigger(run, at);
+    } catch (err) {
+      const note = `Could not check the trigger: ${err instanceof Error ? err.message : "check failed"}`;
+      patch((r) => Object.assign(r.watch!, { checkedAt: new Date(at).toISOString(), note }));
+      return;
+    }
+    const d = decide(t, w, seen);
+    patch((r) =>
+      Object.assign(r.watch!, {
+        checkedAt: new Date(at).toISOString(),
+        note: d.reason,
+        peakUsd: d.peakUsd ?? r.watch!.peakUsd,
+        marketPriceUsd: seen.marketPriceUsd,
+        probePriceUsd: seen.probePriceUsd,
+      }),
+    );
+    if (!d.fire) return;
+
+    let fresh: RunRecord;
+    try {
+      const { built } = await resolveBuilt(run.mandate.tokenMint, run.mode, undefined, run.row.balanceTokens);
+      fresh = snapshotRun(run.id, run.wallet, run.rule, run.defaultsUsed, run.mandate, built);
+    } catch (err) {
+      fresh = { ...run, tranches: [] };
+      const why = err instanceof Error ? err.message : "planning failed";
+      patch((r) => Object.assign(r.watch!, { firedAt: new Date(at).toISOString(), reason: d.reason, kind: d.kind, endedAt: new Date(at).toISOString(), endReason: `Trigger fired but no exit could be planned: ${why}` }));
+      remember(run, "blocked", `${symbol} trigger fired, no exit planned`, `It fired because ${d.reason}. ${why}`);
+      await send(run.wallet, `${symbol} trigger fired, no exit planned`, why, { runId: run.id, autosign: false });
+      return;
+    }
+    if (!fresh.tranches.length) {
+      const why = "The pool cannot take this sale inside the deadline without breaking the limits.";
+      patch((r) => Object.assign(r.watch!, { firedAt: new Date(at).toISOString(), reason: d.reason, kind: d.kind, endedAt: new Date(at).toISOString(), endReason: `Trigger fired but no exit could be planned. ${why}` }));
+      remember(run, "blocked", `${symbol} trigger fired, no exit planned`, `It fired because ${d.reason}. ${why}`);
+      await send(run.wallet, `${symbol} trigger fired, no exit planned`, why, { runId: run.id, autosign: false });
+      return;
+    }
+    const first = fresh.tranches[0]!;
+    const dueNow = Date.parse(first.at) <= at;
+    patch((r) => {
+      Object.assign(r, {
+        row: fresh.row,
+        quotes: fresh.quotes,
+        hourlyUsd: fresh.hourlyUsd,
+        decimals: fresh.decimals,
+        liquidity: fresh.liquidity,
+        volume: fresh.volume,
+        // Tranche 1 is alerted here only when it is due now. A later one gets the usual due alert at its time.
+        tranches: fresh.tranches.map((tr, i) => (i === 0 && dueNow ? { ...tr, alertedDue: true } : tr)),
+        deadline: fresh.deadline,
+        lastRefreshAt: fresh.lastRefreshAt,
+        volumeAssumed: fresh.volumeAssumed,
+      });
+      Object.assign(r.watch!, { firedAt: new Date(at).toISOString(), reason: d.reason, kind: d.kind });
+    });
+    const title = `${symbol} exit triggered`;
+    const next = dueNow
+      ? `${run.mode === "judge" ? "Paper tranche 1 can be signed on devnet." : "Tranche 1 passed planning."} Tap Sign exit.`
+      : `Tranche 1 is planned for ${first.at.slice(11, 16)} UTC. You get a notification when it is due.`;
+    const body = `Armed ${describeTrigger(t)}. It fired: ${d.reason}. ${next}`;
+    remember(run, dueNow ? "due" : "fired", title, body);
+    await send(run.wallet, title, body, { runId: run.id, autosign: dueNow });
+  }
+
+  function remember(run: RunRecord, kind: "due" | "blocked" | "fired", title: string, body: string) {
+    deps.store.update((db) => {
+      db.alerts.unshift({ id: crypto.randomUUID(), wallet: run.wallet, runId: run.id, kind, title, body, createdAt: new Date(now()).toISOString() });
+    });
+  }
+
   async function tick(): Promise<void> {
     const at = now();
+    for (const run of deps.store.read().runs) {
+      if (run.killed || !run.mandate.trigger || !isWatching(run.watch) || !checkDue(run.watch, at)) continue;
+      await watchTrigger(run, at).catch((err) => console.error(`Trigger check for ${run.id} failed: ${err instanceof Error ? err.message : err}`));
+    }
     const runs = deps.store.read().runs;
     for (const run of runs) {
       for (const tranche of run.tranches) {
@@ -769,12 +923,12 @@ export function createApp(deps: AppDeps) {
           const title = `${run.row.symbol} tranche blocked`;
           const body = outcome.reason;
           rememberAlert(run, tranche.index, "blocked", title, body, outcome.reason);
-          await send(run.wallet, title, body);
+          await send(run.wallet, title, body, { runId: run.id, autosign: false });
         } else if (!tranche.alertedDue) {
           const title = `${run.row.symbol} tranche is due`;
           const body = run.mode === "judge" ? `Paper tranche ${tranche.index + 1} can be signed on devnet. Tap Sign exit.` : `Tranche ${tranche.index + 1} passed the guards. Tap Sign exit.`;
           rememberAlert(run, tranche.index, "due", title, body, undefined);
-          await send(run.wallet, title, body);
+          await send(run.wallet, title, body, { runId: run.id, autosign: true });
         }
       }
     }
@@ -794,10 +948,10 @@ export function createApp(deps: AppDeps) {
     });
   }
 
-  async function send(wallet: string, title: string, body: string) {
+  async function send(wallet: string, title: string, body: string, data?: { runId: string; autosign: boolean }) {
     const device = deps.store.read().devices.find((d) => d.wallet === wallet);
     if (!device || !deps.push) return;
-    await deps.push(device.pushToken, title, body).catch(() => undefined);
+    await deps.push(device.pushToken, title, body, data).catch(() => undefined);
   }
 
   return { handle, tick, store: deps.store };
@@ -850,6 +1004,8 @@ function publicRun(run: RunRecord) {
     volumeAssumed: run.volumeAssumed,
     label: run.mode === "judge" ? "JUDGE MODE · DEVNET · PAPER FILL" : "MAINNET · JUPITER SWAP",
     killed: run.killed,
+    /** Armed state of a run with a trigger: arming price, high so far, last check and why it fired. Null otherwise. */
+    watch: run.watch ?? null,
   };
 }
 

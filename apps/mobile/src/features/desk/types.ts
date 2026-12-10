@@ -65,7 +65,36 @@ export type RunView = {
     maxParticipationPct: number
     minPriceUsd?: number
     mode: 'judge' | 'live'
+    trigger?: TriggerView
   }
+  /** Set on a run with a trigger. Missing from an older proxy. */
+  watch?: WatchView | null
+}
+
+/** Start condition of an armed exit. Any one condition fires it. */
+export type TriggerView = {
+  priceBelowUsd?: number
+  priceAboveUsd?: number
+  trailingPct?: number
+  onDevSell?: boolean
+  onHolderAlarm?: boolean
+  watchHours: number
+}
+
+export type WatchView = {
+  armedAt: string
+  armPriceUsd: number
+  endsAt: string
+  peakUsd: number | null
+  checkedAt: string | null
+  note: string | null
+  marketPriceUsd: number | null
+  probePriceUsd: number | null
+  firedAt?: string
+  reason?: string
+  kind?: 'stop' | 'take_profit' | 'trailing' | 'holders' | 'dev'
+  endedAt?: string
+  endReason?: string
 }
 
 export type GuardTrailEntry = { guard: string; pass: boolean; detail: string; unavailable?: boolean }

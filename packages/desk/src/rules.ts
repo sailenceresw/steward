@@ -1,4 +1,4 @@
-import type { Mandate } from "./types";
+import type { ExitTrigger, Mandate } from "./types";
 
 export type HoldingRef = { symbol: string; mint: string; priceUsd?: number | null };
 
@@ -81,15 +81,28 @@ export function parseRule(
     t.match(/(?:floor|minimum price|min price)\s*(?:of|at|is)?\s*\$?\s*(\d+(?:\.\d+)?)/);
   const minPriceUsd = floor ? Number(floor[1]) : null;
 
-  const dl = t.match(
+  // Trigger phrases are cut from `scan` as they are read, so "trailing stop 20%" is not taken for
+  // a share to sell and "watch for 7 days" is not taken for the deadline. A rule with no trigger
+  // phrase leaves `scan` equal to `t`, so it parses exactly as before.
+  const found = readTrigger(t, findHolding(opts.holdings, tokenMint));
+  if (found.kind === "question") return found;
+  const { trigger, scan } = found;
+
+  const dl = scan.match(
     new RegExp(String.raw`(?:within|in|over|by|across|for|during|next|inside)\s*(?:the\s*)?(?:next\s*)?${NUM}\s*(hours?|hrs?|h|days?|d|weeks?|wks?|w)\b`),
   );
   let deadlineHours: number | null = dl ? toNum(dl[1]!) * unitHours(dl[2]!) : null;
-  if (!deadlineHours && /\b(by|before)\s*tomorrow\b|\bwithin a day\b|\bin a day\b/.test(t)) deadlineHours = 24;
-  if (!deadlineHours && /\btoday\b|\btonight\b|\bend of (the\s*)?day\b/.test(t)) deadlineHours = 12;
+  if (!deadlineHours && /\b(by|before)\s*tomorrow\b|\bwithin a day\b|\bin a day\b/.test(scan)) deadlineHours = 24;
+  if (!deadlineHours && /\btoday\b|\btonight\b|\bend of (the\s*)?day\b/.test(scan)) deadlineHours = 12;
+  const defaultsUsed: string[] = [];
+  // An armed exit with no stated deadline gets one day to sell once it fires, as on the website.
+  if (!deadlineHours && trigger) {
+    deadlineHours = TRIGGERED_DEADLINE_HOURS;
+    defaultsUsed.push("sell within a day once it fires");
+  }
   if (!deadlineHours) return { kind: "question", question: "By when do you want to be out? For example: within two hours." };
 
-  let rest = t;
+  let rest = scan;
   if (impact) rest = rest.replace(impact[0], " ");
   if (part) rest = rest.replace(part[0], " ");
   let sellFraction: number | null = null;
@@ -102,13 +115,13 @@ export function parseRule(
     if (pctSell) sellFraction = Number(pctSell[1]) / 100;
   }
 
-  const defaultsUsed: string[] = [];
   if (sellFraction === null) {
     sellFraction = 1;
     defaultsUsed.push("sell the whole position");
   }
   if (maxImpactBps === null) defaultsUsed.push("2% impact cap");
   if (maxParticipationPct === null) defaultsUsed.push("10% of hourly volume");
+  if (trigger && !found.watchStated) defaultsUsed.push("watch the trigger for 14 days");
 
   let mode = opts.mode;
   if (/\blive\b|\bmainnet\b|\breal swap\b/.test(t)) mode = "live";
@@ -125,6 +138,117 @@ export function parseRule(
       maxParticipationPct: maxParticipationPct ?? 10,
       mode,
       ...(minPriceUsd ? { minPriceUsd } : {}),
+      ...(trigger ? { trigger } : {}),
+    },
+  };
+}
+
+/** Asked when a take-profit is a multiple and the token's price is not known yet. */
+export const TAKE_PROFIT_QUESTION = "At what price in dollars should it take profit?";
+/** An armed exit with no deadline gets this long to sell once the trigger fires. */
+export const TRIGGERED_DEADLINE_HOURS = 24;
+const WATCH_DEFAULT_HOURS = 14 * 24;
+const WATCH_MAX_HOURS = 30 * 24;
+
+function findHolding(holdings: HoldingRef[], mint: string): HoldingRef | undefined {
+  return holdings.find((h) => h.mint === mint && typeof h.priceUsd === "number" && h.priceUsd > 0) ?? holdings.find((h) => h.mint === mint);
+}
+
+/**
+ * Reads the start condition of an armed exit, with the same phrases as the website's parser:
+ * stop-loss level, take-profit level or multiple, trailing stop, and the creator selling.
+ * A multiple becomes a level from the holding's price; with no price it asks for the level.
+ */
+function readTrigger(
+  t: string,
+  holding: HoldingRef | undefined,
+): { kind: "trigger"; trigger: ExitTrigger | null; scan: string; watchStated: boolean } | { kind: "question"; question: string } {
+  let scan = t;
+  const cut = (m: RegExpMatchArray) => {
+    scan = scan.replace(m[0], " ");
+  };
+
+  // Trailing stop first, so its percentage is not read as a share to sell.
+  const trail =
+    scan.match(/trailing\s*(?:stop(?:[- ]?loss)?)?\s*(?:of|at|@|is)?\s*(\d+(?:\.\d+)?)\s*(?:%|percent)/) ??
+    scan.match(/(\d+(?:\.\d+)?)\s*(?:%|percent)\s*trailing(?:\s*stop(?:[- ]?loss)?)?/) ??
+    scan.match(/(?:drops?|falls?|dips?|pulls? back|retraces?|comes? (?:back|down)|slides?)\s*(\d+(?:\.\d+)?)\s*(?:%|percent)\s*(?:from|off|below|under)\s*(?:the\s*|its\s*)?(?:high|top|peak|ath)/);
+  let trailingPct: number | null = null;
+  if (trail) {
+    const v = Number(trail[1]);
+    if (v > 0 && v < 100) trailingPct = v;
+    cut(trail);
+  }
+
+  // Take profit, before the stop-loss, so "rises above $2" is not read as a stop.
+  const tpWhen = String.raw`\b(?:if|when|once|as soon as)\s+(?:the\s+)?(?:price\s+|it\s+|[a-z0-9$]+\s+)?(?:ever\s+)?`;
+  const tpHead = String.raw`take[- ]?profits?\s*(?:on\s+\S+\s+)?`;
+  const tpMultiple =
+    scan.match(new RegExp(String.raw`${tpHead}(?:at|of|@|is)?\s*(\d+(?:\.\d+)?)\s*x\b`)) ??
+    scan.match(new RegExp(String.raw`${tpWhen}(?:does\s+(?:a\s+)?|hits\s+|reaches\s+|goes\s+)?(\d+(?:\.\d+)?)\s*x\b`)) ??
+    scan.match(/\b(?:at|on a)\s+(\d+(?:\.\d+)?)\s*x\b/);
+  const tpLevel =
+    scan.match(new RegExp(String.raw`${tpHead}(?:at|of|@|is|above|over)?\s*\$?\s*(\d+(?:\.\d+)?)(?![\d.]|\s*(?:x\b|%|percent))`)) ??
+    scan.match(new RegExp(String.raw`${tpWhen}(?:rises?|climbs?|pumps?|runs?|moons?|jumps?|goes|trades|breaks|gets)\s*(?:up\s*)?(?:above|over|past)\s*\$?\s*(\d+(?:\.\d+)?)`)) ??
+    scan.match(new RegExp(String.raw`${tpWhen}(?:hits|reaches|touches|tags)\s*\$\s*(\d+(?:\.\d+)?)`)) ??
+    scan.match(/\b(?:or|and)\s+(?:if\s+)?(?:it\s+)?(?:rises?|climbs?|pumps?|runs?|jumps?|goes|trades|breaks|gets)\s*(?:up\s*)?(?:above|over|past)\s*\$?\s*(\d+(?:\.\d+)?)/) ??
+    scan.match(/\b(?:or|and)\s+(?:if\s+)?(?:it\s+)?(?:hits|reaches|touches|tags)\s*\$\s*(\d+(?:\.\d+)?)/);
+  let multiple: number | null = null;
+  let takeProfitUsd: number | null = null;
+  if (tpMultiple) {
+    multiple = Number(tpMultiple[1]);
+    cut(tpMultiple);
+  } else if (tpLevel) {
+    takeProfitUsd = Number(tpLevel[1]);
+    cut(tpLevel);
+  } else {
+    const doubles = scan.match(new RegExp(String.raw`${tpWhen}(?:doubles|2xs)\b`));
+    const triples = scan.match(new RegExp(String.raw`${tpWhen}(?:triples|3xs)\b`));
+    if (doubles) {
+      multiple = 2;
+      cut(doubles);
+    } else if (triples) {
+      multiple = 3;
+      cut(triples);
+    }
+  }
+  if (multiple !== null && multiple > 1) {
+    const price = holding?.priceUsd;
+    if (!price || !(price > 0)) return { kind: "question", question: TAKE_PROFIT_QUESTION };
+    takeProfitUsd = Number((price * multiple).toPrecision(6));
+  }
+
+  // Stop-loss: wait, and start selling only when the price falls under a level.
+  const stop =
+    scan.match(/stop[- ]?loss\s*(?:at|of|@|is)?\s*\$?\s*(\d+(?:\.\d+)?)/) ??
+    scan.match(/\b(?:if|when|once|as soon as)\s+(?:the\s+)?(?:price\s+|it\s+|[a-z0-9$]+\s+)?(?:ever\s+)?(?:drops?|falls?|dips?|goes|trades|breaks|gets|crashes|slides)\s*(?:down\s*)?(?:below|under|beneath|to)\s*\$?\s*(\d+(?:\.\d+)?)/) ??
+    scan.match(/\b(?:or|and)\s+(?:if\s+)?(?:it\s+)?(?:drops?|falls?|dips?|goes|trades|breaks|crashes|slides)\s*(?:down\s*)?(?:below|under|beneath)\s*\$?\s*(\d+(?:\.\d+)?)/);
+  let priceBelowUsd: number | null = null;
+  if (stop) {
+    priceBelowUsd = Number(stop[1]) || null;
+    cut(stop);
+  }
+
+  // The creator wallet is its own trigger: it may not be a top-ten holder.
+  const dev = scan.match(/\b(?:if|when|once|as soon as)\s+(?:the\s+)?(?:devs?|developers?|creators?|deployers?|dev wallet)\s+(?:wallet\s+)?(?:start\s+(?:to\s+)?)?(?:sells?|dumps?|exits?|unloads?|rugs?)\b/);
+  if (dev) cut(dev);
+
+  const watch = scan.match(new RegExp(String.raw`(?:watch|wait|keep watching|arm(?:ed)?)\s*(?:it\s*)?(?:for|up to)\s*${NUM}\s*(hours?|hrs?|h|days?|d|weeks?|wks?|w)\b`));
+  if (watch) cut(watch);
+
+  const armed = !!(trailingPct || takeProfitUsd || priceBelowUsd || dev);
+  if (!armed) return { kind: "trigger", trigger: null, scan: t, watchStated: false };
+  const watchHours = watch ? Math.min(WATCH_MAX_HOURS, toNum(watch[1]!) * unitHours(watch[2]!)) : WATCH_DEFAULT_HOURS;
+  return {
+    kind: "trigger",
+    scan,
+    watchStated: !!watch,
+    trigger: {
+      ...(priceBelowUsd ? { priceBelowUsd } : {}),
+      ...(takeProfitUsd ? { priceAboveUsd: takeProfitUsd } : {}),
+      ...(trailingPct ? { trailingPct } : {}),
+      ...(dev ? { onDevSell: true } : {}),
+      watchHours,
     },
   };
 }

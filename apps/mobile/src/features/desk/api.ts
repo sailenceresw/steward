@@ -124,7 +124,7 @@ export function requestDevnetDrip(apiUrl: string, wallet: string) {
 }
 
 export function fetchAlerts(apiUrl: string, wallet: string) {
-  return request<{ alerts: Array<{ id: string; kind: 'due' | 'blocked'; title: string; body: string; createdAt: string; runId: string }> }>(
+  return request<{ alerts: Array<{ id: string; kind: 'due' | 'blocked' | 'fired'; title: string; body: string; createdAt: string; runId: string }> }>(
     `${apiUrl}/v1/alerts?wallet=${wallet}`,
   )
 }
