@@ -17,6 +17,8 @@ export type Env = {
   devnetFaucetSecret: string;
   /** Most drips the whole server sends per UTC day. */
   dripDailyCap: number;
+  /** StonkFun public API, for launch records and the launch cooldown. Null turns it off (STONKFUN_ENABLED=false). */
+  stonkfunBase: string | null;
 };
 
 export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
@@ -37,5 +39,6 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     pollMs: Number(source.POCKET_POLL_MS ?? 30_000),
     devnetFaucetSecret: source.DEVNET_FAUCET_SECRET?.trim() ?? "",
     dripDailyCap: Number(source.DRIP_DAILY_CAP ?? 100) || 100,
+    stonkfunBase: source.STONKFUN_ENABLED?.trim() === "false" ? null : (source.STONKFUN_API_URL?.trim() || "https://stonkfun.xyz/api/public/v1").replace(/\/$/, ""),
   };
 }

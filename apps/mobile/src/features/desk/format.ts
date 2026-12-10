@@ -17,6 +17,11 @@ export function bps(value: number | null | undefined): string {
   return `${Math.round(value)} bps`
 }
 
+/** A Token-2022 transfer tax rate: 500 bps is "5%", 50 bps is "0.5%". */
+export function taxPct(bpsValue: number): string {
+  return `${Number((bpsValue / 100).toFixed(2))}%`
+}
+
 export function days(value: number | null | undefined): string {
   if (value === null || value === undefined) return '—'
   if (!Number.isFinite(value)) return 'no volume'

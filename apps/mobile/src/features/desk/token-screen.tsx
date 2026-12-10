@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { ActivityIndicator, Text, View } from 'react-native'
 import { fetchToken } from '@/features/desk/api'
-import { bps, days, usd } from '@/features/desk/format'
+import { bps, days, taxPct, usd } from '@/features/desk/format'
 import { explainDump } from '@steward-pocket/desk'
 import { pinWatch } from '@/features/desk/local-store'
 import { Attribution, DeskButton, ModeBanner, Stat, priceText } from '@/features/desk/ui'
@@ -60,6 +60,14 @@ export function TokenScreen({ mint }: { mint: string }) {
             <Stat label="Volume, 1h" value={usd(row.volumeH1Usd)} />
             <Stat label="Price" value={priceText(row.priceUsd)} />
           </View>
+          {row.transferTaxBps ? (
+            <View className="gap-1 rounded-2xl border border-[#E8A54B] px-4 py-3">
+              <Text className="text-xs font-bold tracking-wide text-[#E8A54B]">TRANSFER TAX {taxPct(row.transferTaxBps)}</Text>
+              <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">
+                Transfer tax {taxPct(row.transferTaxBps)}. The token withholds it from every sale. Would clear already takes out {usd(row.transferTaxUsd)} for it.
+              </Text>
+            </View>
+          ) : null}
           <View className="gap-2 rounded-2xl bg-[#1C1916] px-4 py-4">
             <Text className="text-base font-bold text-[#F4EFE6]">Holder race</Text>
             {row.holder ? (

@@ -3,6 +3,10 @@
 import {
   defaultGuards,
   guardChain,
+  launchCooldown,
+  quoteNetFactor,
+  spec,
+  type Guard,
   medianHourlyVolume,
   planExit as corePlanExit,
   traderStats,
@@ -16,6 +20,7 @@ import {
   type VolumeHour,
 } from "@steward/core";
 import type { GuardName, GuardOutcome, ImpactCurve, Mandate, Tranche } from "@steward-pocket/desk";
+import type { TaxOnSale } from "./tax";
 
 export type { LiquidityHour, VolumeHour };
 
@@ -63,6 +68,8 @@ export function planWithCore(input: {
   now: string;
   poolAddress: string;
   volume: VolumeHour | null;
+  /** Transfer tax on each sale. Proceeds already net of it when the quotes priced it in. */
+  tax?: TaxOnSale | null;
 }): PhonePlan {
   const volumeCheck = input.volume ? volumeConcentration(input.volume) : null;
   const plan = corePlanExit({
@@ -76,7 +83,8 @@ export function planWithCore(input: {
     volumeCapUsd: volumeCheck?.status === "flag" ? volumeCheck.capUsd : null,
   });
   return {
-    tranches: plan.tranches.map((t) => ({ ...t, expectedOutUsd: input.impact.proceedsUsd(t.sizeTokens) })),
+    // Each tranche pays the transfer tax once, unless Jupiter's quotes already took it out.
+    tranches: plan.tranches.map((t) => ({ ...t, expectedOutUsd: input.impact.proceedsUsd(t.sizeTokens) * quoteNetFactor(t.sizeTokens, input.tax) })),
     targetTokens: plan.targetTokens,
     plannedTokens: plan.plannedTokens,
     shortfallTokens: plan.shortfallTokens,
@@ -93,12 +101,45 @@ export function asCoreLiquidity(hour: LiquidityHour | { kind: "events"; addedUsd
 
 const runChain = guardChain(defaultGuards);
 
+/** What the launch cooldown needs about a run. Only StonkFun coins have a graduation time. */
+export type LaunchCheck = {
+  graduatedAt: string | null;
+  /** A stop or trailing trigger fired: getting out was the point, so the cooldown lets the sale go. */
+  stopLossFired: boolean;
+  /** StonkFun did not answer, so whether the coin is a fresh StonkFun graduate is unknown. */
+  unavailable: boolean;
+};
+
+/**
+ * Core's launchCooldown as a check. It pauses (does not block) a sale on a pool that left the StonkFun
+ * bonding curve under 20 minutes ago; the tranche stays pending and passes once the pool is older.
+ */
+export function cooldownGuard(c: LaunchCheck): Guard {
+  const at = (ctx: GuardContext) => launchCooldown({ graduatedAt: c.graduatedAt, now: ctx.now, stopLossFired: c.stopLossFired });
+  return {
+    name: "launchCooldown",
+    action: "pause",
+    spec: spec<GuardContext>("launchCooldown", (ctx) => !at(ctx).block, (ctx) => at(ctx).detail),
+    note: (ctx) =>
+      c.unavailable
+        ? { unavailable: true, detail: "check unavailable: StonkFun did not answer, so the graduation time is unknown" }
+        : { unavailable: false, detail: at(ctx).detail },
+  };
+}
+
+/** Core's order with the launch cooldown placed just before the impact cap. */
+export function guardsWithCooldown(c: LaunchCheck): Guard[] {
+  const i = defaultGuards.findIndex((g) => g.name === "impactCap");
+  return [...defaultGuards.slice(0, i), cooldownGuard(c), ...defaultGuards.slice(i)];
+}
+
 /**
  * Core's eight checks, in core's order, mapped to the outcome the phone reads. A check that could not
  * run keeps `unavailable: true`; it is not a pass. In judge mode the price check says it is a paper check.
+ * A StonkFun coin also gets the launch cooldown, just before the impact cap.
  */
-export function runChecks(ctx: GuardContext, paperPriceGap: boolean): GuardOutcome {
-  const { result, trail } = runChain(ctx);
+export function runChecks(ctx: GuardContext, paperPriceGap: boolean, cooldown?: LaunchCheck | null): GuardOutcome {
+  const { result, trail } = cooldown ? guardChain(guardsWithCooldown(cooldown))(ctx) : runChain(ctx);
   const mapped = trail.map((entry) => ({
     guard: entry.guard as GuardName,
     pass: entry.pass,

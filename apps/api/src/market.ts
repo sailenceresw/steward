@@ -12,6 +12,7 @@ import {
 } from "@steward-pocket/desk";
 import type { PoolTrades } from "./checks";
 import type { LaunchStage, LiquiditySums, PoolSnap, TokenMeta } from "./coingecko";
+import { taxOnSale, taxRow, type FeeRead, type TaxOnSale } from "./tax";
 
 export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
@@ -38,7 +39,18 @@ export type MarketParts = {
   launch?: LaunchStage | null;
   /** One page of the main pool's trades over the last day, for the volume concentration check. Null when not fetched. */
   trades?: PoolTrades | null;
+  /** Token-2022 transfer fee read from the chain. Missing when the server did not read it (sample book). */
+  transferFee?: FeeRead;
+  /** Whether StonkFun was asked about this coin: "stonkfun" when it launched it, "unavailable" when it did not answer. Missing when not asked. */
+  launchCheck?: "stonkfun" | "none" | "unavailable";
 };
+
+/** The transfer tax a sale of this token pays, and whether its quotes already include it. Null for no tax. */
+export function saleTax(parts: MarketParts): TaxOnSale | null {
+  const quotes = quotesFor(parts);
+  const fromJupiter = !!(parts.quotes && parts.quotes.length) && parts.impactSource === "jupiter";
+  return taxOnSale(parts.transferFee?.fee ?? null, quotes, fromJupiter, parts.pool?.priceUsd ?? 0);
+}
 
 export function quotesFor(parts: MarketParts): Quote[] {
   const price = parts.pool?.priceUsd ?? 0;
@@ -55,7 +67,7 @@ export function assembleRow(parts: MarketParts): Omit<ExitRow, "quoteRank" | "ex
   const source: ImpactSource = parts.quotes && parts.quotes.length ? parts.impactSource : "paper-reserve";
   const race = parts.holders.length ? holderRace(parts.holders, parts.netChange) : null;
   const lp = netLpRemovedPct(parts.liquidity, parts.pool?.reserveUsd ?? null);
-  return buildExitRow({
+  const row = buildExitRow({
     mint: parts.mint,
     symbol: parts.meta.symbol,
     name: parts.meta.name,
@@ -73,6 +85,8 @@ export function assembleRow(parts: MarketParts): Omit<ExitRow, "quoteRank" | "ex
     holder: race,
     lpRemovedPct: lp,
   });
+  // The transfer tax comes out of the real sell value once. Rows without a fee read keep their old shape.
+  return taxRow(row, parts.transferFee, saleTax(parts));
 }
 
 /** Net liquidity removed in the sample window, as a percent of depth before that removal. */
