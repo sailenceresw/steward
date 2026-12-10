@@ -18,7 +18,7 @@ Submission target: 14 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 - Launch cooldown. On a coin StonkFun launched, a scheduled sale waits until the pool has traded for 20 minutes after it left the bonding curve. A fired stop or trailing stop goes ahead. The run screen shows the reason, and the tranche stays pending.
 - Plan an exit from a sentence such as `sell all within 2 hours, never lose more than 2% to impact`.
 - Arm a trigger: `stop loss at $1`, `take profit at 2x`, `sell half when it doubles`, `trailing stop 20%`, or `exit if the dev sells`. The proxy checks it every 5 minutes against the pool price and a Jupiter quote, and both must cross the level. When it fires, the proxy plans the exit from that moment and the phone gets a notification that opens the run. You still sign each sale.
-- Sign each tranche only after the guard checks. In judge mode the signature is a real devnet memo and the fill is paper. On mainnet the same checks gate a Jupiter swap.
+- Sign each tranche from its planned time, and only after the guard checks. Before that time the button shows when it is due. In judge mode the signature is a real devnet memo and the fill is paper. On mainnet the same checks gate a Jupiter swap.
 - Alerts. The proxy polls, because CoinGecko webhooks are paid. A due notification has a **Sign exit** action. One tap opens that tranche and asks the wallet to sign.
 - Camera scan of a mint QR.
 - Seeker Genesis Token holders skip the shared daily CoinGecko budget, after a signed message and a mainnet check with `@solana-mobile/skr-genesis-token`. A `.skr` name, when the wallet has one, shows on the book. Devnet degrades without crashing.
