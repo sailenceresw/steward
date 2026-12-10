@@ -27,6 +27,12 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
   const [busyIndex, setBusyIndex] = useState<number | null>(null)
   const [trail, setTrail] = useState<GuardOutcome | null>(null)
   const [note, setNote] = useState<string | null>(null)
+  // A tranche can be signed from its planned time. Re-read the clock so the button turns on when it comes.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
 
   async function sign(index: number, acknowledgeHolder = false) {
     if (!desk.account) return
@@ -79,7 +85,7 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
   const started = useRef(false)
   useEffect(() => {
     if (!autosign || started.current || !desk.account || !run.data) return
-    const next = run.data.run.tranches.find((tranche) => tranche.status === 'pending')
+    const next = run.data.run.tranches.find((tranche) => tranche.status === 'pending' && Date.parse(tranche.at) <= Date.now())
     if (!next) return
     started.current = true
     void sign(next.index)
@@ -122,13 +128,15 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
               {tranche.blockReason && tranche.status !== 'signed' ? <Text className="text-sm text-[#E07A5F]">{tranche.blockReason}</Text> : null}
               {tranche.status !== 'signed' ? (
                 <DeskButton
-                  disabled={busyIndex !== null || !desk.account}
+                  disabled={busyIndex !== null || !desk.account || Date.parse(tranche.at) > now}
                   label={
-                    busyIndex === tranche.index
-                      ? 'Waiting for the wallet…'
-                      : desk.mode === 'judge'
-                        ? 'Sign and send devnet memo'
-                        : 'Sign and send swap'
+                    Date.parse(tranche.at) > now
+                      ? `Due ${when(tranche.at)}`
+                      : busyIndex === tranche.index
+                        ? 'Waiting for the wallet…'
+                        : desk.mode === 'judge'
+                          ? 'Sign and send devnet memo'
+                          : 'Sign and send swap'
                   }
                   onPress={() => sign(tranche.index)}
                 />
