@@ -14,6 +14,8 @@ Submission target: 14 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 - Book: quoted value next to what a sale of that size clears, and days to a clean exit.
 - Exit ladder. Quote rank is price impact alone. Exit rank also counts days and holders who are selling. A ▼ marks a token that is harder to sell than its quote.
 - Token: holder race, pool liquidity, mint and freeze authority.
+- Transfer tax. A Token-2022 mint with a transfer fee shows "Transfer tax x%" on the book and the token screen. The proxy reads the fee from Solana RPC and takes it out of what a sale clears and out of each tranche, once.
+- Launch cooldown. On a coin StonkFun launched, a scheduled sale waits until the pool has traded for 20 minutes after it left the bonding curve. A fired stop or trailing stop goes ahead. The run screen shows the reason, and the tranche stays pending.
 - Plan an exit from a sentence such as `sell all within 2 hours, never lose more than 2% to impact`.
 - Arm a trigger: `stop loss at $1`, `take profit at 2x`, `sell half when it doubles`, `trailing stop 20%`, or `exit if the dev sells`. The proxy checks it every 5 minutes against the pool price and a Jupiter quote, and both must cross the level. When it fires, the proxy plans the exit from that moment and the phone gets a notification that opens the run. You still sign each sale.
 - Sign each tranche only after the guard checks. In judge mode the signature is a real devnet memo and the fill is paper. On mainnet the same checks gate a Jupiter swap.
@@ -101,7 +103,9 @@ Secrets live only in `apps/api/.env`, which is gitignored. `apps/api/.env.exampl
 | `POCKET_DAILY_BUDGET` | Shared CoinGecko calls per UTC day. Default 3000. |
 | `DEVNET_FAUCET_SECRET` | Devnet-only keypair for the judge drip: base58 secret or the `solana-keygen` JSON array. Empty turns the drip off. Never put a mainnet key here. |
 | `DRIP_DAILY_CAP` | Most drips per UTC day for the whole server. Default 100. |
-| `MAINNET_RPC_URL` | Used only on the proxy to read Seeker Genesis Token accounts. |
+| `MAINNET_RPC_URL` | Used only on the proxy to read Seeker Genesis Token accounts and each mint's Token-2022 transfer fee. |
+| `STONKFUN_API_URL` | StonkFun public API for launch records. Default `https://stonkfun.xyz/api/public/v1`. No key. |
+| `STONKFUN_ENABLED` | `false` turns the StonkFun lookups and the launch cooldown off. |
 | `EXPO_ACCESS_TOKEN` | Optional. Remote push. The in-app inbox and local notifications work without it. |
 | `DEVNET_RPC_URL` | Reads a judge wallet's token accounts. Default `https://api.devnet.solana.com`. |
 | `JUPITER_ORDER_URL` | Swap API v2 order endpoint. Default `https://api.jup.ag/swap/v2/order`. `JUPITER_QUOTE_URL` is the older name for the same value. |
@@ -139,6 +143,9 @@ The logo files are the brand-kit originals. They are not redrawn.
 | `/onchain/networks/solana/trending_pools?include=base_token` | Trending list on the Watch tab. One shared list, cached for 10 minutes. |
 | `/coins/markets?category=solana-ecosystem&order=market_cap_desc` | Top by market cap on the Watch tab. One shared list, cached for 10 minutes. Coins map to mints through `/coins/list`. The same endpoint with nine other categories (wrapped tokens, tokenized BTC, crypto-backed tokens, liquid staking tokens, LP tokens, stablecoins, yield-bearing stablecoins and tokens, tokenized assets) lists coins to leave out, read once a day. |
 | `/coins/{id}/history?date=` | Optional cost basis: the USD price on a date the user picks. Cached for a day. |
+| Solana RPC `getAccountInfo` (jsonParsed) | A mint's Token-2022 transfer fee, for the tax on each sale. Cached for an hour. Not a CoinGecko call. |
+| StonkFun `/api/public/v1/tokens/{mint}` | Whether StonkFun launched the coin and when it graduated, for the launch cooldown. Read for the token screen, plans and runs, not the whole book. Not a CoinGecko call. |
+| `GET /v1/book`, `GET /v1/tokens/{mint}` | Each row carries `transferTaxBps`: the mint's rate, 0 for none, null when the RPC read failed. |
 | `GET /v1/top` | Top Solana tokens by market cap from one cached CoinGecko list: mint, symbol, price, 1h and 24h change, market cap, CoinGecko rank, 24h volume. SOL, coins with no Solana mint, coins within 3% of $1 or with "usd" in the symbol, and coins in the nine skip categories are left out. |
 | `GET /v1/trending` | Trending Solana tokens from one cached CoinGecko call: mint, symbol, price, 1h and 24h change, liquidity, 24h volume. Pools with SOL, USDC or USDT as the base are left out. |
 | `GET /v1/watch` | Up to 12 pins. Pool, price, and liquidity-event responses are cached for 15 minutes so a background check inside that window does not call CoinGecko again. The row includes the net percent of depth removed, which is what a liquidity alert explains. |

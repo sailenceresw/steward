@@ -36,7 +36,10 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
       const checked = await checkTranche(desk.apiUrl, id, index, acknowledgeHolder)
       setTrail(checked.outcome)
       if (!checked.outcome.pass) {
-        if (checked.outcome.action === 'pause') {
+        if (checked.outcome.action === 'pause' && checked.outcome.guard === 'launchCooldown') {
+          // A hold, not a fault: the tranche stays pending and passes once the pool is 20 minutes old.
+          setNote(`Launch cooldown: ${checked.outcome.reason}. Tap Sign again once it has passed.`)
+        } else if (checked.outcome.action === 'pause') {
           setNote('Holder alarm. Acknowledge it to run the checks again, or leave the tranche unsigned.')
         } else {
           await scheduleTrancheNotification('Tranche blocked', checked.outcome.reason, new Date().toISOString(), id, false).catch(() => undefined)
@@ -133,7 +136,7 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
             </View>
           ))}
           {note ? <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{note}</Text> : null}
-          {trail && !trail.pass && trail.action === 'pause' ? (
+          {trail && !trail.pass && trail.action === 'pause' && trail.guard === 'holderAlarm' ? (
             <DeskButton disabled={busyIndex !== null} label="Acknowledge holder alarm and sign" onPress={() => sign(trail.guard === 'holderAlarm' ? data.tranches.find((t) => t.status !== 'signed')?.index ?? 0 : 0, true)} />
           ) : null}
           {trail ? <GuardList trail={trail.trail} /> : null}

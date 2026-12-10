@@ -28,6 +28,10 @@ export type ExitRow = {
   holder: HolderRace | null
   lpRemovedPct: number | null
   impactSource: 'jupiter' | 'paper-reserve'
+  /** Token-2022 transfer tax rate in bps. 0 for none, null when the chain read failed, missing from an older proxy. */
+  transferTaxBps?: number | null
+  /** USD the tax takes from selling the whole position. Already out of realisableUsd. */
+  transferTaxUsd?: number | null
   quoteRank: number
   exitRank: number
   harderThanQuote: boolean
@@ -69,6 +73,8 @@ export type RunView = {
   }
   /** Set on a run with a trigger. Missing from an older proxy. */
   watch?: WatchView | null
+  /** Launch stage when planned. Missing from an older proxy. */
+  launch?: LaunchView | null
 }
 
 /** Start condition of an armed exit. Any one condition fires it. */
@@ -140,7 +146,16 @@ export type TokenResponse = {
   decimals?: number
   security?: { mintAuthority: string | null; freezeAuthority: string | null; honeypot: string | null }
   /** Bonding curve or graduated, read from the pool DEX ids CoinGecko returned. */
-  launch?: { stage: 'curve' | 'graduated'; launchpad: string; venue: string; note: string } | null
+  launch?: LaunchView | null
+}
+
+/** Launch stage. A StonkFun coin carries its graduation time, which the launch cooldown reads. */
+export type LaunchView = {
+  stage: 'curve' | 'graduated'
+  launchpad: string
+  venue: string
+  note: string
+  graduatedAt?: string | null
 }
 
 /** Hackathon kit phrase. The on-chain line next to the GeckoTerminal logo is in the attribution footer. */

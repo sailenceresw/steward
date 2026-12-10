@@ -1,5 +1,5 @@
 import { Image, Linking, Pressable, Text, View } from 'react-native'
-import { bps, days, price, shortMint, usd } from '@/features/desk/format'
+import { bps, days, price, shortMint, taxPct, usd } from '@/features/desk/format'
 import { ATTRIBUTION, type ExitRow, type GuardTrailEntry } from '@/features/desk/types'
 
 const GECKOTERMINAL = 'https://www.geckoterminal.com?utm_source=steward&utm_medium=referral'
@@ -66,6 +66,7 @@ export function RowCard({ row, onPress }: { row: ExitRow; onPress: () => void })
           ? 'Price only. No pool depth, so the exit value is unknown.'
           : `${row.impactSource === 'jupiter' ? 'Impact from Jupiter' : 'Paper impact from pool reserve'} · haircut ${bps(row.haircutBps)}`}
       </Text>
+      {row.transferTaxBps ? <Text className="text-xs font-semibold text-[#E8A54B]">Transfer tax {taxPct(row.transferTaxBps)} · already out of would clear</Text> : null}
     </Pressable>
   )
 }

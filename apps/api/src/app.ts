@@ -1,12 +1,14 @@
 import { ImpactCurve, parseRule, TAKE_PROFIT_QUESTION, type ExitRow, type HoldingRef, type Mandate } from "@steward-pocket/desk";
-import { describeTrigger, watchesPrice, type DevSale, type GuardContext } from "@steward/core";
+import { describeTrigger, launchCooldown, STOP_LOSS_KINDS, watchesPrice, type DevSale, type GuardContext } from "@steward/core";
 import { armWatch, checkDue, closesSince, creatorSales, decide, developerOf, isWatching, mapWalletTrades, PROBE_USD } from "./trigger";
 import { chargeCall, budgetView } from "./budget";
-import { asCoreLiquidity, coreMandate, planWithCore, runChecks, volumeHour, type LiquidityHour } from "./checks";
+import { asCoreLiquidity, coreMandate, planWithCore, runChecks, volumeHour, type LaunchCheck, type LiquidityHour } from "./checks";
 import { CoinGecko, CoinGeckoError, holderNetFromTrades, launchStage, mapHolders, mapLiquidity, mapOhlcv, mapPools, mapTokenMeta, mapTraderTrades, mapWalletBalances, type FetchLike } from "./coingecko";
 import type { Env } from "./env";
 import { jupiterQuotes, jupiterSwap } from "./jupiter";
-import { assembleRow, fixtureCatalog, fixtureRows, hourlyForPlan, PAPER_BOOK, quotesFor, rankRows, type MarketParts } from "./market";
+import { assembleRow, fixtureCatalog, fixtureRows, hourlyForPlan, PAPER_BOOK, quotesFor, rankRows, saleTax, type MarketParts } from "./market";
+import { StonkFun, withStonkLaunch } from "./stonkfun";
+import { TransferFees } from "./tax";
 import { type RunRecord, type Store, type TrancheState } from "./store";
 import { verifyWalletMessage } from "./verify";
 import type { GenesisResult } from "./genesis";
@@ -97,6 +99,21 @@ function guardContext(run: RunRecord, tranche: TrancheState, nowIso: string, fre
   };
 }
 
+/**
+ * What the launch cooldown needs about a run, or null when it does not apply: a coin StonkFun did not
+ * launch, one still on its curve, and runs planned before this check existed.
+ */
+export function launchCheckFor(run: RunRecord): LaunchCheck | null {
+  const stopLossFired = STOP_LOSS_KINDS.has(run.watch?.firedAt ? (run.watch.kind ?? "") : "");
+  if (run.launchCheck === "unavailable") return { graduatedAt: null, stopLossFired, unavailable: true };
+  const l = run.launch;
+  if (l?.launchpad !== "StonkFun" || l.stage !== "graduated" || !l.graduatedAt) return null;
+  return { graduatedAt: l.graduatedAt, stopLossFired, unavailable: false };
+}
+
+/** Alerts for one cooldown hold go out once, though its reason counts the minutes. */
+const COOLDOWN_ALERT_KEY = "launch cooldown";
+
 function impactNow(run: RunRecord, size: number): { probe: number | null; impact: number | null } {
   try {
     const curve = new ImpactCurve(run.quotes, run.row.impactSource);
@@ -114,6 +131,9 @@ export function createApp(deps: AppDeps) {
   const drips = new Map<string, number>();
   const dripDay = { day: "", sent: 0, checks: 0 };
   const coins = new SolanaCoinIndex();
+  // Transfer fees are a mainnet mint setting; judge mode prices mainnet mints too.
+  const fees = new TransferFees(deps.fetch, deps.env.mainnetRpc, now);
+  const stonk = deps.env.stonkfunBase ? new StonkFun(deps.fetch, deps.env.stonkfunBase, now) : null;
   const cg = new CoinGecko({
     apiKey: deps.env.apiKey,
     baseUrl: deps.env.apiBase,
@@ -132,9 +152,10 @@ export function createApp(deps: AppDeps) {
   }
 
   async function loadParts(mint: string, balanceTokens: number, liveImpact: boolean): Promise<Built> {
-    const [infoBody, poolsBody] = await Promise.all([
+    const [infoBody, poolsBody, transferFee] = await Promise.all([
       softGet(`/onchain/networks/solana/tokens/${mint}/info`, {}, 60 * 60_000),
       softGet(`/onchain/networks/solana/tokens/${mint}/pools`, { page: 1 }, 60_000),
+      fees.read(mint),
     ]);
     try {
       await coins.coinId(mint, async () => indexSolanaPlatforms(await cg.get("/coins/list", { include_platform: "true" }, 24 * 60 * 60_000)));
@@ -189,6 +210,7 @@ export function createApp(deps: AppDeps) {
       impactSource: "paper-reserve",
       launch,
       trades: tradesBody ? mapTraderTrades(tradesBody) : null,
+      transferFee,
     };
     if (liveImpact && meta.decimals > 0 && balanceTokens > 0) {
       const sizes = [0.01, 0.1, 0.25, 1].map((f) => balanceTokens * f);
@@ -224,6 +246,7 @@ export function createApp(deps: AppDeps) {
         now: new Date(now()).toISOString(),
         poolAddress: built.row.poolAddress ?? "",
         volume,
+        tax: saleTax(built.parts),
       });
     } catch (err) {
       throw Object.assign(new Error(err instanceof Error ? err.message : "Could not price this exit"), { status: 422 });
@@ -245,6 +268,9 @@ export function createApp(deps: AppDeps) {
       volume,
       tranches,
       deadline: plan.deadline,
+      launch: built.parts.launch ?? null,
+      ...(built.parts.launchCheck ? { launchCheck: built.parts.launchCheck } : {}),
+      tax: saleTax(built.parts),
       createdAt: new Date(now()).toISOString(),
       acknowledgedHolder: false,
       killed: false,
@@ -253,7 +279,25 @@ export function createApp(deps: AppDeps) {
     };
   }
 
+  /**
+   * Adds StonkFun's launch record to a token that is being shown, planned or sold. The book skips it:
+   * it lists many tokens at once and StonkFun allows 60 calls a minute.
+   */
+  async function addLaunch(built: Built): Promise<Built> {
+    if (!stonk) return built;
+    const read = await stonk.launch(built.parts.mint);
+    built.parts.launch = withStonkLaunch(built.parts.launch ?? null, read, built.parts.pool?.dex ?? "");
+    built.parts.launchCheck = !read.known ? "unavailable" : read.launch ? "stonkfun" : "none";
+    return built;
+  }
+
   async function resolveBuilt(mint: string, mode: "judge" | "live", positionUsd: number | undefined, balanceTokens: number | undefined): Promise<{ built: Built; source: "coingecko" | "fixture" }> {
+    const resolved = await resolveMarket(mint, mode, positionUsd, balanceTokens);
+    if (resolved.source === "coingecko") await addLaunch(resolved.built);
+    return resolved;
+  }
+
+  async function resolveMarket(mint: string, mode: "judge" | "live", positionUsd: number | undefined, balanceTokens: number | undefined): Promise<{ built: Built; source: "coingecko" | "fixture" }> {
     if (!cg.configured) {
       const parts = fixtureCatalog().find((p) => p.mint === mint);
       if (!parts) throw Object.assign(new Error("Set COINGECKO_API_KEY on the proxy. This sample book only includes CALM, THIN and SLOW."), { status: 503 });
@@ -643,7 +687,7 @@ export function createApp(deps: AppDeps) {
               paper = false;
             }
           }
-          const outcome = runChecks(guardContext(current, currentTranche, new Date(now()).toISOString(), fresh), paper);
+          const outcome = runChecks(guardContext(current, currentTranche, new Date(now()).toISOString(), fresh), paper, launchCheckFor(current));
           if (!outcome.pass) {
             deps.store.update((db) => {
               const t = db.runs.find((r) => r.id === id)?.tranches.find((x) => x.index === index);
@@ -653,6 +697,13 @@ export function createApp(deps: AppDeps) {
               }
             });
             return json({ attribution: ATTRIBUTION, outcome, sign: null });
+          }
+          // A pending tranche that passes now (a cooldown that ran out, an acknowledged alarm) drops its old reason.
+          if (currentTranche.status === "pending" && currentTranche.blockReason) {
+            deps.store.update((db) => {
+              const t = db.runs.find((r) => r.id === id)?.tranches.find((x) => x.index === index);
+              if (t && t.status === "pending") delete t.blockReason;
+            });
           }
           if (current.mode === "judge") {
             const memo = `Steward|judge|${current.row.symbol}|t${index}|${currentTranche.sizeTokens.toFixed(4)}|paper`;
@@ -678,7 +729,7 @@ export function createApp(deps: AppDeps) {
         const signature = String(body.signature ?? "");
         if (!/^[1-9A-HJ-NP-Za-km-z]{32,128}$/.test(signature)) return fail(400, "Missing devnet or mainnet signature");
         const fresh = impactNow(current, currentTranche.sizeTokens);
-        const outcome = runChecks(guardContext(current, currentTranche, new Date(now()).toISOString(), fresh), current.mode === "judge");
+        const outcome = runChecks(guardContext(current, currentTranche, new Date(now()).toISOString(), fresh), current.mode === "judge", launchCheckFor(current));
         if (!outcome.pass) return json({ attribution: ATTRIBUTION, outcome, recorded: false }, 409);
         deps.store.update((db) => {
           const t = db.runs.find((r) => r.id === id)?.tranches.find((x) => x.index === index);
@@ -892,7 +943,10 @@ export function createApp(deps: AppDeps) {
       return;
     }
     const first = fresh.tranches[0]!;
-    const dueNow = Date.parse(first.at) <= at;
+    // A take-profit or dev trigger on a pool fresh off the StonkFun curve waits out the cooldown. A stop or trailing stop does not.
+    const firedCheck = launchCheckFor({ ...fresh, watch: { ...run.watch!, firedAt: new Date(at).toISOString(), kind: d.kind } });
+    const cool = firedCheck ? launchCooldown({ graduatedAt: firedCheck.graduatedAt, now: new Date(at).toISOString(), stopLossFired: firedCheck.stopLossFired }) : null;
+    const dueNow = Date.parse(first.at) <= at && !cool?.block;
     patch((r) => {
       Object.assign(r, {
         row: fresh.row,
@@ -901,8 +955,13 @@ export function createApp(deps: AppDeps) {
         decimals: fresh.decimals,
         liquidity: fresh.liquidity,
         volume: fresh.volume,
+        launch: fresh.launch,
+        launchCheck: fresh.launchCheck,
+        tax: fresh.tax,
         // Tranche 1 is alerted here only when it is due now. A later one gets the usual due alert at its time.
-        tranches: fresh.tranches.map((tr, i) => (i === 0 && dueNow ? { ...tr, alertedDue: true } : tr)),
+        tranches: fresh.tranches.map((tr, i) =>
+          i === 0 && dueNow ? { ...tr, alertedDue: true } : i === 0 && cool?.block ? { ...tr, alertedBlock: COOLDOWN_ALERT_KEY, blockReason: cool.detail } : tr,
+        ),
         deadline: fresh.deadline,
         lastRefreshAt: fresh.lastRefreshAt,
         volumeAssumed: fresh.volumeAssumed,
@@ -912,7 +971,9 @@ export function createApp(deps: AppDeps) {
     const title = `${symbol} exit triggered`;
     const next = dueNow
       ? `${run.mode === "judge" ? "Paper tranche 1 can be signed on devnet." : "Tranche 1 passed planning."} Tap Sign exit.`
-      : `Tranche 1 is planned for ${first.at.slice(11, 16)} UTC. You get a notification when it is due.`;
+      : cool?.block
+        ? `Tranche 1 waits for the StonkFun launch cooldown: ${cool.detail}. You get a notification when it is due.`
+        : `Tranche 1 is planned for ${first.at.slice(11, 16)} UTC. You get a notification when it is due.`;
     const body = `Armed ${describeTrigger(t)}. It fired: ${d.reason}. ${next}`;
     remember(run, dueNow ? "due" : "fired", title, body);
     await send(run.wallet, title, body, { runId: run.id, autosign: dueNow });
@@ -936,12 +997,14 @@ export function createApp(deps: AppDeps) {
         if (tranche.status !== "pending") continue;
         if (Date.parse(tranche.at) > at) continue;
         const fresh = impactNow(run, tranche.sizeTokens);
-        const outcome = runChecks(guardContext(run, tranche, new Date(at).toISOString(), fresh), run.mode === "judge" || run.row.impactSource !== "jupiter");
+        const outcome = runChecks(guardContext(run, tranche, new Date(at).toISOString(), fresh), run.mode === "judge" || run.row.impactSource !== "jupiter", launchCheckFor(run));
         if (!outcome.pass) {
-          if (tranche.alertedBlock === outcome.reason) continue;
-          const title = `${run.row.symbol} tranche blocked`;
+          const cooling = outcome.guard === "launchCooldown";
+          const key = cooling ? COOLDOWN_ALERT_KEY : outcome.reason;
+          if (tranche.alertedBlock === key) continue;
+          const title = cooling ? `${run.row.symbol} tranche waits for the launch cooldown` : `${run.row.symbol} tranche blocked`;
           const body = outcome.reason;
-          rememberAlert(run, tranche.index, "blocked", title, body, outcome.reason);
+          rememberAlert(run, tranche.index, "blocked", title, body, outcome.reason, key);
           await send(run.wallet, title, body, { runId: run.id, autosign: false });
         } else if (!tranche.alertedDue) {
           const title = `${run.row.symbol} tranche is due`;
@@ -953,13 +1016,17 @@ export function createApp(deps: AppDeps) {
     }
   }
 
-  function rememberAlert(run: RunRecord, index: number, kind: "due" | "blocked", title: string, body: string, block: string | undefined) {
+  function rememberAlert(run: RunRecord, index: number, kind: "due" | "blocked", title: string, body: string, block: string | undefined, key = block) {
     deps.store.update((db) => {
       const t = db.runs.find((r) => r.id === run.id)?.tranches.find((x) => x.index === index);
       if (!t) return;
-      if (kind === "due") t.alertedDue = true;
+      if (kind === "due") {
+        t.alertedDue = true;
+        // The cooldown was a hold, not a fault: once the tranche is due, its reason is stale.
+        if (t.alertedBlock === COOLDOWN_ALERT_KEY) delete t.blockReason;
+      }
       if (kind === "blocked" && block) {
-        t.alertedBlock = block;
+        t.alertedBlock = key;
         t.blockReason = block;
         if (block.includes("kill switch") || block.includes("deadline") || block.startsWith("LP pull") || block.includes("over the limit")) t.status = "blocked";
       }
@@ -1025,6 +1092,8 @@ function publicRun(run: RunRecord) {
     killed: run.killed,
     /** Armed state of a run with a trigger: arming price, high so far, last check and why it fired. Null otherwise. */
     watch: run.watch ?? null,
+    /** Launch stage when planned. A StonkFun coin carries its graduation time for the launch cooldown. */
+    launch: run.launch ?? null,
   };
 }
 
