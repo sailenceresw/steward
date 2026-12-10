@@ -88,7 +88,8 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
     const next = run.data.run.tranches.find((tranche) => tranche.status === 'pending' && Date.parse(tranche.at) <= Date.now())
     if (!next) return
     started.current = true
-    void sign(next.index)
+    // Start the signing after the effect, not inside it.
+    void Promise.resolve().then(() => sign(next.index))
   }, [autosign, desk.account, run.data])
 
   const data = run.data?.run
