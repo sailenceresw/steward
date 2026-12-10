@@ -16,12 +16,12 @@ import { ellipsify } from '@/features/wallet/util/ellipsify'
 
 function UnpricedCard({ row, onPress }: { row: UnpricedHolding; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" className="gap-1 rounded-2xl border border-[#3A332C] bg-[#1C1916] px-4 py-4" onPress={onPress}>
-      <Text className="text-lg font-bold text-[#F4EFE6]">{row.symbol}</Text>
-      <Text className="text-sm text-[#A39888]">
+    <Pressable accessibilityRole="button" className="gap-1 rounded-2xl border border-[#2A3852] bg-[#131C2E] px-4 py-4" onPress={onPress}>
+      <Text className="text-lg font-bold text-[#EEF2FA]">{row.symbol}</Text>
+      <Text className="text-sm text-[#8D9BB5]">
         {row.balanceTokens.toLocaleString('en-US', { maximumFractionDigits: 4 })} tokens · {row.program === 'token-2022' ? 'Token-2022' : row.program === 'native' ? 'Native SOL' : 'SPL'}
       </Text>
-      <Text className="text-sm leading-5 text-[#E8A54B]">No market data. {row.reason}</Text>
+      <Text className="text-sm leading-5 text-[#FBBF24]">No market data. {row.reason}</Text>
     </Pressable>
   )
 }
@@ -30,13 +30,13 @@ function SeekerName({ address }: { address: Address }) {
   const domain = useGetPrimarySkrDomain(address)
   if (domain.isLoading) return null
   if (domain.isError) {
-    return <Text className="text-xs leading-5 text-[#6F6558] dark:text-[#A39888]">.skr names are read on mainnet. This lookup did not finish, and the rest of the app still works.</Text>
+    return <Text className="text-xs leading-5 text-[#8D9BB5]">.skr names are read on mainnet. This lookup did not finish, and the rest of the app still works.</Text>
   }
   if (!domain.data) {
-    return <Text className="text-xs leading-5 text-[#6F6558] dark:text-[#A39888]">No .skr name on this wallet. A Seeker name shows here when the wallet holds one on mainnet.</Text>
+    return <Text className="text-xs leading-5 text-[#8D9BB5]">No .skr name on this wallet. A Seeker name shows here when the wallet holds one on mainnet.</Text>
   }
   const name = domain.data.endsWith('.skr') ? domain.data : `${domain.data}.skr`
-  return <Text className="text-sm font-semibold text-[#E8A54B]">{name}</Text>
+  return <Text className="text-sm font-semibold text-[#5B9BFF]">{name}</Text>
 }
 
 export function BookScreen() {
@@ -82,16 +82,16 @@ export function BookScreen() {
   return (
     <ShellUiPage contentContainerClassName="pb-8">
       <View className="gap-2">
-        <Text className="text-xs font-bold tracking-wide text-[#E8A54B]">STEWARD · FOR SEEKER</Text>
-        <Text className="text-3xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">What it really sells for</Text>
-        <Text className="text-base leading-6 text-[#6F6558] dark:text-[#A39888]">
+        <Text className="text-xs font-bold tracking-wide text-[#5B9BFF]">STEWARD · FOR SEEKER</Text>
+        <Text className="text-3xl font-bold text-[#EEF2FA]">What it really sells for</Text>
+        <Text className="text-base leading-6 text-[#8D9BB5]">
           Quoted value is the mark. The exit value is what a sale of this size clears after impact.
         </Text>
       </View>
       <ClusterUiSelect contentWidth={280} triggerClassName="min-w-36 rounded-xl px-3 py-2" />
       {desk.account ? <SeekerName address={desk.account.address} /> : null}
       {desk.account ? (
-        <Text selectable className="text-xs text-[#6F6558] dark:text-[#A39888]">
+        <Text selectable className="text-xs text-[#8D9BB5]">
           {desk.account.address}
         </Text>
       ) : null}
@@ -125,21 +125,20 @@ export function BookScreen() {
         <DeskButton disabled={airdropBusy} label={airdropBusy ? 'Getting devnet SOL…' : 'Get devnet SOL for the fee'} onPress={airdrop} tone="ghost" />
       ) : null}
       <View className="flex-row flex-wrap gap-2">
-        <DeskButton label="Watchlist" onPress={() => router.push('/watch')} tone="ghost" />
         <DeskButton label="Exit rank" onPress={() => router.push('/ladder')} tone="ghost" />
         <DeskButton label="Scan" onPress={() => router.push('/scan')} tone="ghost" />
         <DeskButton label="Clean up dust" onPress={() => router.push('/cleanup')} tone="ghost" />
       </View>
-      {airdropNote ? <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{airdropNote}</Text> : null}
+      {airdropNote ? <Text className="text-sm leading-5 text-[#EEF2FA]">{airdropNote}</Text> : null}
       {book.isLoading ? (
         <View className="items-center gap-2 py-6">
-          <ActivityIndicator color="#E8A54B" />
-          <Text className="text-sm text-[#6F6558] dark:text-[#A39888]">Reading balances and CoinGecko pools</Text>
+          <ActivityIndicator color="#5B9BFF" />
+          <Text className="text-sm text-[#8D9BB5]">Reading balances and CoinGecko pools</Text>
         </View>
       ) : null}
-      {book.error ? <Text className="text-sm leading-5 text-[#E07A5F]">{book.error.message} Proxy: {desk.apiUrl}</Text> : null}
+      {book.error ? <Text className="text-sm leading-5 text-[#F87171]">{book.error.message} Proxy: {desk.apiUrl}</Text> : null}
       {book.data && book.data.rows.length === 0 && (book.data.unpriced?.length ?? 0) === 0 && !book.isLoading ? (
-        <Text className="text-base leading-6 text-[#1C1916] dark:text-[#F4EFE6]">This wallet has no token balances to show.</Text>
+        <Text className="text-base leading-6 text-[#EEF2FA]">This wallet has no token balances to show.</Text>
       ) : null}
       {book.data?.rows.map((row) => (
         <RowCard key={row.mint} onPress={() => router.push({ pathname: '/token/[mint]', params: { mint: row.mint } })} row={row} />
@@ -148,7 +147,7 @@ export function BookScreen() {
         <UnpricedCard key={`${row.program}-${row.mint}`} onPress={() => router.push({ pathname: '/token/[mint]', params: { mint: row.mint } })} row={row} />
       ))}
       {book.data?.budget ? (
-        <Text className="text-xs text-[#6F6558] dark:text-[#A39888]">
+        <Text className="text-xs text-[#8D9BB5]">
           {book.data.budget.perk
             ? 'Genesis perk: this wallet skips the shared daily CoinGecko budget.'
             : `Shared CoinGecko budget ${book.data.budget.used}/${book.data.budget.limit} today.`}
