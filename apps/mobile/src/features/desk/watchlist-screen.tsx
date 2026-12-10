@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 import { fetchWatch } from '@/features/desk/api'
 import { checkWatchAlerts } from '@/features/desk/background-watch'
-import { mintFromScan } from '@/features/desk/format'
+import { mintFromScan, price } from '@/features/desk/format'
 import { pinWatch, readAlerts, readWatch, saveAlert, unpinWatch, type PriceAlert } from '@/features/desk/local-store'
 import { ensureNotificationPermission } from '@/features/desk/notify'
 import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
@@ -141,7 +141,7 @@ export function WatchlistScreen() {
                   {symbol}
                 </Text>
                 <Text className="text-base font-semibold text-[#EEF2FA]">
-                  {row?.priced && row.priceUsd !== null ? `$${row.priceUsd}` : 'No market data'}
+                  {row?.priced && row.priceUsd !== null ? price(row.priceUsd) : 'No market data'}
                 </Text>
               </View>
               {day !== null ? (

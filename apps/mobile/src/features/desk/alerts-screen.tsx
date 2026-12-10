@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, Text, View } from 'react-native'
 import { fetchAlerts, registerDevice } from '@/features/desk/api'
 import { checkWatchAlerts, notifyServerAlerts, type WatchNotice } from '@/features/desk/background-watch'
-import { when } from '@/features/desk/format'
+import { price, when } from '@/features/desk/format'
 import { readAlerts, rememberAlertWallet } from '@/features/desk/local-store'
 import { ensureNotificationPermission, pushToken } from '@/features/desk/notify'
 import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
@@ -92,8 +92,8 @@ export function AlertsScreen() {
           <Text className="text-base font-semibold text-[#EEF2FA]">{rule.symbol}</Text>
           <Text className="text-sm leading-5 text-[#EEF2FA]">
             {[
-              rule.aboveUsd ? `above $${rule.aboveUsd}` : null,
-              rule.belowUsd ? `below $${rule.belowUsd}` : null,
+              rule.aboveUsd ? `above ${price(rule.aboveUsd)}` : null,
+              rule.belowUsd ? `below ${price(rule.belowUsd)}` : null,
               rule.liquidityDropPct ? `pool drain ${rule.liquidityDropPct}%` : null,
             ].filter(Boolean).join(' · ') || 'No threshold'}
           </Text>

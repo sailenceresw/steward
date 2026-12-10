@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
 import { Linking, Share, Text, View } from 'react-native'
-import { tokenAmount } from '@/features/desk/format'
+import { tokenAmount, usd } from '@/features/desk/format'
 import { readHistory, type HistoryEntry } from '@/features/desk/local-store'
 import { Attribution, DeskButton } from '@/features/desk/ui'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
@@ -13,8 +13,8 @@ function explorer(signature: string, paper: boolean) {
 }
 
 function card(entry: HistoryEntry) {
-  const saved = entry.savedUsd !== null && entry.savedUsd > 0 ? ` About $${entry.savedUsd.toFixed(2)} less impact than folding this chunk into one sale.` : ''
-  const value = entry.usd !== null ? `$${entry.usd.toFixed(2)}` : 'value not recorded'
+  const saved = entry.savedUsd !== null && entry.savedUsd > 0 ? ` About ${usd(entry.savedUsd)} less impact than folding this chunk into one sale.` : ''
+  const value = entry.usd !== null ? usd(entry.usd) : 'value not recorded'
   return `${entry.symbol} ${tokenAmount(entry.tokens)} tokens, ${value}.${entry.paper ? ' Devnet memo, not a swap.' : ''}${saved}`
 }
 

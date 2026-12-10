@@ -5,10 +5,33 @@ export function usd(value: number | null | undefined): string {
   return `${value < 0 ? '-' : ''}$${abs.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits > 2 ? 0 : digits })}`
 }
 
+const SUBSCRIPT = '₀₁₂₃₄₅₆₇₈₉'
+
+/**
+ * A number under 1 with four significant digits and never an exponent.
+ * From four zeros after the point the zeros are counted, as GeckoTerminal does:
+ * 0.0001897 stays as it is, 0.000001897 is 0.0₅1897.
+ */
+export function small(value: number): string {
+  const abs = Math.abs(value)
+  if (abs === 0) return '0'
+  const [mantissa, exponent] = abs.toExponential(3).split('e')
+  const zeros = -Number(exponent) - 1
+  const digits = mantissa.replace('.', '').replace(/0+$/, '') || '0'
+  const sign = value < 0 ? '-' : ''
+  if (zeros < 0) return `${sign}${abs.toLocaleString('en-US', { maximumFractionDigits: 4 })}`
+  if (zeros < 4) return `${sign}0.${'0'.repeat(zeros)}${digits}`
+  const count = String(zeros)
+    .split('')
+    .map((d) => SUBSCRIPT[Number(d)])
+    .join('')
+  return `${sign}0.0${count}${digits}`
+}
+
 export function price(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '—'
-  if (value >= 1) return `$${value.toLocaleString('en-US', { maximumFractionDigits: 4 })}`
-  return `$${value.toPrecision(4)}`
+  if (Math.abs(value) >= 1) return `$${value.toLocaleString('en-US', { maximumFractionDigits: value >= 1000 ? 2 : 4 })}`
+  return `$${small(value)}`
 }
 
 export function bps(value: number | null | undefined): string {
@@ -35,13 +58,19 @@ export function when(iso: string): string {
   return new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-/** Large bags stay in digits. toPrecision() turns 333,300 into 3.333e+5. */
+/**
+ * A token amount people can read at a glance: 333,300, then 683.32M and 1.25B,
+ * the same as the replay. Never an exponent such as 3.333e+5.
+ */
 export function tokenAmount(value: number): string {
   if (!Number.isFinite(value)) return '0'
   const abs = Math.abs(value)
+  if (abs >= 1e12) return `${(value / 1e12).toFixed(2)}T`
+  if (abs >= 1e9) return `${(value / 1e9).toFixed(2)}B`
+  if (abs >= 1e6) return `${(value / 1e6).toFixed(2)}M`
   if (abs >= 100) return value.toLocaleString('en-US', { maximumFractionDigits: 0 })
   if (abs >= 1) return value.toLocaleString('en-US', { maximumFractionDigits: 2 })
-  return value.toPrecision(4)
+  return small(value)
 }
 
 export function shortMint(mint: string): string {

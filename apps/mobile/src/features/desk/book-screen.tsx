@@ -13,13 +13,14 @@ import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-primary-skr-domain'
 import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-button'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
+import { tokenAmount } from '@/features/desk/format'
 
 function UnpricedCard({ row, onPress }: { row: UnpricedHolding; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" className="gap-1 rounded-2xl border border-[#2A3852] bg-[#131C2E] px-4 py-4" onPress={onPress}>
       <Text className="text-lg font-bold text-[#EEF2FA]">{row.symbol}</Text>
       <Text className="text-sm text-[#8D9BB5]">
-        {row.balanceTokens.toLocaleString('en-US', { maximumFractionDigits: 4 })} tokens · {row.program === 'token-2022' ? 'Token-2022' : row.program === 'native' ? 'Native SOL' : 'SPL'}
+        {tokenAmount(row.balanceTokens)} tokens · {row.program === 'token-2022' ? 'Token-2022' : row.program === 'native' ? 'Native SOL' : 'SPL'}
       </Text>
       <Text className="text-sm leading-5 text-[#FBBF24]">No market data. {row.reason}</Text>
     </Pressable>

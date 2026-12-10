@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
 import { fetchPriceOn, fetchToken, sellChunk } from '@/features/desk/api'
-import { tokenAmount } from '@/features/desk/format'
+import { price as priceText, tokenAmount, usd } from '@/features/desk/format'
 import { pushHistory, readGbpPerUsd, readGainsThisYear, readHistory, readPool, writeGbpPerUsd, writePool } from '@/features/desk/local-store'
 import { signTranche } from '@/features/desk/sign-tranche'
 import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
@@ -84,7 +84,7 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
         return
       }
       if (!(gbpPerUsd > 0) || !(Number(costTokens) > 0)) {
-        setBasisNote(`CoinGecko price that day was $${found.priceUsd}. Enter how many tokens and £ per $ to turn it into a cost.`)
+        setBasisNote(`CoinGecko price that day was ${priceText(found.priceUsd)}. Enter how many tokens and £ per $ to turn it into a cost.`)
         return
       }
       const cost = Number(costTokens) * found.priceUsd * gbpPerUsd
@@ -165,14 +165,14 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
       </View>
       {compared ? (
         <View className="gap-2 rounded-2xl bg-[#131C2E] px-4 py-4">
-          <Text className="text-base font-bold text-[#EEF2FA]">One sale would clear about ${compared.singleOutUsd.toFixed(2)}</Text>
-          <Text className="text-base text-[#EEF2FA]">Back to back, the chunks clear about ${compared.chunkOutUsd.toFixed(2)}. That is the same pool, with no refill between sales.</Text>
-          <Text className="text-xs leading-5 text-[#8D9BB5]">A fresh quote of one chunk, repeated {compared.chunks.length} times, would be about ${compared.refillRepeatUsd.toFixed(2)}. That counts only if the pool is refilled before each chunk. It is not a saving you are owed. Devnet uses the pool reserve. A mainnet sign still asks Jupiter for that chunk.</Text>
+          <Text className="text-base font-bold text-[#EEF2FA]">One sale would clear about {usd(compared.singleOutUsd)}</Text>
+          <Text className="text-base text-[#EEF2FA]">Back to back, the chunks clear about {usd(compared.chunkOutUsd)}. That is the same pool, with no refill between sales.</Text>
+          <Text className="text-xs leading-5 text-[#8D9BB5]">A fresh quote of one chunk, repeated {compared.chunks.length} times, would be about {usd(compared.refillRepeatUsd)}. That counts only if the pool is refilled before each chunk. It is not a saving you are owed. Devnet uses the pool reserve. A mainnet sign still asks Jupiter for that chunk.</Text>
           {compared.chunks.map((chunk) => (
             <View key={chunk.index} className="gap-2 border-t border-[#2A3852] pt-3">
               <Text className="text-sm text-[#EEF2FA]">
-                Chunk {chunk.index + 1} · {tokenAmount(chunk.tokens)} tokens · about ${chunk.outUsd.toFixed(2)} · impact {chunk.impactBps.toFixed(0)} bps
-                {chunk.targetPriceUsd ? ` · target $${chunk.targetPriceUsd.toPrecision(4)}` : ''}
+                Chunk {chunk.index + 1} · {tokenAmount(chunk.tokens)} tokens · about {usd(chunk.outUsd)} · impact {chunk.impactBps.toFixed(0)} bps
+                {chunk.targetPriceUsd ? ` · target ${priceText(chunk.targetPriceUsd)}` : ''}
               </Text>
               {tax && chunk.index === 0 ? (
                 <Text className="text-sm leading-5 text-[#EEF2FA]">
