@@ -19,6 +19,7 @@ Submission target: 14 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 - Plan an exit from a sentence such as `sell all within 2 hours, never lose more than 2% to impact`.
 - Arm a trigger: `stop loss at $1`, `take profit at 2x`, `sell half when it doubles`, `trailing stop 20%`, or `exit if the dev sells`. The proxy checks it every 5 minutes against the pool price and a Jupiter quote, and both must cross the level. When it fires, the proxy plans the exit from that moment and the phone gets a notification that opens the run. You still sign each sale.
 - Sign each tranche from its planned time, and only after the guard checks. Before that time the button shows when it is due. In judge mode the signature is a real devnet memo and the fill is paper. On mainnet the same checks gate a Jupiter swap.
+- Replay. The run screen has a Replay tab. It walks the run through seven stages, one tap each: rule, mandate, plan, checks, fill, score and receipt. The checks stage lights the eight guard lamps in order. Each step comes from an event the proxy recorded for that run. A fill is scored against the pool's other trades in the 2 minutes before it, or 15 if there were none. With Remove animations on, the lamps show at once.
 - Alerts. The proxy polls, because CoinGecko webhooks are paid. A due notification has a **Sign exit** action. One tap opens that tranche and asks the wallet to sign.
 - Camera scan of a mint QR.
 - Seeker Genesis Token holders skip the shared daily CoinGecko budget, after a signed message and a mainnet check with `@solana-mobile/skr-genesis-token`. A `.skr` name, when the wallet has one, shows on the book. Devnet degrades without crashing.
@@ -137,7 +138,7 @@ The logo files are the brand-kit originals. They are not redrawn.
 | `/onchain/networks/solana/pools/{pool}/ohlcv/hour` | Hourly volume, days to exit, which hours can take a tranche. Hourly closes since arming set a trailing stop's high. |
 | `/onchain/networks/solana/wallets/{address}/trades` | The creator wallet's sells of the token since a dev trigger was armed. It fires past $100. |
 | `/onchain/networks/solana/tokens/{mint}/top_holders` | Holder race. |
-| `/onchain/networks/solana/pools/{pool}/trades/range` | Whether those holders bought or sold in the last day. |
+| `/onchain/networks/solana/pools/{pool}/trades/range` | Whether those holders bought or sold in the last day. The trades just before a fill, to score it in the replay. |
 | `/onchain/networks/solana/pools/{pool}/liquidity_events` | LP-pull guard. Net removal over 15% of depth blocks the tranche. |
 | `/onchain/wallets/{address}/balances?networks=solana` | Mainnet wallet book, when judge mode is off. |
 | `/onchain/networks/solana/trending_pools?include=base_token` | Trending list on the Watch tab. One shared list, cached for 10 minutes. |
@@ -146,6 +147,7 @@ The logo files are the brand-kit originals. They are not redrawn.
 | Solana RPC `getAccountInfo` (jsonParsed) | A mint's Token-2022 transfer fee, for the tax on each sale. Cached for an hour. Not a CoinGecko call. |
 | StonkFun `/api/public/v1/tokens/{mint}` | Whether StonkFun launched the coin and when it graduated, for the launch cooldown. Read for the token screen, plans and runs, not the whole book. Not a CoinGecko call. |
 | `GET /v1/book`, `GET /v1/tokens/{mint}` | Each row carries `transferTaxBps`: the mint's rate, 0 for none, null when the RPC read failed. |
+| `GET /v1/runs/{id}/replay` | The run's recorded events, read into replay steps by `@steward/core`. Each step names its stage. A checks step carries the eight lamps. |
 | `GET /v1/top` | Top Solana tokens by market cap from one cached CoinGecko list: mint, symbol, price, 1h and 24h change, market cap, CoinGecko rank, 24h volume. SOL, coins with no Solana mint, coins within 3% of $1 or with "usd" in the symbol, and coins in the nine skip categories are left out. |
 | `GET /v1/trending` | Trending Solana tokens from one cached CoinGecko call: mint, symbol, price, 1h and 24h change, liquidity, 24h volume. Pools with SOL, USDC or USDT as the base are left out. |
 | `GET /v1/watch` | Up to 12 pins. Pool, price, and liquidity-event responses are cached for 15 minutes so a background check inside that window does not call CoinGecko again. The row includes the net percent of depth removed, which is what a liquidity alert explains. |
