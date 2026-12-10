@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { BookResponse, GuardOutcome, RunView, SignRequest, TokenResponse } from '@/features/desk/types'
+import type { BookResponse, GuardOutcome, RunView, SignRequest, TokenResponse, TrendingRow } from '@/features/desk/types'
 
 export class ApiError extends Error {
   constructor(
@@ -159,6 +159,16 @@ export type WatchRow = {
 export function fetchWatch(apiUrl: string, mints: string[]) {
   const q = new URLSearchParams({ mints: mints.join(',') })
   return request<{ rows: WatchRow[]; ttlMs: number }>(`${apiUrl}/v1/watch?${q}`)
+}
+
+/** Trending Solana tokens from CoinGecko on-chain trending pools. One list for every phone, cached on the proxy. */
+export function fetchTrending(apiUrl: string) {
+  return request<{ rows: TrendingRow[]; ttlMs: number; source: 'coingecko' | 'fixture'; note?: string }>(`${apiUrl}/v1/trending`)
+}
+
+/** Top Solana tokens by CoinGecko market cap, stablecoins left out. One list for every phone. */
+export function fetchTop(apiUrl: string) {
+  return request<{ rows: TrendingRow[]; ttlMs: number; source: 'coingecko' | 'fixture'; note?: string }>(`${apiUrl}/v1/top`)
 }
 
 export function fetchPriceOn(apiUrl: string, mint: string, date: string) {
