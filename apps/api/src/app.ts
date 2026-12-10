@@ -652,6 +652,10 @@ export function createApp(deps: AppDeps) {
         if (!run) return fail(404, "No exit with that id");
         const item = run.tranches.find((t) => t.index === index);
         if (!item) return fail(404, "No tranche with that index");
+        // The plan put this sale in a later hour on purpose. It can be checked and signed from that time, not before.
+        if (action === "check" && Date.parse(item.at) > now()) {
+          return fail(409, `Tranche ${index + 1} is planned for ${item.at.slice(0, 10)} ${item.at.slice(11, 16)} UTC. It can be signed from then.`);
+        }
         if (body.acknowledgeHolder) {
           deps.store.update((db) => {
             const r = db.runs.find((x) => x.id === id);
