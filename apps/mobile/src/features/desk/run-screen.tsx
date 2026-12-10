@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { checkTranche, fetchRun, recordTranche } from '@/features/desk/api'
 import { bps, usd, when } from '@/features/desk/format'
 import { scheduleTrancheNotification } from '@/features/desk/notify'
+import { ReplayPanel } from '@/features/desk/replay-view'
 import { signTranche } from '@/features/desk/sign-tranche'
 import { Attribution, DeskButton, GuardList, ModeBanner } from '@/features/desk/ui'
 import { WatchCard } from '@/features/desk/trigger-view'
@@ -27,6 +28,13 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
   const [busyIndex, setBusyIndex] = useState<number | null>(null)
   const [trail, setTrail] = useState<GuardOutcome | null>(null)
   const [note, setNote] = useState<string | null>(null)
+  const [view, setView] = useState<'run' | 'replay'>('run')
+  // A tranche can be signed from its planned time. Re-read the clock so the button turns on when it comes.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
 
   async function sign(index: number, acknowledgeHolder = false) {
     if (!desk.account) return
@@ -79,7 +87,7 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
   const started = useRef(false)
   useEffect(() => {
     if (!autosign || started.current || !desk.account || !run.data) return
-    const next = run.data.run.tranches.find((tranche) => tranche.status === 'pending')
+    const next = run.data.run.tranches.find((tranche) => tranche.status === 'pending' && Date.parse(tranche.at) <= Date.now())
     if (!next) return
     started.current = true
     void sign(next.index)
@@ -106,8 +114,28 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
             Quoted {usd(data.row.quotedUsd)} · would clear {usd(data.row.realisableUsd)}.{' '}
             {data.watch && !data.watch.firedAt ? 'Watch ends' : 'Deadline'} {when(data.deadline)}.
           </Text>
-          {data.mandate.trigger && data.watch ? <WatchCard trigger={data.mandate.trigger} watch={data.watch} /> : null}
-          {data.tranches.map((tranche) => (
+          <View accessibilityRole="tablist" className="flex-row gap-2">
+            {(['run', 'replay'] as const).map((tab) => (
+              <Pressable
+                accessibilityRole="tab"
+                accessibilityState={{ selected: view === tab }}
+                className={`flex-1 items-center rounded-2xl px-4 py-3 ${view === tab ? 'bg-[#E8A54B]' : 'border border-[#3A332C]'}`}
+                key={tab}
+                onPress={() => setView(tab)}
+              >
+                <Text className={`text-sm font-bold ${view === tab ? 'text-[#1C1916]' : 'text-[#1C1916] dark:text-[#F4EFE6]'}`}>{tab === 'run' ? 'Run' : 'Replay'}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {view === 'replay' ? (
+            <ReplayPanel
+              apiUrl={desk.apiUrl}
+              id={id}
+              version={`${data.tranches.map((t) => t.status).join(',')}|${data.killed}|${data.watch?.firedAt ?? ''}|${data.watch?.checkedAt ?? ''}`}
+            />
+          ) : null}
+          {view === 'run' && data.mandate.trigger && data.watch ? <WatchCard trigger={data.mandate.trigger} watch={data.watch} /> : null}
+          {view === 'run' && data.tranches.map((tranche) => (
             <View key={tranche.index} className="gap-3 rounded-2xl bg-[#1C1916] px-4 py-4">
               <Text className="text-base font-bold text-[#F4EFE6]">
                 Tranche {tranche.index + 1} · {tranche.status}
@@ -122,24 +150,26 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
               {tranche.blockReason && tranche.status !== 'signed' ? <Text className="text-sm text-[#E07A5F]">{tranche.blockReason}</Text> : null}
               {tranche.status !== 'signed' ? (
                 <DeskButton
-                  disabled={busyIndex !== null || !desk.account}
+                  disabled={busyIndex !== null || !desk.account || Date.parse(tranche.at) > now}
                   label={
-                    busyIndex === tranche.index
-                      ? 'Waiting for the wallet…'
-                      : desk.mode === 'judge'
-                        ? 'Sign and send devnet memo'
-                        : 'Sign and send swap'
+                    Date.parse(tranche.at) > now
+                      ? `Due ${when(tranche.at)}`
+                      : busyIndex === tranche.index
+                        ? 'Waiting for the wallet…'
+                        : desk.mode === 'judge'
+                          ? 'Sign and send devnet memo'
+                          : 'Sign and send swap'
                   }
                   onPress={() => sign(tranche.index)}
                 />
               ) : null}
             </View>
           ))}
-          {note ? <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{note}</Text> : null}
-          {trail && !trail.pass && trail.action === 'pause' && trail.guard === 'holderAlarm' ? (
+          {view === 'run' && note ? <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{note}</Text> : null}
+          {view === 'run' && trail && !trail.pass && trail.action === 'pause' && trail.guard === 'holderAlarm' ? (
             <DeskButton disabled={busyIndex !== null} label="Acknowledge holder alarm and sign" onPress={() => sign(trail.guard === 'holderAlarm' ? data.tranches.find((t) => t.status !== 'signed')?.index ?? 0 : 0, true)} />
           ) : null}
-          {trail ? <GuardList trail={trail.trail} /> : null}
+          {view === 'run' && trail ? <GuardList trail={trail.trail} /> : null}
         </>
       ) : null}
       <Attribution />

@@ -1,5 +1,5 @@
-import { ImpactCurve, parseRule, TAKE_PROFIT_QUESTION, type ExitRow, type HoldingRef, type Mandate } from "@steward-pocket/desk";
-import { describeTrigger, launchCooldown, STOP_LOSS_KINDS, watchesPrice, type DevSale, type GuardContext } from "@steward/core";
+import { ImpactCurve, parseRule, TAKE_PROFIT_QUESTION, type ExitRow, type GuardOutcome, type HoldingRef, type Mandate } from "@steward-pocket/desk";
+import { describeTrigger, launchCooldown, STOP_LOSS_KINDS, watchesPrice, type DevSale, type EventType, type GuardContext } from "@steward/core";
 import { armWatch, checkDue, closesSince, creatorSales, decide, developerOf, isWatching, mapWalletTrades, PROBE_USD } from "./trigger";
 import { chargeCall, budgetView } from "./budget";
 import { asCoreLiquidity, coreMandate, planWithCore, runChecks, volumeHour, type LaunchCheck, type LiquidityHour } from "./checks";
@@ -7,6 +7,7 @@ import { CoinGecko, CoinGeckoError, holderNetFromTrades, launchStage, mapHolders
 import type { Env } from "./env";
 import { jupiterQuotes, jupiterSwap } from "./jupiter";
 import { assembleRow, fixtureCatalog, fixtureRows, hourlyForPlan, PAPER_BOOK, quotesFor, rankRows, saleTax, type MarketParts } from "./market";
+import { appendEvent, mapPoolTrades, phoneReplay, planPayload, scoreFill, type Score } from "./replay";
 import { StonkFun, withStonkLaunch } from "./stonkfun";
 import { TransferFees } from "./tax";
 import { type RunRecord, type Store, type TrancheState } from "./store";
@@ -268,6 +269,7 @@ export function createApp(deps: AppDeps) {
       volume,
       tranches,
       deadline: plan.deadline,
+      shortfallTokens: plan.shortfallTokens,
       launch: built.parts.launch ?? null,
       ...(built.parts.launchCheck ? { launchCheck: built.parts.launchCheck } : {}),
       tax: saleTax(built.parts),
@@ -637,6 +639,8 @@ export function createApp(deps: AppDeps) {
           run.tranches = [];
           run.deadline = run.watch.endsAt;
         }
+        appendEvent(run, "mandate_confirmed", { mandate: coreMandate(run.mandate), ruleText: run.rule, wallet }, run.createdAt);
+        if (!parsed.mandate.trigger) appendEvent(run, "plan_created", planPayload(run), run.createdAt);
         deps.store.update((db) => {
           db.runs.unshift(run);
         });
@@ -652,9 +656,14 @@ export function createApp(deps: AppDeps) {
         if (!run) return fail(404, "No exit with that id");
         const item = run.tranches.find((t) => t.index === index);
         if (!item) return fail(404, "No tranche with that index");
+        // The plan put this sale in a later hour on purpose. It can be checked and signed from that time, not before.
+        if (action === "check" && Date.parse(item.at) > now()) {
+          return fail(409, `Tranche ${index + 1} is planned for ${item.at.slice(0, 10)} ${item.at.slice(11, 16)} UTC. It can be signed from then.`);
+        }
         if (body.acknowledgeHolder) {
           deps.store.update((db) => {
             const r = db.runs.find((x) => x.id === id);
+            if (r && !r.acknowledgedHolder) appendEvent(r, "run_control", { action: "ack_alarm" }, new Date(now()).toISOString());
             if (r) r.acknowledgedHolder = true;
           });
         }
@@ -690,7 +699,9 @@ export function createApp(deps: AppDeps) {
           const outcome = runChecks(guardContext(current, currentTranche, new Date(now()).toISOString(), fresh), paper, launchCheckFor(current));
           if (!outcome.pass) {
             deps.store.update((db) => {
-              const t = db.runs.find((r) => r.id === id)?.tranches.find((x) => x.index === index);
+              const r = db.runs.find((x) => x.id === id);
+              const t = r?.tranches.find((x) => x.index === index);
+              if (r) appendEvent(r, "guard_blocked", blockedPayload(index, outcome), new Date(now()).toISOString());
               if (t && t.status === "pending") {
                 t.status = outcome.action === "block" ? "blocked" : "pending";
                 t.blockReason = outcome.reason;
@@ -698,6 +709,7 @@ export function createApp(deps: AppDeps) {
             });
             return json({ attribution: ATTRIBUTION, outcome, sign: null });
           }
+          logEvent(id, "tranche_sent", { trancheIndex: index, sizeTokens: currentTranche.sizeTokens, expectedImpactBps: currentTranche.expectedImpactBps, guardTrail: outcome.trail });
           // A pending tranche that passes now (a cooldown that ran out, an acknowledged alarm) drops its old reason.
           if (currentTranche.status === "pending" && currentTranche.blockReason) {
             deps.store.update((db) => {
@@ -731,9 +743,39 @@ export function createApp(deps: AppDeps) {
         const fresh = impactNow(current, currentTranche.sizeTokens);
         const outcome = runChecks(guardContext(current, currentTranche, new Date(now()).toISOString(), fresh), current.mode === "judge", launchCheckFor(current));
         if (!outcome.pass) return json({ attribution: ATTRIBUTION, outcome, recorded: false }, 409);
+        const filledAt = now();
+        const fill = { tokensSold: currentTranche.sizeTokens, usdReceived: currentTranche.expectedOutUsd };
+        const score = currentTranche.status === "signed" ? null : await scoreRun(current, fill, filledAt);
         deps.store.update((db) => {
-          const t = db.runs.find((r) => r.id === id)?.tranches.find((x) => x.index === index);
-          if (!t) return;
+          const r = db.runs.find((x) => x.id === id);
+          const t = r?.tranches.find((x) => x.index === index);
+          if (!r || !t) return;
+          // A tranche fills once. A repeated record changes the signature, not the log.
+          if (t.status !== "signed" && score) {
+            const iso = new Date(filledAt).toISOString();
+            appendEvent(r, "fill_recorded", {
+              trancheIndex: index,
+              mode: current.mode === "judge" ? "paper" : "live",
+              tokensSold: fill.tokensSold,
+              usdReceived: fill.usdReceived,
+              fillPriceUsd: fill.tokensSold > 0 ? fill.usdReceived / fill.tokensSold : 0,
+              expectedImpactBps: currentTranche.expectedImpactBps,
+              realizedImpactBps: null,
+              benchmark: score.benchmark,
+              scoreNote: score.note,
+              signature,
+              values: [],
+            }, iso);
+            const done = r.tranches.every((x) => x.index === index || x.status === "signed");
+            if (done) {
+              const signed = r.tranches.filter((x) => x.index !== index && x.status === "signed");
+              appendEvent(r, "run_finished", {
+                soldTokens: signed.reduce((a, x) => a + x.sizeTokens, fill.tokensSold),
+                proceedsUsd: signed.reduce((a, x) => a + x.expectedOutUsd, fill.usdReceived),
+                reason: current.mode === "judge" ? "every planned sale was signed, filled on paper" : "every planned sale was signed",
+              }, iso);
+            }
+          }
           t.status = "signed";
           t.signature = signature;
           t.paper = current.mode === "judge";
@@ -745,6 +787,12 @@ export function createApp(deps: AppDeps) {
       if (req.method === "GET" && url.pathname === "/v1/runs") {
         const wallet = requireWallet(billed.wallet);
         return json({ attribution: ATTRIBUTION, runs: deps.store.read().runs.filter((r) => r.wallet === wallet).map(publicRun) });
+      }
+      const replay = url.pathname.match(/^\/v1\/runs\/([^/]+)\/replay$/);
+      if (req.method === "GET" && replay) {
+        const run = deps.store.read().runs.find((r) => r.id === replay[1]);
+        if (!run) return fail(404, "No exit with that id");
+        return json({ attribution: ATTRIBUTION, runId: run.id, mode: run.mode, symbol: run.row.symbol, ...phoneReplay(run) });
       }
       if (req.method === "GET" && url.pathname.startsWith("/v1/runs/")) {
         const id = url.pathname.slice("/v1/runs/".length);
@@ -758,6 +806,7 @@ export function createApp(deps: AppDeps) {
         deps.store.update((db) => {
           const run = db.runs.find((r) => r.id === id);
           if (run) {
+            if (!run.killed) appendEvent(run, "run_control", { action: "kill" }, new Date(now()).toISOString());
             run.killed = true;
             found = true;
           }
@@ -921,7 +970,13 @@ export function createApp(deps: AppDeps) {
         probePriceUsd: seen.probePriceUsd,
       }),
     );
-    if (!d.fire) return;
+    if (!d.fire) {
+      // The log keeps the first check of the watch. Later checks only update the watch card.
+      patch((r) => {
+        if (!r.events?.some((e) => e.type === "tick")) appendEvent(r, "tick", { watch: { note: d.reason } }, new Date(at).toISOString());
+      });
+      return;
+    }
 
     let fresh: RunRecord;
     try {
@@ -963,10 +1018,12 @@ export function createApp(deps: AppDeps) {
           i === 0 && dueNow ? { ...tr, alertedDue: true } : i === 0 && cool?.block ? { ...tr, alertedBlock: COOLDOWN_ALERT_KEY, blockReason: cool.detail } : tr,
         ),
         deadline: fresh.deadline,
+        shortfallTokens: fresh.shortfallTokens,
         lastRefreshAt: fresh.lastRefreshAt,
         volumeAssumed: fresh.volumeAssumed,
       });
       Object.assign(r.watch!, { firedAt: new Date(at).toISOString(), reason: d.reason, kind: d.kind });
+      appendEvent(r, "plan_created", planPayload(r, { at: new Date(at).toISOString(), reason: d.reason, ...(d.kind ? { kind: d.kind } : {}) }), new Date(at).toISOString());
     });
     const title = `${symbol} exit triggered`;
     const next = dueNow
@@ -977,6 +1034,27 @@ export function createApp(deps: AppDeps) {
     const body = `Armed ${describeTrigger(t)}. It fired: ${d.reason}. ${next}`;
     remember(run, dueNow ? "due" : "fired", title, body);
     await send(run.wallet, title, body, { runId: run.id, autosign: dueNow });
+  }
+
+  /** Adds one event to a stored run's log. */
+  function logEvent(id: string, type: EventType, payload: Record<string, unknown>, at = new Date(now()).toISOString()) {
+    deps.store.update((db) => {
+      const r = db.runs.find((x) => x.id === id);
+      if (r) appendEvent(r, type, payload, at);
+    });
+  }
+
+  /** The fill's score against the pool's other trades. Sample data and a missing pool have none, and say so. */
+  async function scoreRun(run: RunRecord, fill: { tokensSold: number; usdReceived: number }, atMs: number): Promise<Score> {
+    if (!cg.configured) return { benchmark: null, note: "Sample data has no pool trades to compare with, so this fill has no score" };
+    const pool = run.row.poolAddress ?? "";
+    if (!BASE58.test(pool)) return { benchmark: null, note: "No pool address for this token, so this fill has no score" };
+    const mint = run.mandate.tokenMint;
+    billed.wallet = run.wallet;
+    return scoreFill(fill, atMs, run.tax?.bps ?? 0, async (fromMs, toMs) => {
+      const body = await cg.get(`/onchain/networks/solana/pools/${pool}/trades/range`, { from: new Date(fromMs).toISOString().slice(0, 16), to: new Date(toMs).toISOString().slice(0, 16), token: mint, per_page: 300 }, 60_000);
+      return mapPoolTrades(body, mint);
+    });
   }
 
   function remember(run: RunRecord, kind: "due" | "blocked" | "fired", title: string, body: string) {
@@ -1004,6 +1082,7 @@ export function createApp(deps: AppDeps) {
           if (tranche.alertedBlock === key) continue;
           const title = cooling ? `${run.row.symbol} tranche waits for the launch cooldown` : `${run.row.symbol} tranche blocked`;
           const body = outcome.reason;
+          logEvent(run.id, "guard_blocked", blockedPayload(tranche.index, outcome), new Date(at).toISOString());
           rememberAlert(run, tranche.index, "blocked", title, body, outcome.reason, key);
           await send(run.wallet, title, body, { runId: run.id, autosign: false });
         } else if (!tranche.alertedDue) {
@@ -1064,6 +1143,17 @@ async function readWalletTokens(fetchImpl: AppDeps["fetch"], rpcUrl: string, wal
   const sol = nativeSol(balance?.value ?? 0);
   if (sol && sol.balance > 0.0001) holdings.unshift(sol);
   return holdings;
+}
+
+/** A held sale as core's guard_blocked event carries it. The launch cooldown is a wait, so it does not count as a retry. */
+function blockedPayload(index: number, outcome: Extract<GuardOutcome, { pass: false }>): Record<string, unknown> {
+  return {
+    trancheIndex: index,
+    result: { pass: false, guard: outcome.guard, reason: outcome.reason, action: outcome.action },
+    trail: outcome.trail,
+    skipped: false,
+    countsAsRetry: outcome.guard !== "launchCooldown",
+  };
 }
 
 function requireWallet(wallet: string): string {

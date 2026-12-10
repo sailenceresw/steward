@@ -176,3 +176,36 @@ export type TrendingRow = {
   rank?: number | null
   marketCapUsd?: number | null
 }
+
+/** One lamp of the replay's checks stage: lit green, lit red, grey when the check could not run, dark when the chain stopped before it. */
+export type ReplayLamp = {
+  guard: string
+  label: string
+  state: 'pass' | 'fail' | 'unavailable' | 'idle'
+  detail: string
+}
+
+export type ReplayStageId = 'rule' | 'mandate' | 'plan' | 'checks' | 'fill' | 'score' | 'receipt'
+
+/** One step of the trade replay, read by the proxy from one event in the run's log. */
+export type ReplayStep = {
+  position: number
+  eventId: string
+  eventType: string
+  at: string
+  stage: ReplayStageId
+  title: string
+  lines: string[]
+  trancheIndex: number | null
+  lamps: ReplayLamp[] | null
+  tone: 'neutral' | 'good' | 'warn' | 'bad'
+  link: string | null
+}
+
+export type ReplayView = {
+  runId: string
+  mode: 'judge' | 'live'
+  symbol: string
+  stages: Array<{ id: ReplayStageId; name: string; does: string }>
+  steps: ReplayStep[]
+}
