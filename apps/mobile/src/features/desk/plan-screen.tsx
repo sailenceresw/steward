@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
 import { createRun, planExit } from '@/features/desk/api'
-import { bps, usd, when } from '@/features/desk/format'
+import { bps, tokenAmount, usd, when } from '@/features/desk/format'
 import { rememberAlertWallet } from '@/features/desk/local-store'
 import { ensureNotificationPermission, scheduleTrancheNotification } from '@/features/desk/notify'
 import { TriggerChips } from '@/features/desk/trigger-view'
@@ -138,7 +138,7 @@ export function PlanScreen({ mint, symbol }: { mint: string; symbol?: string }) 
                   Tranche {tranche.index + 1} · {when(tranche.at)}
                 </Text>
                 <Text className="text-sm text-[#A39888]">
-                  {tranche.sizeTokens.toPrecision(4)} tokens · about {usd(tranche.expectedOutUsd)} · impact {bps(tranche.expectedImpactBps)}
+                  {tokenAmount(tranche.sizeTokens)} tokens · about {usd(tranche.expectedOutUsd)} · impact {bps(tranche.expectedImpactBps)}
                 </Text>
               </View>
             ))}

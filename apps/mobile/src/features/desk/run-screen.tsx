@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Text, View } from 'react-native'
 import { checkTranche, fetchRun, recordTranche } from '@/features/desk/api'
-import { bps, usd, when } from '@/features/desk/format'
+import { bps, tokenAmount, usd, when } from '@/features/desk/format'
 import { scheduleTrancheNotification } from '@/features/desk/notify'
 import { signTranche } from '@/features/desk/sign-tranche'
 import { Attribution, DeskButton, GuardList, ModeBanner } from '@/features/desk/ui'
@@ -113,7 +113,7 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
                 Tranche {tranche.index + 1} · {tranche.status}
               </Text>
               <Text className="text-sm text-[#A39888]">
-                {when(tranche.at)} · {tranche.sizeTokens.toPrecision(4)} tokens · {usd(tranche.expectedOutUsd)} · impact {bps(tranche.expectedImpactBps)}
+                {when(tranche.at)} · {tokenAmount(tranche.sizeTokens)} tokens · {usd(tranche.expectedOutUsd)} · impact {bps(tranche.expectedImpactBps)}
               </Text>
               {tranche.paper && tranche.paperFillUsd !== undefined ? (
                 <Text className="text-sm text-[#E8A54B]">Paper fill {usd(tranche.paperFillUsd)}. Not a swap.</Text>
