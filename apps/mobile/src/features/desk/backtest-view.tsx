@@ -1,0 +1,218 @@
+import { useMemo, useState } from 'react'
+import { Pressable, Text, TextInput, View } from 'react-native'
+
+import data from '@/features/desk/data/backtest-all.json'
+import { DeskButton } from '@/features/desk/ui'
+
+/** One tested token, as scripts/backtest-summary.cjs writes it. */
+type Row = [symbol: string, mint: string, band: string, oneSwapPct: number, planPct: number | null, soldPct: number, quoted: number]
+type Band = (typeof data.bands)[number]
+
+const ROWS = data.rows as unknown as Row[]
+const PAGE = 40
+
+const usd0 = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`
+const count = (v: number) => v.toLocaleString('en-US')
+const loss = (v: number | null, dp = 1) => (v === null ? 'sold nothing' : `-${v.toFixed(dp)}%`)
+
+function runDate(iso: string) {
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/** Red past half the bag, amber past a tenth. */
+function lossColor(v: number) {
+  if (v >= 50) return 'text-[#F87171]'
+  if (v >= 10) return 'text-[#FBBF24]'
+  return 'text-[#EEF2FA]'
+}
+
+function Box({ children }: { children: React.ReactNode }) {
+  return <View className="gap-3 rounded-2xl bg-[#131C2E] px-4 py-4">{children}</View>
+}
+
+function BandRow({ band, head }: { band?: Band; head?: boolean }) {
+  const cell = head ? 'text-xs font-bold text-[#8D9BB5]' : 'text-sm text-[#EEF2FA]'
+  return (
+    <View className="flex-row items-center gap-2">
+      <Text className={`flex-[1.3] ${cell}`}>{head ? 'Market cap' : band!.band}</Text>
+      <Text className={`flex-1 text-right ${cell}`}>{head ? 'Tokens' : count(band!.tested)}</Text>
+      <Text className={`flex-1 text-right ${head ? cell : `text-sm ${lossColor(band!.medianOneSwapPct ?? 0)}`}`}>
+        {head ? 'One swap' : loss(band!.medianOneSwapPct)}
+      </Text>
+      <Text className={`flex-1 text-right ${cell}`}>{head ? 'Plan' : loss(band!.medianPlanPct, 2)}</Text>
+      <Text className={`flex-1 text-right ${cell}`}>{head ? 'Sold' : `${band!.medianPlanSoldPct ?? 0}%`}</Text>
+    </View>
+  )
+}
+
+function TokenRow({ row, onOpen }: { row: Row; onOpen: (mint: string) => void }) {
+  const [symbol, mint, band, oneSwap, plan, sold, quoted] = row
+  return (
+    <Pressable
+      accessibilityHint="Opens the token"
+      accessibilityRole="button"
+      className="flex-row items-center gap-3 border-t border-[#1E2A40] py-3"
+      onPress={() => onOpen(mint)}
+    >
+      <View className="flex-1 gap-0.5">
+        <Text className="text-base font-semibold text-[#EEF2FA]" numberOfLines={1}>
+          {symbol}
+        </Text>
+        <Text className="text-xs text-[#8D9BB5]">{band}</Text>
+      </View>
+      <View className="items-end gap-0.5">
+        <Text className={`text-base font-semibold ${lossColor(oneSwap)}`}>
+          One swap {loss(oneSwap)}
+          {quoted ? '' : '*'}
+        </Text>
+        <Text className="text-xs text-[#8D9BB5]">
+          Plan {loss(plan, 2)} · sold {sold}%
+        </Text>
+      </View>
+    </Pressable>
+  )
+}
+
+/**
+ * The run over every Solana token CoinGecko lists (pnpm results:all), bundled at build time by
+ * scripts/backtest-summary.cjs. No network call.
+ */
+export function BacktestView({ onOpen }: { onOpen: (mint: string) => void }) {
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<'worst' | 'cap'>('worst')
+  const [shown, setShown] = useState(PAGE)
+  const { counts, overall, params } = data
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const hit = q ? ROWS.filter(([symbol, mint]) => symbol.toLowerCase().includes(q) || mint.toLowerCase() === q) : ROWS
+    // The file is in market-cap order, largest first.
+    return sort === 'worst' ? [...hit].sort((a, b) => b[3] - a[3]) : hit
+  }, [query, sort])
+
+  return (
+    <View className="gap-4">
+      <View className="gap-2">
+        <Text className="text-2xl font-bold text-[#EEF2FA]">Backtest</Text>
+        <Text className="text-sm leading-5 text-[#8D9BB5]">
+          A {usd0(params.positionUsd)} exit replayed from {params.startDaysAgo} days ago on every Solana token CoinGecko
+          lists with trading volume and a week of price history. One swap sells it all at the start. The plan follows
+          Steward&apos;s rules: under {params.maxImpactBps / 100}% impact and {params.maxParticipationPct}% of each
+          hour&apos;s volume, for {params.deadlineHours} hours.
+        </Text>
+      </View>
+
+      <Box>
+        <View className="flex-row items-baseline gap-2">
+          <Text className="text-3xl font-semibold text-[#F87171]">
+            {count(overall.crushed)} of {count(overall.tested)}
+          </Text>
+          <Text className="text-sm text-[#8D9BB5]">tokens</Text>
+        </View>
+        <Text className="text-sm leading-5 text-[#EEF2FA]">
+          lost more than half of the {usd0(params.positionUsd)} in one swap.
+        </Text>
+        <View className="flex-row gap-3">
+          <View className="flex-1 gap-1 rounded-xl bg-[#0B1120] px-3 py-3">
+            <Text className="text-xs text-[#8D9BB5]">Median Exit cost, one swap</Text>
+            <Text className={`text-xl font-semibold ${lossColor(overall.medianOneSwapPct ?? 0)}`}>{loss(overall.medianOneSwapPct)}</Text>
+          </View>
+          <View className="flex-1 gap-1 rounded-xl bg-[#0B1120] px-3 py-3">
+            <Text className="text-xs text-[#8D9BB5]">Median Exit cost, plan</Text>
+            <Text className="text-xl font-semibold text-[#34D399]">{loss(overall.medianPlanPct, 2)}</Text>
+          </View>
+        </View>
+        <Text className="text-sm leading-5 text-[#8D9BB5]">
+          The plan&apos;s cost is on what it sold. By the deadline it had sold a median {overall.medianPlanSoldPct}% of the
+          bag. In a thin pool it holds the rest rather than sell at a loss, so a small token can take days to leave.
+        </Text>
+      </Box>
+
+      <Box>
+        <Text className="text-base font-semibold text-[#EEF2FA]">By market cap</Text>
+        <BandRow head />
+        {data.bands.map((band) => (
+          <BandRow band={band} key={band.band} />
+        ))}
+        <Text className="text-xs leading-5 text-[#8D9BB5]">
+          Medians. Sold is the share of the bag the plan sold by the deadline.
+        </Text>
+      </Box>
+
+      <Box>
+        <Text className="text-base font-semibold text-[#EEF2FA]">Against equal hourly slices</Text>
+        <Text className="text-sm leading-5 text-[#EEF2FA]">
+          Selling the same bag in {params.deadlineHours} equal hourly slices with no checks, and counting anything unsold
+          at the pool price at the deadline: the plan came out ahead in {count(overall.vsSlices.planAhead)}, the slices in{' '}
+          {count(overall.vsSlices.slicesAhead)}, and {count(overall.vsSlices.close)} were within 1%. Steward does not
+          promise a better price. It will not sell into a pool that cannot take the size.
+        </Text>
+      </Box>
+
+      <View className="gap-3">
+        <Text className="text-base font-semibold text-[#EEF2FA]">Every token tested</Text>
+        <TextInput
+          autoCapitalize="none"
+          autoCorrect={false}
+          className="rounded-xl bg-[#131C2E] px-4 py-3 text-base text-[#EEF2FA]"
+          onChangeText={(text) => {
+            setQuery(text)
+            setShown(PAGE)
+          }}
+          placeholder="Search by symbol or mint"
+          placeholderTextColor="#64748B"
+          value={query}
+        />
+        <View accessibilityRole="tablist" className="flex-row rounded-xl bg-[#131C2E] p-1">
+          {(
+            [
+              ['worst', 'Worst one swap'],
+              ['cap', 'Largest market cap'],
+            ] as const
+          ).map(([key, label]) => (
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: sort === key }}
+              className={`min-h-10 flex-1 items-center justify-center rounded-lg ${sort === key ? 'bg-[#2563EB]' : ''}`}
+              key={key}
+              onPress={() => {
+                setSort(key)
+                setShown(PAGE)
+              }}
+            >
+              <Text className={`text-sm font-semibold ${sort === key ? 'text-white' : 'text-[#8D9BB5]'}`}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <View>
+          {rows.slice(0, shown).map((row) => (
+            <TokenRow key={row[1]} onOpen={onOpen} row={row} />
+          ))}
+        </View>
+        {rows.length === 0 ? <Text className="text-sm text-[#8D9BB5]">No tested token matches.</Text> : null}
+        {rows.length > shown ? (
+          <DeskButton label={`Show more (${count(rows.length - shown)} left)`} onPress={() => setShown(shown + PAGE)} tone="ghost" />
+        ) : null}
+      </View>
+
+      <Box>
+        <Text className="text-base font-semibold text-[#EEF2FA]">What was left out</Text>
+        <Text className="text-sm leading-5 text-[#8D9BB5]">
+          {count(counts.listed)} Solana tokens listed. {count(counts.screenedOut)} had no trading volume or under a week of
+          price history. {count(counts.backtestSkipped)} had no usable pool or Jupiter route. {count(counts.tested)} were
+          tested.{counts.notRun > 0 ? ` ${count(counts.notRun)} were not reached in this run.` : ''}
+        </Text>
+        {data.skippedByReason.map(([reason, n]) => (
+          <Text className="text-xs leading-5 text-[#8D9BB5]" key={String(reason)}>
+            {count(Number(n))} · {String(reason)}
+          </Text>
+        ))}
+        <Text className="text-xs leading-5 text-[#8D9BB5]">
+          Run on {runDate(data.generatedAt)} with CoinGecko hourly candles, trades and pools. Price impact comes from
+          today&apos;s Jupiter quotes, scaled to each pool&apos;s depth at the start. * marks a loss estimated past
+          Jupiter&apos;s largest quote. These are estimates, not a promise of what a sale will bring.
+        </Text>
+      </Box>
+    </View>
+  )
+}
