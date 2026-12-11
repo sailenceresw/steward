@@ -43,6 +43,8 @@ export type MarketParts = {
   transferFee?: FeeRead;
   /** Whether StonkFun was asked about this coin: "stonkfun" when it launched it, "unavailable" when it did not answer. Missing when not asked. */
   launchCheck?: "stonkfun" | "none" | "unavailable";
+  /** Largest single trade in the main pool over the last hour, in USD. */
+  largestTradeH1Usd?: number | null;
 };
 
 /** The transfer tax a sale of this token pays, and whether its quotes already include it. Null for no tax. */
