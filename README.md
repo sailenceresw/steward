@@ -10,7 +10,7 @@ Steward is an exit desk for long-tail Solana tokens. For each token in a wallet 
 - **Demo video:** <link coming>
 - Built for the Long Tail hackathon (Coingecko x Superteam). The judged phone entry is the Seeker Mobile Apps track. Submission text: [docs/SUBMISSION.md](docs/SUBMISSION.md) · video script: [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md) · speaking script: [docs/DEMO.md](docs/DEMO.md)
 
-**Seeker APK:** [v0.1.4 arm64 release](https://github.com/sailenceresw/steward/releases/tag/v0.1.4) · [download app-release.apk](https://github.com/sailenceresw/steward/releases/download/v0.1.4/app-release.apk) (size TBD, arm64-v8a, debug-signed so a judge can install it). Devnet signs a memo per sale. Mainnet signs a Jupiter swap. The phone needs this API running, with `COINGECKO_API_KEY` set on the server.
+**Seeker APK:** [v0.1.3 arm64 release](https://github.com/sailenceresw/steward/releases/tag/v0.1.3) · [download app-release.apk](https://github.com/sailenceresw/steward/releases/download/v0.1.3/app-release.apk) (53 MB, arm64-v8a, debug-signed so a judge can install it). Devnet signs a memo per sale. Mainnet signs a Jupiter swap. The phone needs this API running, with `COINGECKO_API_KEY` set on the server.
 
 ![Sample book: CALM, THIN, and the mark on SLOW](docs/screenshots/seeker-book.png)
 
@@ -68,7 +68,7 @@ Jupiter Swap API v2 (`GET /swap/v2/order`) builds the mainnet transaction. The p
 - **Sign and send.** Each tranche uses Mobile Wallet Adapter `sign_and_send_transactions`. Judge mode builds a Memo with the template's kit signer. Mainnet mode passes the Jupiter transaction to `signAndSendTransactions`.
 - **Sign a message.** The Genesis perk asks the wallet to sign a one-time challenge. The proxy checks the signature, then reads Seeker Genesis Tokens on mainnet with `@solana-mobile/skr-genesis-token`. A devnet Fake Wallet does not hold one. The screen says so and keeps the shared budget.
 - **.skr.** `@solana-mobile/skr-domain` resolves the wallet's primary Seeker name from mainnet and shows it on the book.
-- **Camera.** `expo-camera` reads a mint QR.
+- **Camera.** `expo-camera` reads a wallet or mint QR.
 - **Notifications.** Arming an exit schedules a local notification with a **Sign exit** action. Tapping it opens that tranche and starts the wallet prompt. The proxy poll writes due and blocked alerts. Remote Expo push is optional.
 - **Devnet airdrop.** The Portfolio tab can request 1 SOL so the Fake Wallet can pay the memo fee.
 - **Sell ladder.** Each chunk uses the same sign-and-send path. Judge mode sends `Steward|judge|<symbol>|c<index>|<size>|paper`. Mainnet sends that chunk's Jupiter transaction. The user signs one chunk at a time.

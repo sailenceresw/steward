@@ -71,6 +71,11 @@ export function fetchBook(apiUrl: string, wallet: string, mode: 'judge' | 'live'
   return request<BookResponse>(`${apiUrl}/v1/book?${q}`)
 }
 
+/** Wallet or mint, decided on the server from the chain: a token mint account is a mint, anything else is a wallet. */
+export function resolveAddress(apiUrl: string, address: string) {
+  return request<{ address: string; kind: 'wallet' | 'mint' }>(`${apiUrl}/v1/resolve?${new URLSearchParams({ address })}`)
+}
+
 export function fetchToken(apiUrl: string, mint: string, wallet: string, mode: 'judge' | 'live', positionUsd = 2000) {
   const q = new URLSearchParams({ wallet, mode, positionUsd: String(positionUsd) })
   return request<TokenResponse>(`${apiUrl}/v1/tokens/${mint}?${q}`)

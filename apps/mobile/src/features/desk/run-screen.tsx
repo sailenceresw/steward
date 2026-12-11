@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { checkTranche, fetchRun, recordTranche } from '@/features/desk/api'
 import { bps, tokenAmount, usd, when } from '@/features/desk/format'
+import { pushHistory } from '@/features/desk/local-store'
 import { scheduleTrancheNotification } from '@/features/desk/notify'
 import { ReplayPanel } from '@/features/desk/replay-view'
 import { signTranche } from '@/features/desk/sign-tranche'
@@ -67,6 +68,24 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
         signAndSendTransactions: desk.signAndSendTransactions,
       })
       await recordTranche(desk.apiUrl, id, index, signature)
+      // History lists what this phone signed. Only Sell in chunks wrote to it, so a
+      // planned tranche that finalized on devnet still showed "Nothing signed yet".
+      const planned = run.data?.run
+      const tranche = planned?.tranches.find((item) => item.index === index)
+      pushHistory({
+        at: new Date().toISOString(),
+        chunkIndex: index,
+        chunks: planned?.tranches.length ?? null,
+        gainGbp: null,
+        id: signature,
+        mint: planned?.row.mint ?? '',
+        paper: checked.sign.kind === 'devnet-memo',
+        savedUsd: null,
+        signature,
+        symbol: planned?.row.symbol ?? 'TOKEN',
+        tokens: tranche?.sizeTokens ?? 0,
+        usd: tranche?.paperFillUsd ?? tranche?.expectedOutUsd ?? null,
+      })
       setNote(checked.sign.kind === 'devnet-memo' ? `Paper fill recorded. Devnet signature ${ellipsify(signature, 8)}.` : `Swap submitted. ${ellipsify(signature, 8)}.`)
       setTrail(null)
       await client.invalidateQueries({ queryKey: ['run', desk.apiUrl, id] })

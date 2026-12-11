@@ -21,7 +21,7 @@ export function LadderScreen() {
       <View className="gap-2">
         <Text className="text-3xl font-bold text-[#EEF2FA]">Exit ladder</Text>
         <Text className="text-base leading-6 text-[#8D9BB5]">
-          Quote rank is price impact alone. Exit rank also counts days to a clean sale and whether the biggest holders are already selling. ▼ means the bag is harder to exit than the quote says.
+          Rank #1 is the hardest bag to sell. Quote rank is price impact alone. Exit rank also counts days to a clean sale and whether the biggest holders are already selling. ▼ means the bag is harder to exit than the quote says.
         </Text>
       </View>
       {book.data ? <ModeBanner label={book.data.label} /> : null}

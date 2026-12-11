@@ -2,9 +2,10 @@ import type { Address } from '@solana/kit'
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native'
 import { ClusterUiSelect } from '@/features/cluster/ui/cluster-ui-select'
 import { fetchBook, requestDevnetDrip } from '@/features/desk/api'
+import { SAMPLE_WALLET, useOpenAddress } from '@/features/desk/lookup'
 import { airdropDevnetSol } from '@/features/desk/sign-tranche'
 import { Attribution, DeskButton, ModeBanner, RowCard } from '@/features/desk/ui'
 import type { UnpricedHolding } from '@/features/desk/types'
@@ -15,7 +16,7 @@ import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-bu
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { tokenAmount } from '@/features/desk/format'
 
-function UnpricedCard({ row, onPress }: { row: UnpricedHolding; onPress: () => void }) {
+export function UnpricedCard({ row, onPress }: { row: UnpricedHolding; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" className="gap-1 rounded-2xl border border-[#2A3852] bg-[#131C2E] px-4 py-4" onPress={onPress}>
       <Text className="text-lg font-bold text-[#EEF2FA]">{row.symbol}</Text>
@@ -45,6 +46,8 @@ export function BookScreen() {
   const router = useRouter()
   const [airdropNote, setAirdropNote] = useState<string | null>(null)
   const [airdropBusy, setAirdropBusy] = useState(false)
+  const [pasted, setPasted] = useState('')
+  const lookup = useOpenAddress('That is not a Solana wallet or token address.')
   const book = useQuery({
     enabled: !!desk.account,
     queryFn: () => fetchBook(desk.apiUrl, desk.account!.address, desk.mode, desk.cluster),
@@ -120,6 +123,23 @@ export function BookScreen() {
           <WalletUiConnectButton connect={desk.connect} size="lg">
             Connect wallet
           </WalletUiConnectButton>
+          <View className="gap-3 rounded-2xl bg-[#131C2E] px-4 py-4">
+            <Text className="text-base font-semibold text-[#EEF2FA]">Or look at any wallet first</Text>
+            <Text className="text-sm leading-5 text-[#8D9BB5]">Read-only. Steward shows every token, what it would really sell for, and the days to exit. Signing still needs a connected wallet.</Text>
+            <TextInput
+              autoCapitalize="none"
+              autoCorrect={false}
+              className="rounded-xl bg-[#0B1120] px-4 py-3 text-base text-[#EEF2FA]"
+              onChangeText={setPasted}
+              onSubmitEditing={() => void lookup.open(pasted)}
+              placeholder="Paste a wallet address"
+              placeholderTextColor="#64748B"
+              value={pasted}
+            />
+            <DeskButton disabled={lookup.busy || !pasted.trim()} label={lookup.busy ? 'Looking up…' : 'Look up'} onPress={() => void lookup.open(pasted)} />
+            {SAMPLE_WALLET ? <DeskButton disabled={lookup.busy} label="Try sample wallet" onPress={() => void lookup.open(SAMPLE_WALLET)} tone="ghost" /> : null}
+            {lookup.error ? <Text className="text-sm leading-5 text-[#F87171]">{lookup.error}</Text> : null}
+          </View>
         </View>
       )}
       {desk.account && desk.cluster === 'devnet' ? (

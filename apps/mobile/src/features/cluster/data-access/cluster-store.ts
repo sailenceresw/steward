@@ -1,10 +1,5 @@
 import { atom, computed } from 'nanostores'
-import {
-  createSolanaDevnet,
-  createSolanaLocalnet,
-  createSolanaMainnet,
-  createSolanaTestnet,
-} from '@wallet-ui/react-native-kit'
+import { createSolanaDevnet, createSolanaMainnet } from '@wallet-ui/react-native-kit'
 import type { SolanaClusterId } from '@wallet-ui/react-native-kit'
 
 import type { SyncCache } from '@/features/cluster/data-access/sync-cache'
@@ -37,21 +32,15 @@ interface StoredClusterState {
 
 const DEFAULT_CLUSTER_ID = 'solana:devnet' as SolanaClusterId
 
+// Steward runs on devnet (judge mode) and mainnet (live) only. The template's Testnet and
+// Localhost entries are gone: the desk reads any non-mainnet cluster as devnet, so a phone
+// left on Testnet showed devnet holdings but checked fees and signed against testnet,
+// where the wallet held 0 SOL. A stored Testnet or Localhost choice falls back to Devnet.
 export const DEFAULT_CLUSTERS = [
   {
     id: 'solana:devnet' as SolanaClusterId,
     label: 'Devnet',
     url: 'https://api.devnet.solana.com',
-  },
-  {
-    id: 'solana:testnet' as SolanaClusterId,
-    label: 'Testnet',
-    url: 'https://api.testnet.solana.com',
-  },
-  {
-    id: 'solana:localnet' as SolanaClusterId,
-    label: 'Localhost',
-    url: '',
   },
   {
     id: 'solana:mainnet' as SolanaClusterId,
@@ -85,12 +74,8 @@ function createSolanaCluster(cluster: AppCluster) {
   switch (cluster.id) {
     case 'solana:devnet':
       return createSolanaDevnet({ label: cluster.label, url: cluster.url })
-    case 'solana:localnet':
-      return createSolanaLocalnet({ label: cluster.label, url: cluster.url })
     case 'solana:mainnet':
       return createSolanaMainnet({ label: cluster.label, url: cluster.url })
-    case 'solana:testnet':
-      return createSolanaTestnet({ label: cluster.label, url: cluster.url })
     default:
       return null
   }

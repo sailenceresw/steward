@@ -113,4 +113,3 @@ export function taxRow<R extends { balanceTokens: number; quotedUsd: number; rea
   const realisableUsd = taxed.realisableUsd;
   return { ...row, realisableUsd, haircutBps: haircutBps(row.quotedUsd, realisableUsd), transferTaxBps: tax.bps, transferTaxUsd: taxed.taxUsd };
 }
-
