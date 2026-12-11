@@ -8,7 +8,7 @@ import type { Env } from "./env";
 import { jupiterQuotes, jupiterSwap } from "./jupiter";
 import { assembleRow, fixtureCatalog, fixtureRows, hourlyForPlan, PAPER_BOOK, quotesFor, rankRows, saleTax, type MarketParts } from "./market";
 import { addressFromText, resolveAddress } from "./resolve";
-import { appendEvent, mapPoolTrades, phoneReplay, planPayload, scoreFill, type Score } from "./replay";
+import { appendEvent, mapPoolTrades, phoneReplay, planPayload, runFills, scoreFill, type Score } from "./replay";
 import { StonkFun, withStonkLaunch } from "./stonkfun";
 import { TransferFees } from "./tax";
 import { type RunRecord, type Store, type TrancheState } from "./store";
@@ -833,6 +833,12 @@ export function createApp(deps: AppDeps) {
       if (req.method === "GET" && url.pathname === "/v1/runs") {
         const wallet = requireWallet(billed.wallet);
         return json({ attribution: ATTRIBUTION, runs: deps.store.read().runs.filter((r) => r.wallet === wallet).map(publicRun) });
+      }
+      const fillsPath = url.pathname.match(/^\/v1\/runs\/([^/]+)\/fills$/);
+      if (req.method === "GET" && fillsPath) {
+        const run = deps.store.read().runs.find((r) => r.id === fillsPath[1]);
+        if (!run) return fail(404, "No exit with that id");
+        return json({ attribution: ATTRIBUTION, runId: run.id, symbol: run.row.symbol, ...runFills(run) });
       }
       const replay = url.pathname.match(/^\/v1\/runs\/([^/]+)\/replay$/);
       if (req.method === "GET" && replay) {
