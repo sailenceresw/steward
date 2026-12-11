@@ -1,6 +1,9 @@
 # Steward
 
-Steward is an exit desk for long-tail Solana tokens. For each token in a wallet it shows what the position would really sell for, how many days a clean exit takes, and whether the biggest holders are already selling. Then it plans the exit in tranches, runs each tranche through eight checks, and scores every fill against the market price in the same minute.
+**Know when to get out.**
+Know what you can really sell. Then sell it safely.
+
+Steward is the exit desk for Solana long-tail tokens. It shows your Exit cost, plans the exit in safe tranches, and buzzes your phone when each one is due to sign. For each token in a wallet it puts what the wallet says next to what one swap would really cash out, how many days a clean exit takes, and whether the biggest holders are already selling. Each tranche runs through eight checks, your wallet signs every sale, and every fill is scored against the market price in the same minute.
 
 **The result in one paragraph.** We replayed the last week for 14 long-tail Solana tokens. Selling a $10,000 bag in one swap would have lost more than half of it in 6 of them: a median loss of 82%, and 100% at worst. (In two of those pools Jupiter would not quote the full size, so the backtest extrapolates from its largest quote and caps the loss at the whole bag: read it as "the pool could not take this sale".) In those six pools Steward's plan would not sell past its 2% impact cap, and the report said up front how many days a clean exit needed. We also ran Naive DCA: the same bag sold in equal hourly slices to the deadline, whatever the volume or impact. In the five pools where the plan sold the whole bag, the two landed close, from Naive DCA 2.0% ahead to Steward 0.3% ahead, because small slices pay less impact. Across all 14 tokens Steward came out ahead in 6, Naive DCA in 4, and 4 landed within 1%. All six of Steward's wins came from tokens its caps held back while the price ended higher, so they reflect that week's prices as much as the plan. Steward doesn't promise a better price. It stops you selling into a pool that can't take the size, and tells you so before you try. (Figures from `apps/web/data/results.json`, generated 6 December 2026; rerun with `pnpm results --same-tokens`.)
 
@@ -12,13 +15,30 @@ Steward is an exit desk for long-tail Solana tokens. For each token in a wallet 
 
 **Seeker APK:** [v0.1.3 arm64 release](https://github.com/sailenceresw/steward/releases/tag/v0.1.3) · [download app-release.apk](https://github.com/sailenceresw/steward/releases/download/v0.1.3/app-release.apk) (53 MB, arm64-v8a, debug-signed so a judge can install it). Devnet signs a memo per sale. Mainnet signs a Jupiter swap. The phone needs this API running, with `COINGECKO_API_KEY` set on the server.
 
-![Sample book: CALM, THIN, and the mark on SLOW](docs/screenshots/seeker-book.png)
+**On the phone.** Five tabs: Portfolio, Markets, Watchlist, Alerts and History, with Settings behind the gear. The loop:
 
-![THIN: the pool is being drained](docs/screenshots/seeker-token.png)
+1. **Portfolio** shows Wallet says, Cash out and Exit cost for the whole wallet, and splits the Exit cost by cause: price impact, transfer tax, no route, and sales the guards would hold right now. Each row carries risk chips (mint authority, freeze authority, honeypot), and a row whose Exit cost is over 0.5% gets its own **Plan exit**. Long-press any figure to see the CoinGecko, Jupiter or Solana RPC request it came from.
+2. **Plan exit** turns a sentence such as "sell all within 2 hours, never lose more than 2% to impact" into tranches sized to the pool.
+3. The phone **buzzes** when a tranche is due. **Sign exit** on the notification opens that tranche, runs the eight checks, and asks the wallet to sign. Nothing sells without your signature.
+4. The **run screen** shows the next sale, each fill against the market, a **Replay** of the run and a **Desk log** of every check. **Share** sends the plan as an image: the Exit cost of one swap next to the Exit cost of the plan.
 
-![Notification: THIN alert explains the drain](docs/screenshots/seeker-notification.png)
+**Seeker features.** Mobile Wallet Adapter for every connect and signature, so on a Seeker the wallet keeps its keys in Seed Vault and Steward never sees one. The Seeker Genesis Token perk: holders skip the shared daily CoinGecko budget after a signed check. The wallet's `.skr` name on Portfolio. Local notifications with a **Sign exit** action, on the minute when Android allows exact alarms. A camera QR scan for a wallet or a mint.
 
-![Sell ladder and the UK capital-gains line](docs/screenshots/seeker-sell.png)
+Tested on a Redmi Note 10 Pro, a standard Android phone. Seeker testing comes as soon as we have the device.
+
+<p>
+  <img src="docs/screenshots/seeker-portfolio.png" width="240" alt="Portfolio: Wallet says, Cash out and Exit cost for the wallet, split by cause" />
+  <img src="docs/screenshots/seeker-portfolio-rows.png" width="240" alt="A Portfolio row with risk chips and its own Plan exit" />
+  <img src="docs/screenshots/seeker-plan.png" width="240" alt="Plan: a sentence becomes two tranches" />
+</p>
+<p>
+  <img src="docs/screenshots/seeker-run.png" width="240" alt="Run: the next sale, and Steward will buzz you then" />
+  <img src="docs/screenshots/seeker-share.png" width="240" alt="Share: the Exit cost of one swap next to the plan" />
+  <img src="docs/screenshots/seeker-desk-log.png" width="240" alt="Desk log: the rule, the mandate, the plan and each tranche" />
+</p>
+<p>
+  <img src="docs/screenshots/seeker-notification.png" width="480" alt="The buzz: Bonk tranche 1 is due, with a Sign exit action" />
+</p>
 
 ## Run the backend
 
@@ -30,7 +50,7 @@ npm ci --prefix apps/api
 npm start --prefix apps/api
 ```
 
-The process listens on `0.0.0.0` and `PORT` (8787 locally, Render's port in production). Without a key, `GET /health` returns `{ "ok": true }` and the sample book still loads. A historical price returns 503 and names `COINGECKO_API_KEY`. On Render the JSON store is `/tmp/steward-pocket.json`. A missing or unreadable file starts an empty store instead of crashing. Runs and alerts kept only in that file reset when the free instance restarts or sleeps.
+The process listens on `0.0.0.0` and `PORT` (8787 locally, Render's port in production). Without a key, `GET /health` returns `{ "ok": true }` and the sample portfolio still loads. A historical price returns 503 and names `COINGECKO_API_KEY`. On Render the JSON store is `/tmp/steward-pocket.json`. A missing or unreadable file starts an empty store instead of crashing. Runs and alerts kept only in that file reset when the free instance restarts or sleeps.
 
 The service is already deployed from `cursor/render-deploy-4914`. `COINGECKO_API_KEY` is set in the Render dashboard only. Do not commit it. A demo key also needs `COINGECKO_API_BASE=https://api.coingecko.com/api/v3` and `COINGECKO_KEY_HEADER=x-cg-demo-api-key` on that service. `JUPITER_API_KEY` and `EXPO_ACCESS_TOKEN` can stay empty. Release builds bake in `EXPO_PUBLIC_STEWARD_API_URL=https://steward-api-avmj.onrender.com`. Local dev leaves that unset and uses `http://10.0.2.2:8787`. The phone's Settings screen can still override the URL. A free Render instance sleeps; the app waits up to 70 seconds and shows **Waking up the server…**. A GitHub Action asks to ping `/health` every 10 minutes, but GitHub ran it only about every 12 hours between 8 and 10 Dec 2026, so it is a backup only. For judging week, point an external pinger such as UptimeRobot or cron-job.org at `https://steward-api-avmj.onrender.com/health` every 5 minutes, or move the service to a paid Render instance, which does not sleep.
 
@@ -55,7 +75,7 @@ The logo files are the brand-kit originals. They are not redrawn.
 | `/onchain/networks/solana/tokens/{mint}/top_holders` | Holder race. |
 | `/onchain/networks/solana/pools/{pool}/trades/range` | Whether those holders bought or sold in the last day. |
 | `/onchain/networks/solana/pools/{pool}/liquidity_events` | LP-pull guard. Net removal over 15% of depth blocks the tranche. |
-| `/onchain/wallets/{address}/balances?networks=solana` | Mainnet wallet book, when judge mode is off. |
+| `/onchain/wallets/{address}/balances?networks=solana` | Mainnet Portfolio, when judge mode is off. |
 | `/coins/{id}/history?date=` | Optional cost basis: the USD price on a date the user picks. Cached for a day. |
 | `GET /v1/watch` | Up to 12 pins. Pool, price, and liquidity-event responses are cached for 15 minutes so a background check inside that window does not call CoinGecko again. The row includes the net percent of depth removed, which is what a liquidity alert explains. |
 
@@ -67,7 +87,7 @@ Jupiter Swap API v2 (`GET /swap/v2/order`) builds the mainnet transaction. The p
 - **Connect.** `useMobileWallet().connect()`. The wallet sees the app as Steward. Solana Mobile lists Phantom and Solflare as Mobile Wallet Adapter wallets. MetaMask Mobile can do Solana through MetaMask Connect, and on a phone that path is mainnet-only. It is not an MWA wallet, so Steward does not add a separate MetaMask button. The MetaMask agent CLI does not drive this Android flow.
 - **Sign and send.** Each tranche uses Mobile Wallet Adapter `sign_and_send_transactions`. Judge mode builds a Memo with the template's kit signer. Mainnet mode passes the Jupiter transaction to `signAndSendTransactions`.
 - **Sign a message.** The Genesis perk asks the wallet to sign a one-time challenge. The proxy checks the signature, then reads Seeker Genesis Tokens on mainnet with `@solana-mobile/skr-genesis-token`. A devnet Fake Wallet does not hold one. The screen says so and keeps the shared budget.
-- **.skr.** `@solana-mobile/skr-domain` resolves the wallet's primary Seeker name from mainnet and shows it on the book.
+- **.skr.** `@solana-mobile/skr-domain` resolves the wallet's primary Seeker name from mainnet and shows it on Portfolio.
 - **Camera.** `expo-camera` reads a wallet or mint QR.
 - **Notifications.** Arming an exit schedules a local notification with a **Sign exit** action. Tapping it opens that tranche and starts the wallet prompt. The proxy poll writes due and blocked alerts. The run screen leads with the next sale: its time, its size, and "Steward will buzz you then." Arming any exit asks for notification permission, and the card says so if notifications are off. Remote Expo push is optional.
 - **Devnet airdrop.** The Portfolio tab can request 1 SOL so the Fake Wallet can pay the memo fee.
@@ -109,6 +129,16 @@ Each figure is what the $10,000 bag was worth at the deadline as a share of its 
 How the backtest works: prices come from Coingecko hourly candles and pool trades; impact comes from today's Jupiter quote curve, scaled by past pool depth where Coingecko has liquidity events and assumed constant where it does not. The model charges Naive DCA nothing extra for a slice that is most of a quiet hour's trading, which flatters it in thin hours. The full method is on the Method page and in `packages/core/src/backtest.ts`.
 
 ## For judges: three minutes
+
+### On the phone
+
+1. Install the APK, connect a wallet with Mobile Wallet Adapter on devnet, and leave judge mode on. The welcome screen opens on "Know when to get out."
+2. Portfolio: read Wallet says, Cash out and Exit cost, then tap a cause in the breakdown to see the tokens behind it.
+3. Press **Plan exit**, keep the example rule, press **Read the rule**, then **Share** to see the receipt and **Arm this exit**.
+4. When the phone buzzes, tap **Sign exit**. The checks run first; on devnet the wallet signs a memo and the fill is paper. Open the **Desk log** tab to see every check.
+5. Settings has **How it works**, the backtest card, and the Seeker Genesis perk.
+
+### On the web desk
 
 1. Open the demo and press **Open a sample report**. It loads instantly from the event log.
 2. Read the **exit ladder**: every token with its rank by Jupiter impact alone next to its Steward rank. A ▼ marks a token that is harder to sell than its quote says.
