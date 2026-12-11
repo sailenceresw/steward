@@ -218,3 +218,21 @@ export type ReplayView = {
   stages: Array<{ id: ReplayStageId; name: string; does: string }>
   steps: ReplayStep[]
 }
+
+/** One signed tranche's fill against the pool. Negative bps is worse than the market. */
+export type FillScoreView = {
+  trancheIndex: number
+  at: string
+  paper: boolean
+  usdReceived: number
+  fillPriceUsd: number
+  marketPriceUsd: number | null
+  bps: number | null
+  exTaxBps: number | null
+  tradeCount: number
+  windowSeconds: number | null
+  note: string | null
+  signature: string | null
+}
+
+export type FillSummaryView = { fills: FillScoreView[]; averageBps: number | null; scored: number }

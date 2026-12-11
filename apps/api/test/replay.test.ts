@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import type { FetchLike } from "../src/coingecko";
 import { readEnv } from "../src/env";
-import { scoreFill } from "../src/replay";
+import { runFills, scoreFill } from "../src/replay";
 import { memoryStore } from "../src/store";
 
 const CALM = "CalmMint111111111111111111111111111111111";
@@ -139,5 +139,46 @@ describe("scoring a fill against the pool", () => {
       throw new Error("429");
     });
     expect(down.note).toBe("CoinGecko did not return the pool's trades, so this fill has no score");
+  });
+});
+
+describe("fill scores for the phone", () => {
+  it("lists each fill with its score or the reason it has none, through the route", async () => {
+    const s = setup();
+    const run = await s.create("sell all within 6 hours");
+    s.store.update((db) => {
+      for (const t of db.runs.find((r) => r.id === run.id)!.tranches) t.at = "2026-12-10T12:00:00.000Z";
+    });
+    await s.post(`/v1/runs/${run.id}/tranches/0/check`, {});
+    await s.post(`/v1/runs/${run.id}/tranches/0/record`, { signature: SIGNATURE });
+    const body = await (await s.get(`/v1/runs/${run.id}/fills`)).json();
+    expect(body.fills).toHaveLength(1);
+    // Sample data has no pool trades, so the fill says why it has no score instead of inventing one.
+    expect(body.fills[0]).toMatchObject({ trancheIndex: 0, paper: true, bps: null, marketPriceUsd: null, signature: SIGNATURE });
+    expect(body.fills[0].note).toMatch(/no score/);
+    expect(body.averageBps).toBeNull();
+    expect((await s.get(`/v1/runs/nope/fills`)).status).toBe(404);
+  });
+
+  it("averages the scored fills by dollars, ex tax, and leaves unscored ones out", () => {
+    const fill = (trancheIndex: number, usdReceived: number, benchmark: unknown) => ({
+      id: String(trancheIndex),
+      run_id: "r",
+      type: "fill_recorded" as const,
+      created_at: "2026-12-10T12:00:00.000Z",
+      payload: { trancheIndex, mode: "live", usdReceived, fillPriceUsd: 1, benchmark, scoreNote: benchmark ? null : "No other trades", signature: null },
+    });
+    const run = {
+      events: [
+        fill(1, 300, { bps: -40, exTaxBps: -40, fillPriceUsd: 0.996, vwapUsd: 1, tradeCount: 9, windowSeconds: 120 }),
+        fill(0, 100, { bps: -400, exTaxBps: -100, taxBps: 300, fillPriceUsd: 0.96, vwapUsd: 1, tradeCount: 4, windowSeconds: 900 }),
+        fill(2, 500, null),
+      ],
+    } as unknown as Parameters<typeof runFills>[0];
+    const out = runFills(run);
+    expect(out.fills.map((f) => f.trancheIndex)).toEqual([0, 1, 2]);
+    expect(out.scored).toBe(2);
+    expect(out.averageBps).toBeCloseTo((-100 * 100 + -40 * 300) / 400);
+    expect(out.fills[2]).toMatchObject({ bps: null, note: "No other trades" });
   });
 });
