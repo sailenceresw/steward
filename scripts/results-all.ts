@@ -2,8 +2,8 @@
 // and parameters as `pnpm results`, and writes apps/web/data/results-all.json and a CSV.
 // results.json and the web Results page are not touched.
 //
-// Usage: pnpm results:all [--max-calls 30000] [--rpm 300] [--limit N] [--usd 10000] [--days 7] [--hours 72]
-//                         [--screen-only] [--key-expires 2026-12-31]
+// Usage: pnpm results:all [--max-calls 30000] [--rpm 300] [--concurrency 4] [--limit N] [--usd 10000] [--days 7]
+//                         [--hours 72] [--screen-only] [--key-expires 2026-12-31]
 //
 // Step 1 lists Solana mints from /coins/list?include_platform=true and reads /coins/markets for
 // 250 coins a call. Step 2 runs the backtest on the coins that pass, largest market cap first.
@@ -11,8 +11,11 @@
 // It stays under --rpm CoinGecko calls a minute so the live phone API keeps headroom, and stops
 // cleanly at --max-calls or on Ctrl-C. Every token's raw responses go to
 // data/backtest-cache/<mint>.json (git-ignored), so a stopped run continues where it left off and
-// nothing is fetched twice. The key is read from .env and never printed.
+// nothing is fetched twice. --concurrency tokens run at once so their calls overlap; both rate
+// limits are shared, so this only changes how close the run gets to them. The key is read from
+// .env and never printed.
 import "./_env";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { getAdapters, RateLimiter } from "@steward/adapters";
@@ -37,6 +40,7 @@ const args = process.argv.slice(2);
 const val = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
 const maxCalls = Number(val("--max-calls")) || 30_000;
 const rpm = Math.min(Number(val("--rpm")) || 300, 300);
+const concurrency = Math.max(1, Math.min(Number(val("--concurrency")) || 4, 8));
 const limit = Number(val("--limit")) || Infinity;
 const usd = Number(val("--usd")) || 10_000;
 const days = Number(val("--days")) || 7;
@@ -61,10 +65,12 @@ const budget = new CallBudget(maxCalls);
 Object.assign(cg, { limiter: new RateLimiter(rpm, 60_000) });
 
 const realGet = cg.get.bind(cg);
-let current: TokenCache | null = null;
+/** The cache of the token whose backtest made the call. Several tokens run at once. */
+const tokenStore = new AsyncLocalStorage<TokenCache>();
 /** Every CoinGecko call goes through here: the token's disk cache first, then the budget. */
 async function counted<T>(endpoint: string, params: Record<string, string | number | undefined>, ttlMs: number): Promise<{ json: T; source: any }> {
   const key = `${endpoint}?${new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]) as [string, string][]).toString()}`;
+  const current = tokenStore.getStore();
   if (current && key in current.raw) return current.raw[key] as { json: T; source: any };
   budget.check();
   const before = cg.calls;
@@ -78,6 +84,7 @@ cg.get = counted as typeof cg.get;
 const realQuote = a.jupiter.quoteSell.bind(a.jupiter);
 a.jupiter.quoteSell = (async (mint: string, tokens: number, decimals: number, label?: string) => {
   const key = `${mint}:${tokens}:${decimals}`;
+  const current = tokenStore.getStore();
   if (current && key in current.jup) return current.jup[key] as Awaited<ReturnType<typeof realQuote>>;
   const q = await realQuote(mint, tokens, decimals, label);
   if (current) current.jup[key] = q;
@@ -88,7 +95,7 @@ let stopping = false;
 process.on("SIGINT", () => {
   if (stopping) process.exit(130);
   stopping = true;
-  console.log("\nStopping after this token. Press Ctrl-C again to quit now.");
+  console.log("\nStopping after the tokens in progress. Press Ctrl-C again to quit now.");
 });
 
 const cacheFile = (mint: string) => path.join(CACHE, `${mint}.json`);
@@ -185,39 +192,53 @@ await checkKey();
 const generatedAt = new Date().toISOString();
 const { listed, targets, skipped } = await screen();
 const queue = targets.slice(0, limit);
-console.log(`Screen: ${listed} listed, ${targets.length} pass, ${skipped.length} skipped. Backtesting ${queue.length}, at most ${rpm} CoinGecko calls a minute, stop at ${maxCalls} calls.`);
+console.log(`Screen: ${listed} listed, ${targets.length} pass, ${skipped.length} skipped. Backtesting ${queue.length}, ${concurrency} at a time, at most ${rpm} CoinGecko calls a minute, stop at ${maxCalls} calls.`);
 if (screenOnly) process.exit(0);
 
-const rows: AllRow[] = [];
+// Kept by queue position, so the output order does not depend on which token finished first.
+const results: Array<{ row?: AllRow; skip?: AllSkip } | undefined> = new Array(queue.length);
+let next = 0;
 let done = 0;
-for (const t of queue) {
-  if (stopping) break;
-  const cached = loadToken(t.mint);
-  if (cached.row) rows.push(cached.row);
-  else if (cached.skip) skipped.push(cached.skip);
-  else {
-    current = cached;
-    try {
-      const r = await runBacktest({ mint: t.mint, positionUsd: usd, startDaysAgo: days, deadlineHours: hours });
-      cached.row = toRow(t, r);
-      rows.push(cached.row);
-      console.log(`${t.symbol.padEnd(12)} ${t.band.padEnd(10)} one swap -${cached.row.oneSwapExitCostPct.toFixed(1)}%, plan ${cached.row.planExitCostPct === null ? "sold nothing" : `-${cached.row.planExitCostPct.toFixed(2)}%`}`);
-    } catch (e) {
-      if (e instanceof BudgetSpent) {
-        saveToken(t.mint, cached);
-        console.log(`Reached --max-calls ${maxCalls}.`);
-        current = null;
-        break;
-      }
-      cached.skip = { mint: t.mint, symbol: t.symbol, band: t.band, step: "backtest", reason: (e as Error).message };
-      skipped.push(cached.skip);
-      console.log(`${t.symbol.padEnd(12)} skipped: ${cached.skip.reason}`);
-    }
-    saveToken(t.mint, cached);
-    current = null;
-  }
-  done++;
-  if (done % 25 === 0) write(listed, rows, skipped, queue.length - done, generatedAt);
+let budgetReached = false;
+
+function flush() {
+  const finished = results.filter((r) => r !== undefined);
+  const rows = finished.flatMap((r) => (r.row ? [r.row] : []));
+  const backtestSkips = finished.flatMap((r) => (r.skip ? [r.skip] : []));
+  write(listed, rows, [...skipped, ...backtestSkips], queue.length - done, generatedAt);
+  return { rows: rows.length, skipped: skipped.length + backtestSkips.length };
 }
-write(listed, rows, skipped, queue.length - done, generatedAt);
-console.log(`Done ${done} of ${queue.length}: ${rows.length} tested, ${skipped.length} skipped (screen and backtest), ${queue.length - done} not run. ${budget.spent} CoinGecko calls. Wrote ${OUT_JSON} and ${OUT_CSV}.`);
+
+async function worker() {
+  while (!stopping && !budgetReached) {
+    const i = next++;
+    if (i >= queue.length) return;
+    const t = queue[i];
+    const cached = loadToken(t.mint);
+    if (!cached.row && !cached.skip) {
+      try {
+        const r = await tokenStore.run(cached, () => runBacktest({ mint: t.mint, positionUsd: usd, startDaysAgo: days, deadlineHours: hours }));
+        cached.row = toRow(t, r);
+        console.log(`${t.symbol.padEnd(12)} ${t.band.padEnd(10)} one swap -${cached.row.oneSwapExitCostPct.toFixed(1)}%, plan ${cached.row.planExitCostPct === null ? "sold nothing" : `-${cached.row.planExitCostPct.toFixed(2)}%`}`);
+      } catch (e) {
+        if (e instanceof BudgetSpent) {
+          // Keep what this token fetched so the next run does not pay for it again.
+          saveToken(t.mint, cached);
+          if (!budgetReached) console.log(`Reached --max-calls ${maxCalls}.`);
+          budgetReached = true;
+          return;
+        }
+        cached.skip = { mint: t.mint, symbol: t.symbol, band: t.band, step: "backtest", reason: (e as Error).message };
+        console.log(`${t.symbol.padEnd(12)} skipped: ${cached.skip.reason}`);
+      }
+      saveToken(t.mint, cached);
+    }
+    results[i] = { row: cached.row, skip: cached.skip };
+    done++;
+    if (done % 25 === 0) flush();
+  }
+}
+
+await Promise.all(Array.from({ length: concurrency }, () => worker()));
+const totals = flush();
+console.log(`Done ${done} of ${queue.length}: ${totals.rows} tested, ${totals.skipped} skipped (screen and backtest), ${queue.length - done} not run. ${budget.spent} CoinGecko calls. Wrote ${OUT_JSON} and ${OUT_CSV}.`);
