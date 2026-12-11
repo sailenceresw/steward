@@ -7,6 +7,7 @@ import { pushHistory } from '@/features/desk/local-store'
 import { scheduleTrancheNotification } from '@/features/desk/notify'
 import { ReplayPanel } from '@/features/desk/replay-view'
 import { signTranche } from '@/features/desk/sign-tranche'
+import { Sourced } from '@/features/desk/source-sheet'
 import { Attribution, DeskButton, GuardList, ModeBanner } from '@/features/desk/ui'
 import { WatchCard } from '@/features/desk/trigger-view'
 import { useDesk } from '@/features/desk/use-desk'
@@ -130,10 +131,12 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
             }
           />
           <Text className="text-2xl font-bold text-[#EEF2FA]">{data.row.symbol}</Text>
-          <Text className="text-sm leading-5 text-[#8D9BB5]">
-            Wallet says {usd(data.row.quotedUsd)} · cash out {usd(data.row.realisableUsd)}.{' '}
-            {data.watch && !data.watch.firedAt ? 'Watch ends' : 'Deadline'} {when(data.deadline)}.
-          </Text>
+          <Sourced label="Cash out when planned" source={data.row.sources?.cashOut}>
+            <Text className="text-sm leading-5 text-[#8D9BB5]">
+              Wallet says {usd(data.row.quotedUsd)} · cash out {usd(data.row.realisableUsd)}.{' '}
+              {data.watch && !data.watch.firedAt ? 'Watch ends' : 'Deadline'} {when(data.deadline)}.
+            </Text>
+          </Sourced>
           <View accessibilityRole="tablist" className="flex-row gap-2">
             {(['run', 'replay'] as const).map((tab) => (
               <Pressable
@@ -160,9 +163,11 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
               <Text className="text-base font-bold text-[#EEF2FA]">
                 Tranche {tranche.index + 1} · {tranche.status}
               </Text>
-              <Text className="text-sm text-[#8D9BB5]">
-                {when(tranche.at)} · {tokenAmount(tranche.sizeTokens)} tokens · {usd(tranche.expectedOutUsd)} · impact {bps(tranche.expectedImpactBps)}
-              </Text>
+              <Sourced label={`Tranche ${tranche.index + 1} expected out`} source={data.row.sources?.cashOut}>
+                <Text className="text-sm text-[#8D9BB5]">
+                  {when(tranche.at)} · {tokenAmount(tranche.sizeTokens)} tokens · {usd(tranche.expectedOutUsd)} · impact {bps(tranche.expectedImpactBps)}
+                </Text>
+              </Sourced>
               {tranche.paper && tranche.paperFillUsd !== undefined ? (
                 <Text className="text-sm text-[#5B9BFF]">Paper fill {usd(tranche.paperFillUsd)}. Not a swap.</Text>
               ) : null}
