@@ -52,16 +52,7 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
           setNote('Holder alarm. Acknowledge it to run the checks again, or leave the tranche unsigned.')
         } else {
           await scheduleTrancheNotification('Tranche blocked', checked.outcome.reason, new Date().toISOString(), id, false).catch(() => undefined)
-          // A tranche is sized for the hour it is planned in. Signed early, the volume check
-          // measures it against the current, often quieter, hour. Say so instead of leaving
-          // a bare block that reads like the plan was wrong.
-          const tranche = run.data?.run.tranches.find((item) => item.index === index)
-          const early = checked.outcome.guard === 'participationCap' && tranche && Date.parse(tranche.at) > Date.now()
-          setNote(
-            early
-              ? `${checked.outcome.reason}. This tranche is sized for ${when(tranche.at)}, the hour it is planned in. Sign it then, or plan over a longer window for smaller tranches.`
-              : checked.outcome.reason,
-          )
+          setNote(checked.outcome.reason)
         }
         return
       }
