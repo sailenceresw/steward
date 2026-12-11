@@ -22,6 +22,20 @@ export type HolderRace = {
   flagged: boolean;
 };
 
+/** Where one figure came from, for the phone's source sheet. */
+export type FigureSource = {
+  provider: "CoinGecko" | "Jupiter" | "Solana RPC";
+  /** The request path, with the pool or mint in it. Never a key: keys travel in headers. */
+  endpoint: string;
+  pool: string | null;
+  /** When the provider answered. A cached answer keeps the time of the call that filled the cache. Null when unknown. */
+  fetchedAt: string | null;
+  note?: string;
+};
+
+/** The source of each figure on a row. A key is missing when that figure had no outside source. */
+export type RowSources = Partial<Record<"price" | "cashOut" | "liquidity" | "candles" | "holders" | "lp" | "security" | "tax", FigureSource>>;
+
 export type ExitRow = {
   mint: string;
   symbol: string;
@@ -50,6 +64,8 @@ export type ExitRow = {
   transferTaxUsd?: number | null;
   /** Mint authority, freeze authority and honeypot flag from CoinGecko token info. Missing from an older server. */
   security?: TokenSecurity | null;
+  /** Where each figure came from. Missing from an older server and from sample rows. */
+  sources?: RowSources;
   /** Guards that would hold a sale of this token right now: "LP pull", "Holder race", "Cooldown". Empty for none, missing from an older server. */
   heldBy?: string[];
   quoteRank: number;

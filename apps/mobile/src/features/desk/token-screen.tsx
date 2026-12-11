@@ -6,6 +6,7 @@ import { bps, days, taxPct, usd } from '@/features/desk/format'
 import { explainDump } from '@steward-pocket/desk'
 import { pinWatch } from '@/features/desk/local-store'
 import { RiskBadges } from '@/features/desk/risk-badges'
+import { Sourced, walletSaysSource } from '@/features/desk/source-sheet'
 import { Attribution, DeskButton, ModeBanner, Stat, priceText } from '@/features/desk/ui'
 import { useDesk } from '@/features/desk/use-desk'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
@@ -52,25 +53,25 @@ export function TokenScreen({ mint }: { mint: string }) {
             </View>
           ) : null}
           <View className="flex-row flex-wrap gap-2">
-            <Stat label="Wallet says" value={usd(row.quotedUsd)} />
-            <Stat label="Cash out" value={usd(row.realisableUsd)} />
-            <Stat label="Exit cost" value={bps(row.haircutBps)} />
-            <Stat label="Days to exit" value={days(row.daysToExit)} />
-            <Stat label="Sellable / day" value={usd(row.dailyCapacityUsd)} />
-            <Stat label="Impact, full size" value={bps(row.impactAtFullBps)} />
-            <Stat label="Pool liquidity" value={usd(row.reserveUsd)} />
-            <Stat label="Volume, 1h" value={usd(row.volumeH1Usd)} />
-            <Stat label="Price" value={priceText(row.priceUsd)} />
+            <Stat label="Wallet says" source={walletSaysSource(row.sources?.price)} value={usd(row.quotedUsd)} />
+            <Stat label="Cash out" source={row.sources?.cashOut} value={usd(row.realisableUsd)} />
+            <Stat label="Exit cost" source={row.sources?.cashOut} value={bps(row.haircutBps)} />
+            <Stat label="Days to exit" source={row.sources?.candles} value={days(row.daysToExit)} />
+            <Stat label="Sellable / day" source={row.sources?.candles} value={usd(row.dailyCapacityUsd)} />
+            <Stat label="Impact, full size" source={row.sources?.cashOut} value={bps(row.impactAtFullBps)} />
+            <Stat label="Pool liquidity" source={row.sources?.liquidity} value={usd(row.reserveUsd)} />
+            <Stat label="Volume, 1h" source={row.sources?.liquidity} value={usd(row.volumeH1Usd)} />
+            <Stat label="Price" source={row.sources?.price} value={priceText(row.priceUsd)} />
           </View>
           {row.transferTaxBps ? (
-            <View className="gap-1 rounded-2xl border border-[#2563EB] px-4 py-3">
+            <Sourced className="gap-1 rounded-2xl border border-[#2563EB] px-4 py-3" label="Transfer tax" source={row.sources?.tax}>
               <Text className="text-xs font-bold tracking-wide text-[#FBBF24]">TRANSFER TAX {taxPct(row.transferTaxBps)}</Text>
               <Text className="text-sm leading-5 text-[#EEF2FA]">
                 Transfer tax {taxPct(row.transferTaxBps)}. The token withholds it from every sale. Cash out already takes out {usd(row.transferTaxUsd)} for it.
               </Text>
-            </View>
+            </Sourced>
           ) : null}
-          <View className="gap-2 rounded-2xl bg-[#131C2E] px-4 py-4">
+          <Sourced className="gap-2 rounded-2xl bg-[#131C2E] px-4 py-4" label="Holder race" source={row.sources?.holders}>
             <Text className="text-base font-bold text-[#EEF2FA]">Holder race</Text>
             {row.holder ? (
               <Text className="text-sm leading-5 text-[#EEF2FA]">
@@ -79,15 +80,19 @@ export function TokenScreen({ mint }: { mint: string }) {
             ) : (
               <Text className="text-sm leading-5 text-[#8D9BB5]">CoinGecko did not return a holder list for this mint.</Text>
             )}
-          </View>
+          </Sourced>
           <View className="gap-2 rounded-2xl bg-[#131C2E] px-4 py-4">
             <Text className="text-base font-bold text-[#EEF2FA]">Liquidity</Text>
+            <Sourced label="LP removed, last hour" source={row.sources?.lp}>
             <Text className="text-sm leading-5 text-[#EEF2FA]">
               {row.lpRemovedPct === null
                 ? 'No liquidity-event sample on this snapshot. The LP-pull guard records that and does not block by itself.'
                 : `${row.lpRemovedPct.toFixed(1)}% of pool depth was removed, net of adds, in the last hour of CoinGecko liquidity events.`}
             </Text>
-            <RiskBadges security={token.data.security} />
+            </Sourced>
+            <Sourced label="Mint, freeze and honeypot" source={row.sources?.security}>
+              <RiskBadges security={token.data.security} />
+            </Sourced>
           </View>
           <Text className="text-xs text-[#8D9BB5]">
             Ladder spot: quote #{row.quoteRank}, exit #{row.exitRank}
