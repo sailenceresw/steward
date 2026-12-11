@@ -162,6 +162,8 @@ export type WatchRow = {
   haircutBps: number | null
   risk: number | null
   riskLabel: 'calm' | 'watch' | 'hot' | null
+  /** Mint authority, freeze authority and honeypot flag. Missing when CoinGecko token info was not read, or from an older proxy. */
+  security?: { mintAuthority: string | null; freezeAuthority: string | null; honeypot: string | null }
   reason?: string
   source: 'coingecko' | 'fixture'
 }

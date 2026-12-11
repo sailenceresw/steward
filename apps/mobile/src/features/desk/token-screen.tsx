@@ -5,6 +5,7 @@ import { fetchToken } from '@/features/desk/api'
 import { bps, days, taxPct, usd } from '@/features/desk/format'
 import { explainDump } from '@steward-pocket/desk'
 import { pinWatch } from '@/features/desk/local-store'
+import { RiskBadges } from '@/features/desk/risk-badges'
 import { Attribution, DeskButton, ModeBanner, Stat, priceText } from '@/features/desk/ui'
 import { useDesk } from '@/features/desk/use-desk'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
@@ -86,9 +87,7 @@ export function TokenScreen({ mint }: { mint: string }) {
                 ? 'No liquidity-event sample on this snapshot. The LP-pull guard records that and does not block by itself.'
                 : `${row.lpRemovedPct.toFixed(1)}% of pool depth was removed, net of adds, in the last hour of CoinGecko liquidity events.`}
             </Text>
-            <Text className="text-sm leading-5 text-[#8D9BB5]">
-              Mint authority {token.data.security?.mintAuthority ?? 'cleared'}. Freeze authority {token.data.security?.freezeAuthority ?? 'cleared'}. Honeypot flag {token.data.security?.honeypot ?? 'unknown'}.
-            </Text>
+            <RiskBadges security={token.data.security} />
           </View>
           <Text className="text-xs text-[#8D9BB5]">
             Ladder spot: quote #{row.quoteRank}, exit #{row.exitRank}

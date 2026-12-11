@@ -5,6 +5,7 @@ import { Pressable, Text, TextInput, View } from 'react-native'
 import { fetchWatch } from '@/features/desk/api'
 import { checkWatchAlerts } from '@/features/desk/background-watch'
 import { mintFromScan, price } from '@/features/desk/format'
+import { RiskBadges } from '@/features/desk/risk-badges'
 import { pinWatch, readAlerts, readWatch, saveAlert, unpinWatch, type PriceAlert } from '@/features/desk/local-store'
 import { ensureNotificationPermission } from '@/features/desk/notify'
 import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
@@ -160,6 +161,7 @@ export function WatchlistScreen() {
                   : ''}
                 {row?.risk !== null && row?.risk !== undefined ? ` · risk ${row.risk} ${row.riskLabel}` : ''}
               </Text>
+              {row?.security ? <RiskBadges compact security={row.security} /> : null}
               {row?.reason ? <Text className="text-sm text-[#FBBF24]">{row.reason}</Text> : null}
               {saved ? (
                 <Text className="text-xs text-[#34D399]">Alert on. A tap opens the sell screen. It does not sign.</Text>
