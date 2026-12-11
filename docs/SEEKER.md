@@ -11,7 +11,7 @@ Submission target: 14 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 ## What the phone does
 
 - Connect and sign with Mobile Wallet Adapter. Devnet and the Fake Wallet are enough for a judge.
-- Portfolio: quoted value next to what a sale of that size clears, and days to a clean exit.
+- Portfolio: at the top, Wallet says, Cash out and Exit cost for the whole wallet, and a Plan exit button for the token with the highest Exit cost. Each row shows Wallet says and Cash out for one token, and days to a clean exit. A token with no exit value is left out of the totals, and the card says so.
 - Exit ladder. Quote rank is price impact alone. Exit rank also counts days and holders who are selling. A ▼ marks a token that is harder to sell than its quote.
 - Token: holder race, pool liquidity, mint and freeze authority.
 - Transfer tax. A Token-2022 mint with a transfer fee shows "Transfer tax x%" on the book and the token screen. The proxy reads the fee from Solana RPC and takes it out of what a sale clears and out of each tranche, once.
