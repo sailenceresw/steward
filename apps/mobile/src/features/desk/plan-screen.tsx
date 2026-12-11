@@ -78,7 +78,9 @@ export function PlanScreen({ mint, symbol }: { mint: string; symbol?: string }) 
       })
       // An armed run has no tranches yet. The alert check reads this wallet's alerts for when it fires.
       rememberAlertWallet(desk.account.address)
-      if (result.run.mandate.trigger) await ensureNotificationPermission().catch(() => false)
+      // Every armed plan buzzes, with or without a trigger. This also creates the Exit tranches channel,
+      // which Android needs before a scheduled tranche can make a sound.
+      await ensureNotificationPermission().catch(() => false)
       for (const tranche of result.run.tranches) {
         await scheduleTrancheNotification(
           `${result.run.row.symbol} tranche ${tranche.index + 1}`,
@@ -86,6 +88,7 @@ export function PlanScreen({ mint, symbol }: { mint: string; symbol?: string }) 
           tranche.at,
           result.run.id,
           true,
+          tranche.index,
         ).catch(() => undefined)
       }
       router.replace({ pathname: '/run/[id]', params: { id: result.run.id } })

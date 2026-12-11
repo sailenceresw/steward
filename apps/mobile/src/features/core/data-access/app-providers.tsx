@@ -44,14 +44,15 @@ function ExitNotificationLink() {
       if (!response) return
       const key = response.notification.request.identifier
       if (seen.current.has(key)) return
-      const data = response.notification.request.content.data as { autosign?: boolean; runId?: string; mint?: string; tokens?: number }
+      const data = response.notification.request.content.data as { autosign?: boolean; runId?: string; mint?: string; tokens?: number; trancheIndex?: number }
       seen.current.add(key)
       if (typeof data?.mint === 'string' && data.mint) {
         router.push({ pathname: '/sell/[mint]', params: { mint: data.mint, tokens: String(data.tokens ?? '') } })
         return
       }
       if (typeof data?.runId !== 'string' || !data.runId) return
-      router.push({ pathname: '/run/[id]', params: { autosign: data.autosign === false ? '0' : '1', id: data.runId } })
+      const tranche = typeof data.trancheIndex === 'number' ? { tranche: String(data.trancheIndex) } : {}
+      router.push({ pathname: '/run/[id]', params: { autosign: data.autosign === false ? '0' : '1', id: data.runId, ...tranche } })
     }
 
     void Notifications.getLastNotificationResponseAsync().then(open)
