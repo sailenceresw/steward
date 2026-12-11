@@ -71,7 +71,7 @@ const result = {
     r.symbol,
     r.mint,
     r.band,
-    round(r.oneSwapExitCostPct, 1),
+    round(r.oneSwapExitCostPct, 2),
     round(r.planExitCostPct, 2),
     round(r.planSoldPct, 0),
     r.oneSwapQuoted ? 1 : 0,

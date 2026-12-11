@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 
+import { BarChart, CHART } from '@/features/desk/bar-chart'
 import data from '@/features/desk/data/backtest-all.json'
 import { DeskButton } from '@/features/desk/ui'
 
@@ -10,6 +11,16 @@ type Band = (typeof data.bands)[number]
 
 const ROWS = data.rows as unknown as Row[]
 const PAGE = 40
+
+/** One-swap Exit cost buckets, in percent of the bag. Over 50% matches the headline count. */
+const BUCKETS: { key: string; label: string; test: (v: number) => boolean }[] = [
+  { key: 'lt1', label: 'Under 1%', test: (v) => v < 1 },
+  { key: '1-5', label: '1% to 5%', test: (v) => v >= 1 && v < 5 },
+  { key: '5-10', label: '5% to 10%', test: (v) => v >= 5 && v < 10 },
+  { key: '10-25', label: '10% to 25%', test: (v) => v >= 10 && v < 25 },
+  { key: '25-50', label: '25% to 50%', test: (v) => v >= 25 && v <= 50 },
+  { key: 'gt50', label: 'Over 50%', test: (v) => v > 50 },
+]
 
 const usd0 = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`
 const count = (v: number) => v.toLocaleString('en-US')
@@ -81,14 +92,28 @@ export function BacktestView({ onOpen }: { onOpen: (mint: string) => void }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<'worst' | 'cap'>('worst')
   const [shown, setShown] = useState(PAGE)
+  const [bucket, setBucket] = useState<string | null>(null)
   const { counts, overall, params } = data
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const hit = q ? ROWS.filter(([symbol, mint]) => symbol.toLowerCase().includes(q) || mint.toLowerCase() === q) : ROWS
+    const inBucket = BUCKETS.find((b) => b.key === bucket)
+    const hit = ROWS.filter(
+      ([symbol, mint, , oneSwap]) =>
+        (!q || symbol.toLowerCase().includes(q) || mint.toLowerCase() === q) && (!inBucket || inBucket.test(oneSwap)),
+    )
     // The file is in market-cap order, largest first.
     return sort === 'worst' ? [...hit].sort((a, b) => b[3] - a[3]) : hit
-  }, [query, sort])
+  }, [bucket, query, sort])
+
+  const bucketBars = BUCKETS.map((b) => {
+    const n = ROWS.filter((r) => b.test(r[3])).length
+    return { key: b.key, label: b.label, value: n, display: count(n) }
+  })
+  const pickBucket = (key: string) => {
+    setBucket(bucket === key ? null : key)
+    setShown(PAGE)
+  }
 
   return (
     <View className="gap-4">
@@ -129,7 +154,27 @@ export function BacktestView({ onOpen }: { onOpen: (mint: string) => void }) {
       </Box>
 
       <Box>
+        <Text className="text-base font-semibold text-[#EEF2FA]">Where one swap lands</Text>
+        <Text className="text-xs leading-5 text-[#8D9BB5]">Tokens by the Exit cost of selling the whole bag in one swap. Tap a bar to list those tokens below.</Text>
+        <BarChart bars={bucketBars} color={CHART.oneSwap} onPress={pickBucket} selected={bucket} unit="tokens" />
+      </Box>
+
+      <Box>
         <Text className="text-base font-semibold text-[#EEF2FA]">By market cap</Text>
+        <Text className="text-xs leading-5 text-[#8D9BB5]">Median Exit cost of one swap</Text>
+        <BarChart
+          bars={data.bands.map((b) => ({ key: b.band, label: b.band, value: b.medianOneSwapPct ?? 0, display: loss(b.medianOneSwapPct) }))}
+          color={CHART.oneSwap}
+          unit="Exit cost"
+        />
+        <Text className="text-xs leading-5 text-[#8D9BB5]">Median share of the bag the plan sold by the deadline</Text>
+        <BarChart
+          bars={data.bands.map((b) => ({ key: b.band, label: b.band, value: b.medianPlanSoldPct ?? 0, display: `${b.medianPlanSoldPct ?? 0}%` }))}
+          color={CHART.plan}
+          max={100}
+          unit="sold"
+        />
+        <View className="h-px bg-[#1E2A40]" />
         <BandRow head />
         {data.bands.map((band) => (
           <BandRow band={band} key={band.band} />
@@ -151,6 +196,12 @@ export function BacktestView({ onOpen }: { onOpen: (mint: string) => void }) {
 
       <View className="gap-3">
         <Text className="text-base font-semibold text-[#EEF2FA]">Every token tested</Text>
+        {bucket ? (
+          <Pressable accessibilityRole="button" className="flex-row items-center justify-between rounded-xl bg-[#0F1D3A] px-4 py-3" onPress={() => setBucket(null)}>
+            <Text className="text-sm text-[#EEF2FA]">One swap {BUCKETS.find((b) => b.key === bucket)?.label.toLowerCase()}</Text>
+            <Text className="text-sm font-semibold text-[#5B9BFF]">Show all</Text>
+          </Pressable>
+        ) : null}
         <TextInput
           autoCapitalize="none"
           autoCorrect={false}
