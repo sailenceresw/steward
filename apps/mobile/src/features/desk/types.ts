@@ -32,6 +32,8 @@ export type ExitRow = {
   transferTaxBps?: number | null
   /** USD the tax takes from selling the whole position. Already out of realisableUsd. */
   transferTaxUsd?: number | null
+  /** Guards that would hold a sale right now: "LP pull", "Holder race", "Cooldown". Missing from an older proxy. */
+  heldBy?: string[]
   quoteRank: number
   exitRank: number
   harderThanQuote: boolean

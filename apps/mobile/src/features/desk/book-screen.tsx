@@ -1,10 +1,13 @@
 import type { Address } from '@solana/kit'
+import type { ExitCause } from '@steward-pocket/desk'
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native'
 import { ClusterUiSelect } from '@/features/cluster/ui/cluster-ui-select'
 import { fetchBook, requestDevnetDrip } from '@/features/desk/api'
+import { CAUSE_LABEL, ExitCostBreakdown, rowsForCause } from '@/features/desk/exit-cost-breakdown'
+import { ExitCostHeadline } from '@/features/desk/exit-cost-headline'
 import { SAMPLE_WALLET, useOpenAddress } from '@/features/desk/lookup'
 import { airdropDevnetSol } from '@/features/desk/sign-tranche'
 import { Attribution, DeskButton, ModeBanner, RowCard } from '@/features/desk/ui'
@@ -47,12 +50,15 @@ export function BookScreen() {
   const [airdropNote, setAirdropNote] = useState<string | null>(null)
   const [airdropBusy, setAirdropBusy] = useState(false)
   const [pasted, setPasted] = useState('')
+  const [cause, setCause] = useState<ExitCause | null>(null)
   const lookup = useOpenAddress('That is not a Solana wallet or token address.')
   const book = useQuery({
     enabled: !!desk.account,
     queryFn: () => fetchBook(desk.apiUrl, desk.account!.address, desk.mode, desk.cluster),
     queryKey: ['book', desk.apiUrl, desk.account?.address, desk.mode, desk.cluster],
   })
+  // A cause tapped in the Exit cost breakdown narrows the list to the tokens behind it.
+  const shownRows = book.data ? (cause ? rowsForCause(book.data.rows, cause) : book.data.rows) : []
 
   async function airdrop() {
     if (!desk.account) return
@@ -92,6 +98,10 @@ export function BookScreen() {
           Quoted value is the mark. The exit value is what a sale of this size clears after impact.
         </Text>
       </View>
+      {book.data ? (
+        <ExitCostHeadline onPlan={(row) => router.push({ pathname: '/plan', params: { mint: row.mint, symbol: row.symbol } })} rows={book.data.rows} />
+      ) : null}
+      {book.data ? <ExitCostBreakdown onSelect={setCause} rows={book.data.rows} selected={cause} /> : null}
       <ClusterUiSelect contentWidth={280} triggerClassName="min-w-36 rounded-xl px-3 py-2" />
       {desk.account ? <SeekerName address={desk.account.address} /> : null}
       {desk.account ? (
@@ -161,10 +171,20 @@ export function BookScreen() {
       {book.data && book.data.rows.length === 0 && (book.data.unpriced?.length ?? 0) === 0 && !book.isLoading ? (
         <Text className="text-base leading-6 text-[#EEF2FA]">This wallet has no token balances to show.</Text>
       ) : null}
-      {book.data?.rows.map((row) => (
+      {cause ? (
+        <View className="flex-row items-center justify-between gap-3 rounded-xl bg-[#1E2A44] px-4 py-3">
+          <Text className="flex-1 text-sm text-[#EEF2FA]">
+            Showing {shownRows.length} {shownRows.length === 1 ? 'token' : 'tokens'} with {CAUSE_LABEL[cause].toLowerCase()}
+          </Text>
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setCause(null)}>
+            <Text className="text-sm font-semibold text-[#5B9BFF]">Show all</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {shownRows.map((row) => (
         <RowCard key={row.mint} onPress={() => router.push({ pathname: '/token/[mint]', params: { mint: row.mint } })} row={row} />
       ))}
-      {book.data?.unpriced?.map((row) => (
+      {cause ? null : book.data?.unpriced?.map((row) => (
         <UnpricedCard key={`${row.program}-${row.mint}`} onPress={() => router.push({ pathname: '/token/[mint]', params: { mint: row.mint } })} row={row} />
       ))}
       {book.data?.budget ? (

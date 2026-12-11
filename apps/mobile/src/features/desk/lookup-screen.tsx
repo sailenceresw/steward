@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router'
 import { ActivityIndicator, Text, View } from 'react-native'
 import { fetchBook } from '@/features/desk/api'
 import { UnpricedCard } from '@/features/desk/book-screen'
+import { ExitCostHeadline } from '@/features/desk/exit-cost-headline'
 import { SAMPLE_WALLET } from '@/features/desk/lookup'
 import { Attribution, ModeBanner, RowCard } from '@/features/desk/ui'
 import { useDesk } from '@/features/desk/use-desk'
@@ -31,6 +32,7 @@ export function LookupScreen({ address }: { address: string }) {
         label="READ-ONLY · MAINNET"
         note="Every token in this wallet, what it would really sell for, and the days to exit. Nothing here can sign. To plan or sign a sale, connect your own wallet on the Portfolio tab."
       />
+      {book.data ? <ExitCostHeadline rows={book.data.rows} /> : null}
       {book.isLoading ? (
         <View className="items-center gap-2 py-6">
           <ActivityIndicator color="#5B9BFF" />

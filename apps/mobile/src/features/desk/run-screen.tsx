@@ -131,7 +131,7 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
           />
           <Text className="text-2xl font-bold text-[#EEF2FA]">{data.row.symbol}</Text>
           <Text className="text-sm leading-5 text-[#8D9BB5]">
-            Quoted {usd(data.row.quotedUsd)} · would clear {usd(data.row.realisableUsd)}.{' '}
+            Wallet says {usd(data.row.quotedUsd)} · cash out {usd(data.row.realisableUsd)}.{' '}
             {data.watch && !data.watch.firedAt ? 'Watch ends' : 'Deadline'} {when(data.deadline)}.
           </Text>
           <View accessibilityRole="tablist" className="flex-row gap-2">

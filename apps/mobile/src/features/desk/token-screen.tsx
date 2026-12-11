@@ -51,9 +51,9 @@ export function TokenScreen({ mint }: { mint: string }) {
             </View>
           ) : null}
           <View className="flex-row flex-wrap gap-2">
-            <Stat label="Quoted" value={usd(row.quotedUsd)} />
-            <Stat label="Would clear" value={usd(row.realisableUsd)} />
-            <Stat label="Haircut" value={bps(row.haircutBps)} />
+            <Stat label="Wallet says" value={usd(row.quotedUsd)} />
+            <Stat label="Cash out" value={usd(row.realisableUsd)} />
+            <Stat label="Exit cost" value={bps(row.haircutBps)} />
             <Stat label="Days to exit" value={days(row.daysToExit)} />
             <Stat label="Sellable / day" value={usd(row.dailyCapacityUsd)} />
             <Stat label="Impact, full size" value={bps(row.impactAtFullBps)} />
@@ -65,7 +65,7 @@ export function TokenScreen({ mint }: { mint: string }) {
             <View className="gap-1 rounded-2xl border border-[#2563EB] px-4 py-3">
               <Text className="text-xs font-bold tracking-wide text-[#FBBF24]">TRANSFER TAX {taxPct(row.transferTaxBps)}</Text>
               <Text className="text-sm leading-5 text-[#EEF2FA]">
-                Transfer tax {taxPct(row.transferTaxBps)}. The token withholds it from every sale. Would clear already takes out {usd(row.transferTaxUsd)} for it.
+                Transfer tax {taxPct(row.transferTaxBps)}. The token withholds it from every sale. Cash out already takes out {usd(row.transferTaxUsd)} for it.
               </Text>
             </View>
           ) : null}
