@@ -79,6 +79,18 @@ export function shortMint(mint: string): string {
 }
 
 /** Pulls a Solana address out of a raw QR, a Solscan link, or a Solana Pay URL. */
+/**
+ * The address in a scan or a paste: a `solana:<address>` link, as most wallet Receive QRs hold,
+ * or any Solana address in the text. The server then says whether it is a wallet or a mint.
+ */
+export function addressFromScan(raw: string): string | null {
+  const text = raw.trim()
+  const link = text.match(/^solana:([1-9A-HJ-NP-Za-km-z]{32,44})(?:[?#/]|$)/i)
+  if (link) return link[1]
+  // A whole run of base58, so the first 44 characters of a transaction signature do not pass as an address.
+  return text.match(/[1-9A-HJ-NP-Za-km-z]+/g)?.find((run) => run.length >= 32 && run.length <= 44) ?? null
+}
+
 export function mintFromScan(raw: string): string | null {
   const match = raw.trim().match(/[1-9A-HJ-NP-Za-km-z]{32,44}/)
   return match?.[0] ?? null

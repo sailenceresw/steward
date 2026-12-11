@@ -28,6 +28,15 @@ export default function WalletLayout() {
         }}
       />
       <Stack.Screen
+        name="lookup/[address]"
+        options={{
+          headerTitle: () => (
+            <ShellUiHeaderTitle foregroundColor={foregroundColor} icon="eye-outline" tintColor={tintColor} title="Wallet" />
+          ),
+          title: 'Wallet',
+        }}
+      />
+      <Stack.Screen
         name="plan"
         options={{
           headerTitle: () => (

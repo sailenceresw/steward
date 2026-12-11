@@ -7,6 +7,7 @@ import { CoinGecko, CoinGeckoError, holderNetFromTrades, largestTradeUsd, launch
 import type { Env } from "./env";
 import { jupiterQuotes, jupiterSwap } from "./jupiter";
 import { assembleRow, fixtureCatalog, fixtureRows, hourlyForPlan, PAPER_BOOK, quotesFor, rankRows, saleTax, type MarketParts } from "./market";
+import { addressFromText, resolveAddress } from "./resolve";
 import { appendEvent, mapPoolTrades, phoneReplay, planPayload, scoreFill, type Score } from "./replay";
 import { StonkFun, withStonkLaunch } from "./stonkfun";
 import { TransferFees } from "./tax";
@@ -491,6 +492,12 @@ export function createApp(deps: AppDeps) {
         const mode = url.searchParams.get("mode") === "live" ? "live" : "judge";
         const cluster = url.searchParams.get("cluster") === "mainnet" ? "mainnet" : "devnet";
         return json(await book(wallet, mode, cluster));
+      }
+      if (req.method === "GET" && url.pathname === "/v1/resolve") {
+        // Wallet or mint, for Scan and wallet lookup. Reads one account on mainnet; no CoinGecko call.
+        const address = addressFromText(url.searchParams.get("address") ?? "");
+        if (!address) throw Object.assign(new Error("That is not a Solana wallet or token address."), { status: 400 });
+        return json({ address, kind: await resolveAddress(deps.fetch, deps.env.mainnetRpc, address) });
       }
       if (req.method === "GET" && url.pathname.startsWith("/v1/tokens/")) {
         const mint = decodeURIComponent(url.pathname.slice("/v1/tokens/".length));
