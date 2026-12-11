@@ -2,7 +2,7 @@ import { ImpactCurve, parseRule, type ExitRow, type Mandate } from "@steward-poc
 import type { GuardContext } from "@steward/core";
 import { chargeCall, budgetView } from "./budget";
 import { asCoreLiquidity, coreMandate, planWithCore, runChecks, volumeHour, type LiquidityHour } from "./checks";
-import { CoinGecko, CoinGeckoError, holderNetFromTrades, launchStage, mapHolders, mapLiquidity, mapOhlcv, mapPools, mapTokenMeta, mapTraderTrades, mapWalletBalances, type FetchLike } from "./coingecko";
+import { CoinGecko, CoinGeckoError, holderNetFromTrades, largestTradeUsd, launchStage, mapHolders, mapLiquidity, mapOhlcv, mapPools, mapTokenMeta, mapTraderTrades, mapWalletBalances, type FetchLike } from "./coingecko";
 import type { Env } from "./env";
 import { jupiterQuotes, jupiterSwap } from "./jupiter";
 import { assembleRow, fixtureCatalog, fixtureRows, hourlyForPlan, PAPER_BOOK, quotesFor, rankRows, type MarketParts } from "./market";
@@ -186,6 +186,7 @@ export function createApp(deps: AppDeps) {
       impactSource: "paper-reserve",
       launch,
       trades: tradesBody ? mapTraderTrades(tradesBody) : null,
+      largestTradeH1Usd: tradesBody ? largestTradeUsd(tradesBody, since) : null,
     };
     if (liveImpact && meta.decimals > 0 && balanceTokens > 0) {
       const sizes = [0.01, 0.1, 0.25, 1].map((f) => balanceTokens * f);
@@ -261,7 +262,10 @@ export function createApp(deps: AppDeps) {
       const probe = await loadParts(mint, 1, false);
       const price = probe.row.priceUsd;
       if (!(price > 0)) throw Object.assign(new Error("CoinGecko has no pool price for this mint"), { status: 404 });
-      tokens = (positionUsd && positionUsd > 0 ? positionUsd : 2_000) / price;
+      // In judge mode a paper-book token keeps its paper-book size, so its token page, plan and
+      // sign screen show the same $2,500 as the book and Exit rank (the phone asks for $2,000).
+      const paperUsd = mode === "judge" ? PAPER_BOOK.find((p) => p.mint === mint)?.positionUsd : undefined;
+      tokens = (paperUsd ?? (positionUsd && positionUsd > 0 ? positionUsd : 2_000)) / price;
       probe.parts.balanceTokens = tokens;
       probe.row = assembleRow(probe.parts);
       if (mode === "live") {
@@ -459,6 +463,7 @@ export function createApp(deps: AppDeps) {
             honeypot: built.parts.meta.honeypot,
           },
           launch: built.parts.launch ?? null,
+          largestTradeUsd: built.parts.largestTradeH1Usd ?? null,
           budget: budgetView(deps.store, billed.wallet, deps.env.dailyBudget, now()),
           fetchedAt: new Date(now()).toISOString(),
         });

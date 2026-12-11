@@ -3,7 +3,7 @@ import { createApp } from "./app";
 import type { FetchLike } from "./coingecko";
 import { readEnv } from "./env";
 import { memoryStore } from "./store";
-import { launchStage, mapPools } from "./coingecko";
+import { largestTradeUsd, launchStage, mapPools } from "./coingecko";
 import { indexSolanaPlatforms, nativeSol, parseTokenAccounts, SolanaCoinIndex, unpriced } from "./tokens";
 
 const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -243,5 +243,27 @@ describe("launch stage", () => {
   it("says nothing for a coin with no launchpad pool", () => {
     expect(launchStage([snap("orca", 1_000_000)])).toBeNull();
     expect(launchStage([])).toBeNull();
+  });
+});
+
+describe("largest recent trade", () => {
+  const trade = (at: string, usd: string, anomalous = false) => ({ attributes: { block_timestamp: at, volume_in_usd: usd, is_anomalous: anomalous } });
+  const since = Date.parse("2026-12-09T19:00:00Z") / 1000;
+
+  it("takes the largest trade in the window and skips anomalous ones", () => {
+    const body = {
+      data: [
+        trade("2026-12-09T18:30:00Z", "90000"),
+        trade("2026-12-09T19:10:00Z", "1200.5"),
+        trade("2026-12-09T19:40:00Z", "8000"),
+        trade("2026-12-09T19:50:00Z", "50000", true),
+      ],
+    };
+    expect(largestTradeUsd(body, since)).toBe(8000);
+  });
+
+  it("is null when no trade in the window has a USD value", () => {
+    expect(largestTradeUsd({ data: [trade("2026-12-09T18:00:00Z", "500")] }, since)).toBeNull();
+    expect(largestTradeUsd({}, since)).toBeNull();
   });
 });
