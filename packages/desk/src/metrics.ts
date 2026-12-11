@@ -5,6 +5,44 @@ export function haircutBps(quotedUsd: number, realisableUsd: number | null): num
   return 10_000 * (1 - realisableUsd / quotedUsd);
 }
 
+export type ExitCostTotal = {
+  /** Sum of quoted value: what the wallet says the tokens are worth. */
+  walletSaysUsd: number;
+  /** Sum of exit value: what selling each whole position would clear. */
+  cashOutUsd: number;
+  exitCostUsd: number;
+  /** Exit cost as a share of what the wallet says. Null when nothing could be costed. */
+  exitCostBps: number | null;
+  /** Rows with no exit value. They are left out of all three sums, not counted as zero. */
+  leftOut: number;
+  /** The token whose sale costs the most dollars. Null when no row loses anything. */
+  worstMint: string | null;
+};
+
+/** Portfolio totals for the Exit cost headline. A row with no exit value cannot be costed, so it is left out. */
+export function exitCostTotal(rows: { mint: string; quotedUsd: number; realisableUsd: number | null }[]): ExitCostTotal {
+  let walletSaysUsd = 0;
+  let cashOutUsd = 0;
+  let leftOut = 0;
+  let worstMint: string | null = null;
+  let worstUsd = 0;
+  for (const row of rows) {
+    if (row.realisableUsd === null || !Number.isFinite(row.realisableUsd) || !Number.isFinite(row.quotedUsd)) {
+      leftOut += 1;
+      continue;
+    }
+    walletSaysUsd += row.quotedUsd;
+    cashOutUsd += row.realisableUsd;
+    const cost = row.quotedUsd - row.realisableUsd;
+    if (cost > worstUsd) {
+      worstUsd = cost;
+      worstMint = row.mint;
+    }
+  }
+  const exitCostUsd = walletSaysUsd - cashOutUsd;
+  return { walletSaysUsd, cashOutUsd, exitCostUsd, exitCostBps: walletSaysUsd > 0 ? (10_000 * exitCostUsd) / walletSaysUsd : null, leftOut, worstMint };
+}
+
 export type VolumeProfile = {
   hourlyUsd: number[];
   dailyUsd: number;
