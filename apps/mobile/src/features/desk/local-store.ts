@@ -139,3 +139,12 @@ export function markAlertsSeen(ids: string[]) {
   if (!ids.length) return
   writeJson('seenAlerts', [...ids, ...readSeenAlerts().filter((id) => !ids.includes(id))].slice(0, 200))
 }
+
+/** True once the first-launch welcome has been closed. Later launches go straight to Portfolio. */
+export function readWelcomeSeen(): boolean {
+  return storage.getString('welcomeSeen') === '1'
+}
+
+export function markWelcomeSeen() {
+  storage.set('welcomeSeen', '1')
+}
