@@ -1,7 +1,7 @@
-# Ping the free Render instance so it stays awake during judging.
-# GitHub runs scheduled workflows only from the default branch. This file starts
-# once it is on main. PR #118 (the Render deploy) is already merged; the schedule
-# itself activates after the commit that adds this workflow is merged to main.
+# Ping the free Render instance's /health. This is a backup only: GitHub delays or
+# drops scheduled runs, and between 8 and 10 Dec 2026 it ran this one about every
+# 12 hours instead of every 10 minutes. An external pinger keeps the server awake;
+# see the hosted API part of the README. Run it by hand from the Actions tab.
 name: Keep Render warm
 
 on:
