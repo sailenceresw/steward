@@ -5,6 +5,7 @@ import {
   SKIP_NO_VOLUME,
   SKIP_NOT_IN_MARKETS,
   SKIP_SHORT_HISTORY,
+  keyBasis,
   keyCheck,
   marketBand,
   planExitCostPct,
@@ -80,8 +81,15 @@ describe("keyCheck", () => {
   it("lets an Analyst key with enough calls start", () => {
     expect(keyCheck({ plan: "Analyst", current_remaining_monthly_calls: 400_000 }, 30_000, now, expires)).toBeNull();
   });
+  it("lets a key with the Analyst allowance start whatever its plan is called", () => {
+    const info = { plan: "Other", monthly_call_credit: 500_000, current_remaining_monthly_calls: 494_894 };
+    expect(keyCheck(info, 30_000, now, expires)).toBeNull();
+    expect(keyBasis(info)).toBe("monthly_call_credit 500000");
+    expect(keyBasis({ plan: "Analyst" })).toBe("plan Analyst");
+  });
   it("stops on another plan, an expired key or too few calls", () => {
     expect(keyCheck({ plan: "Demo" }, 10, now, expires)).toMatch(/not Analyst/);
+    expect(keyCheck({ plan: "Other", monthly_call_credit: 10_000 }, 10, now, expires)).toMatch(/not Analyst/);
     expect(keyCheck({ plan: "Analyst" }, 10, new Date("2027-01-01"), expires)).toMatch(/expired/);
     expect(keyCheck({ plan: "Analyst", current_remaining_monthly_calls: 5 }, 10, now, expires)).toMatch(/Only 5 calls left/);
   });

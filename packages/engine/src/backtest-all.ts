@@ -73,9 +73,22 @@ export class CallBudget {
 /** What GET /key says about the plan. */
 export type KeyInfo = { plan?: string; monthly_call_credit?: number; current_remaining_monthly_calls?: number };
 
+/** The monthly call credit of an Analyst key. Some keys report another plan name with this allowance. */
+export const ANALYST_MONTHLY_CREDIT = 500_000;
+
+/** Why the key counts as Analyst-sized, or null when it does not. */
+export function keyBasis(info: KeyInfo): string | null {
+  if (info.plan && /analyst/i.test(info.plan)) return `plan ${info.plan}`;
+  const credit = Number(info.monthly_call_credit);
+  if (Number.isFinite(credit) && credit >= ANALYST_MONTHLY_CREDIT) return `monthly_call_credit ${credit}`;
+  return null;
+}
+
 /** Null when the run may start, otherwise why not. */
 export function keyCheck(info: KeyInfo, maxCalls: number, now: Date, expires: Date): string | null {
-  if (!info.plan || !/analyst/i.test(info.plan)) return `The key's plan is ${info.plan ?? "unknown"}, not Analyst`;
+  if (!keyBasis(info)) {
+    return `The key's plan is ${info.plan ?? "unknown"} with ${info.monthly_call_credit ?? "unknown"} calls a month, not Analyst or ${ANALYST_MONTHLY_CREDIT}`;
+  }
   if (now.getTime() >= expires.getTime()) return `The key expired on ${expires.toISOString().slice(0, 10)}`;
   const left = Number(info.current_remaining_monthly_calls);
   if (Number.isFinite(left) && left < maxCalls) return `Only ${left} calls left this month, less than --max-calls ${maxCalls}`;
