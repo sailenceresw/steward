@@ -67,6 +67,7 @@ export function RowCard({ row, onPress }: { row: ExitRow; onPress: () => void })
           : `${row.impactSource === 'jupiter' ? 'Impact from Jupiter' : 'Paper impact from pool reserve'} · Exit cost ${bps(row.haircutBps)}`}
       </Text>
       {row.transferTaxBps ? <Text className="text-xs font-semibold text-[#FBBF24]">Transfer tax {taxPct(row.transferTaxBps)} · already out of Cash out</Text> : null}
+      {row.heldBy && row.heldBy.length > 0 ? <Text className="text-xs font-semibold text-[#FBBF24]">Held by guards: {row.heldBy.join(', ')}. A sale waits until it clears.</Text> : null}
     </Pressable>
   )
 }
