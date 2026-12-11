@@ -28,6 +28,10 @@ export type ExitRow = {
   holder: HolderRace | null
   lpRemovedPct: number | null
   impactSource: 'jupiter' | 'paper-reserve'
+  /** Token-2022 transfer tax rate in bps. 0 for none, null when the chain read failed, missing from an older proxy. */
+  transferTaxBps?: number | null
+  /** USD the tax takes from selling the whole position. Already out of realisableUsd. */
+  transferTaxUsd?: number | null
   quoteRank: number
   exitRank: number
   harderThanQuote: boolean
@@ -65,7 +69,38 @@ export type RunView = {
     maxParticipationPct: number
     minPriceUsd?: number
     mode: 'judge' | 'live'
+    trigger?: TriggerView
   }
+  /** Set on a run with a trigger. Missing from an older proxy. */
+  watch?: WatchView | null
+  /** Launch stage when planned. Missing from an older proxy. */
+  launch?: LaunchView | null
+}
+
+/** Start condition of an armed exit. Any one condition fires it. */
+export type TriggerView = {
+  priceBelowUsd?: number
+  priceAboveUsd?: number
+  trailingPct?: number
+  onDevSell?: boolean
+  onHolderAlarm?: boolean
+  watchHours: number
+}
+
+export type WatchView = {
+  armedAt: string
+  armPriceUsd: number
+  endsAt: string
+  peakUsd: number | null
+  checkedAt: string | null
+  note: string | null
+  marketPriceUsd: number | null
+  probePriceUsd: number | null
+  firedAt?: string
+  reason?: string
+  kind?: 'stop' | 'take_profit' | 'trailing' | 'holders' | 'dev'
+  endedAt?: string
+  endReason?: string
 }
 
 export type GuardTrailEntry = { guard: string; pass: boolean; detail: string; unavailable?: boolean }
@@ -111,8 +146,66 @@ export type TokenResponse = {
   decimals?: number
   security?: { mintAuthority: string | null; freezeAuthority: string | null; honeypot: string | null }
   /** Bonding curve or graduated, read from the pool DEX ids CoinGecko returned. */
-  launch?: { stage: 'curve' | 'graduated'; launchpad: string; venue: string; note: string } | null
+  launch?: LaunchView | null
+}
+
+/** Launch stage. A StonkFun coin carries its graduation time, which the launch cooldown reads. */
+export type LaunchView = {
+  stage: 'curve' | 'graduated'
+  launchpad: string
+  venue: string
+  note: string
+  graduatedAt?: string | null
 }
 
 /** Hackathon kit phrase. The on-chain line next to the GeckoTerminal logo is in the attribution footer. */
 export const ATTRIBUTION = 'Data by Coingecko API'
+
+export type TrendingRow = {
+  mint: string
+  symbol: string
+  name: string
+  pool: string
+  dex: string
+  priceUsd: number
+  change1hPct: number | null
+  change24hPct: number | null
+  reserveUsd: number | null
+  volumeH24Usd: number | null
+  /** Top list only: CoinGecko market cap rank across all coins, and market cap. */
+  rank?: number | null
+  marketCapUsd?: number | null
+}
+
+/** One lamp of the replay's checks stage: lit green, lit red, grey when the check could not run, dark when the chain stopped before it. */
+export type ReplayLamp = {
+  guard: string
+  label: string
+  state: 'pass' | 'fail' | 'unavailable' | 'idle'
+  detail: string
+}
+
+export type ReplayStageId = 'rule' | 'mandate' | 'plan' | 'checks' | 'fill' | 'score' | 'receipt'
+
+/** One step of the trade replay, read by the proxy from one event in the run's log. */
+export type ReplayStep = {
+  position: number
+  eventId: string
+  eventType: string
+  at: string
+  stage: ReplayStageId
+  title: string
+  lines: string[]
+  trancheIndex: number | null
+  lamps: ReplayLamp[] | null
+  tone: 'neutral' | 'good' | 'warn' | 'bad'
+  link: string | null
+}
+
+export type ReplayView = {
+  runId: string
+  mode: 'judge' | 'live'
+  symbol: string
+  stages: Array<{ id: ReplayStageId; name: string; does: string }>
+  steps: ReplayStep[]
+}

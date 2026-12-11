@@ -14,7 +14,6 @@ import { DeskButton } from '@/features/desk/ui'
 import { useDesk } from '@/features/desk/use-desk'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
-import { ShellUiThemeSwitcher } from '@/features/shell/ui/shell-ui-theme-switcher'
 import { mainnetRpc } from '@/features/wallet/data-access/mainnet-rpc'
 import packageJson from '../../../package.json'
 
@@ -74,7 +73,7 @@ export function SettingsFeatureEntry() {
           ) : (
             // On devnet the mode is always judge (see use-desk.ts), so a toggle here
             // did nothing and its label contradicted the "On." status above.
-            <Text className="text-sm text-[#E07A5F]">
+            <Text className="text-sm text-[#F87171]">
               Devnet always uses judge mode. Switch the cluster to mainnet for live swaps.
             </Text>
           )}
@@ -88,7 +87,7 @@ export function SettingsFeatureEntry() {
           <TextInput
             autoCapitalize="none"
             autoCorrect={false}
-            className="rounded-xl border border-[#3A332C] bg-[#1C1916] px-3 py-3 text-base text-[#F4EFE6]"
+            className="rounded-xl border border-[#2A3852] bg-[#0B1120] px-3 py-3 text-base text-[#EEF2FA]"
             onChangeText={setUrl}
             value={url}
           />
@@ -101,7 +100,7 @@ export function SettingsFeatureEntry() {
             after you sign a message. A devnet Fake Wallet will not hold one. That is a normal result, not a crash.
           </Card.Description>
           {desk.account ? (
-            <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">
+            <Text className="text-sm leading-5 text-[#EEF2FA]">
               {onDevice.isLoading
                 ? 'Checking mainnet…'
                 : onDevice.data?.error
@@ -111,7 +110,7 @@ export function SettingsFeatureEntry() {
                     : 'No Seeker Genesis Token in this wallet on mainnet.'}
             </Text>
           ) : (
-            <Text className="text-sm text-[#A39888]">Connect a wallet on the Book tab to sign the check.</Text>
+            <Text className="text-sm text-[#8D9BB5]">Connect a wallet on the Portfolio tab to sign the check.</Text>
           )}
           <DeskButton
             disabled={!desk.account || genesisBusy}
@@ -120,7 +119,7 @@ export function SettingsFeatureEntry() {
             tone="ghost"
           />
           {genesisNote ? (
-            <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{genesisNote}</Text>
+            <Text className="text-sm leading-5 text-[#EEF2FA]">{genesisNote}</Text>
           ) : null}
         </Card>
         <Link asChild href="/settings/cluster">
@@ -135,7 +134,6 @@ export function SettingsFeatureEntry() {
             </Card>
           </Pressable>
         </Link>
-        <ShellUiThemeSwitcher />
       </View>
       <Text className="w-full py-3 text-center text-muted">{`${appName} v${appVersion}`}</Text>
     </ShellUiPage>

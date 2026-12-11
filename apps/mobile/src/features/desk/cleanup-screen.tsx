@@ -88,15 +88,15 @@ export function CleanupScreen() {
   return (
     <ShellUiPage contentContainerClassName="pb-8">
       <ModeBanner label="DUST ONLY UNLESS YOU CONFIRM" note="Empty accounts and balances under $0.05 can be burned and closed. Token-2022 accounts with extensions are skipped, because a close would fail. Frozen accounts are skipped too." />
-      <Text className="text-3xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">Clean up</Text>
-      <Text className="text-base leading-6 text-[#6F6558] dark:text-[#A39888]">Closing an empty account returns the rent it holds (about 0.002 SOL on mainnet, less on devnet). Up to four accounts go in one transaction.</Text>
-      {!desk.account ? <Text className="text-base text-[#1C1916] dark:text-[#F4EFE6]">Connect a wallet on the Book tab.</Text> : null}
+      <Text className="text-3xl font-bold text-[#EEF2FA]">Clean up</Text>
+      <Text className="text-base leading-6 text-[#8D9BB5]">Closing an empty account returns the rent it holds (about 0.002 SOL on mainnet, less on devnet). Up to four accounts go in one transaction.</Text>
+      {!desk.account ? <Text className="text-base text-[#EEF2FA]">Connect a wallet on the Portfolio tab.</Text> : null}
       <DeskButton disabled={busy || !desk.account} label={busy ? 'Working…' : 'Read token accounts'} onPress={() => void load()} />
       {desk.cluster === 'devnet' ? <DeskButton disabled={busy || !desk.account} label="Create one demo dust account" onPress={() => void demo()} tone="ghost" /> : null}
       {rows.map((row) => (
-        <View key={row.address} className="gap-1 rounded-2xl bg-[#1C1916] px-4 py-3">
-          <Text className="text-base font-bold text-[#F4EFE6]">{row.kind} · {row.program === 'token-2022' ? 'Token-2022' : 'SPL'}</Text>
-          <Text className="text-sm leading-5 text-[#A39888]">{row.reason} Rent about {row.rentSol.toFixed(4)} SOL.</Text>
+        <View key={row.address} className="gap-1 rounded-2xl bg-[#131C2E] px-4 py-3">
+          <Text className="text-base font-bold text-[#EEF2FA]">{row.kind} · {row.program === 'token-2022' ? 'Token-2022' : 'SPL'}</Text>
+          <Text className="text-sm leading-5 text-[#8D9BB5]">{row.reason} Rent about {row.rentSol.toFixed(4)} SOL.</Text>
           {row.kind === 'skip' ? null : (
             <DeskButton label={picked[row.address] ? 'Selected' : 'Select'} onPress={() => setPicked((current) => ({ ...current, [row.address]: !current[row.address] }))} tone="onDark" />
           )}
@@ -105,9 +105,9 @@ export function CleanupScreen() {
       {needsConfirm ? (
         <DeskButton label={confirmValue ? 'Confirmed: burn accounts above the dust line' : 'Tap to confirm burning value'} onPress={() => setConfirmValue((value) => !value)} tone="ghost" />
       ) : null}
-      <Text className="text-sm text-[#1C1916] dark:text-[#F4EFE6]">Selected rent about {rent.toFixed(4)} SOL.</Text>
+      <Text className="text-sm text-[#EEF2FA]">Selected rent about {rent.toFixed(4)} SOL.</Text>
       <DeskButton disabled={busy || !selected.length} label="Burn and close selected" onPress={() => void closeSelected()} />
-      {note ? <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{note}</Text> : null}
+      {note ? <Text className="text-sm leading-5 text-[#EEF2FA]">{note}</Text> : null}
       <Attribution />
     </ShellUiPage>
   )

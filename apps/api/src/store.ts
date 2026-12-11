@@ -1,7 +1,11 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
 import type { ExitRow, Mandate, Quote, Tranche } from "@steward-pocket/desk";
-import type { LiquidityHour } from "@steward-pocket/desk";
+import type { StewardEvent } from "@steward/core";
+import type { LiquidityHour, VolumeHour } from "./checks";
+import type { LaunchStage } from "./coingecko";
+import type { TaxOnSale } from "./tax";
+import type { WatchState } from "./trigger";
 
 export type TrancheState = Tranche & {
   status: "pending" | "signed" | "blocked";
@@ -25,20 +29,35 @@ export type RunRecord = {
   hourlyUsd: number[];
   decimals: number;
   liquidity: LiquidityHour;
+  /** Inputs to the volume concentration check when the run was planned. Missing on runs from before it. */
+  volume?: VolumeHour | null;
+  /** Set when the rule has a trigger. Tranches stay empty until it fires, then the exit is planned from that moment. */
+  watch?: WatchState | null;
   tranches: TrancheState[];
   deadline: string;
+  /** Tokens the plan could not fit before the deadline. Missing on older runs. */
+  shortfallTokens?: number;
+  /** Launch stage when planned, with the StonkFun graduation time the launch cooldown reads. Missing on older runs. */
+  launch?: LaunchStage | null;
+  /** "unavailable" when StonkFun did not answer at planning time. */
+  launchCheck?: "stonkfun" | "none" | "unavailable";
+  /** Token-2022 transfer tax each sale pays. Null for none; missing on older runs. */
+  tax?: TaxOnSale | null;
   createdAt: string;
   acknowledgedHolder: boolean;
   killed: boolean;
   lastRefreshAt: string;
   volumeAssumed: boolean;
+  /** What happened to the run, in core's StewardEvent shape, oldest first. The replay reads it. Missing on older runs. */
+  events?: StewardEvent[];
 };
 
 export type AlertRecord = {
   id: string;
   wallet: string;
   runId: string;
-  kind: "due" | "blocked";
+  /** "fired": a trigger fired and the first sale is planned for later. It opens the run without the wallet prompt. */
+  kind: "due" | "blocked" | "fired";
   title: string;
   body: string;
   createdAt: string;

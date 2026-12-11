@@ -1,4 +1,5 @@
 import type { Candle, Holder } from "@steward-pocket/desk";
+import type { PoolTrades } from "./checks";
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<{ status: number; body: unknown }>;
 
@@ -114,6 +115,8 @@ export type LaunchStage = {
   launchpad: string;
   venue: string;
   note: string;
+  /** When the coin left the bonding curve, from the StonkFun record. Only StonkFun coins have it. */
+  graduatedAt?: string | null;
 };
 
 /**
@@ -147,8 +150,15 @@ export function launchStage(pools: PoolSnap[]): LaunchStage | null {
   };
 }
 
+/**
+ * Reserve that trading backs up. One quiet hour should not erase a pool that trades all day:
+ * on 9 Dec BOME's $8.4M pool had an hour with no trades and lost to a $252 pool. So the hourly
+ * figure is floored at a tenth of the day's average hour. A spoofed pool with a huge reserve and
+ * thin daily volume still scores far below a real one.
+ */
 export function credibleDepthUsd(p: Pick<PoolSnap, "reserveUsd" | "volumeH1Usd" | "volumeH24Usd">): number {
-  return Math.min(p.reserveUsd, 50 * p.volumeH24Usd, 500 * p.volumeH1Usd);
+  const hourlyUsd = Math.max(p.volumeH1Usd, p.volumeH24Usd / 240);
+  return Math.min(p.reserveUsd, 50 * p.volumeH24Usd, 500 * hourlyUsd);
 }
 
 export function mapOhlcv(json: any): Candle[] {
@@ -209,6 +219,20 @@ export function mapWalletBalances(json: any): WalletHolding[] {
       };
     })
     .filter((b) => b.mint && b.balance > 0 && (b.valueUsd ?? 0) > 1);
+}
+
+/**
+ * Who traded the pool and when, for the volume concentration check. The page is complete when
+ * CoinGecko returned no next cursor, as the website's adapter reads it.
+ */
+export function mapTraderTrades(json: any): PoolTrades {
+  const trades: PoolTrades["trades"] = [];
+  for (const t of json?.data ?? []) {
+    const a = t.attributes ?? {};
+    const ts = Math.floor(Date.parse(a.block_timestamp) / 1000);
+    if (a.tx_from_address && Number.isFinite(ts)) trades.push({ ts, trader: String(a.tx_from_address) });
+  }
+  return { trades, complete: !json?.meta?.next_cursor };
 }
 
 /** Net token change for holders who traded this pool in the window. One CoinGecko call, not one per wallet. */

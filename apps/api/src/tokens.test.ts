@@ -109,6 +109,20 @@ describe("pool choice", () => {
     );
     expect(pools.map((p) => p.address)).toEqual(["real", "spoof"]);
   });
+
+  it("keeps the main pool through an hour with no trades", () => {
+    // Shapes from GeckoTerminal on 9 Dec 2026, when the phone showed BOME clearing $120 of $2,500.
+    const pool = (mint: string, address: string, name: string, reserve: number, h1: number, h24: number) => ({
+      attributes: { address, name, reserve_in_usd: String(reserve), volume_usd: { h1: String(h1), h24: String(h24) }, base_token_price_usd: "0.001" },
+      relationships: { base_token: { data: { id: `solana_${mint}` } }, dex: { data: { id: "raydium" } } },
+    });
+    const bome = "ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82";
+    const bomePools = mapPools({ data: [pool(bome, "tiny", "BOME / WX", 252, 0, 5), pool(bome, "main", "BOME / SOL", 8_380_376, 0, 482_717)] }, bome);
+    expect(bomePools[0]?.address).toBe("main");
+    const wif = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm";
+    const wifPools = mapPools({ data: [pool(wif, "small", "$WIF / SOL", 83_951, 2_349, 85_277), pool(wif, "main", "$WIF / SOL", 3_371_015, 0, 252_167)] }, wif);
+    expect(wifPools[0]?.address).toBe("main");
+  });
 });
 
 describe("token coverage", () => {

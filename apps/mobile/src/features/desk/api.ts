@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { BookResponse, GuardOutcome, RunView, SignRequest, TokenResponse } from '@/features/desk/types'
+import type { BookResponse, GuardOutcome, ReplayView, RunView, SignRequest, TokenResponse, TrendingRow } from '@/features/desk/types'
 
 export class ApiError extends Error {
   constructor(
@@ -96,6 +96,11 @@ export function fetchRun(apiUrl: string, id: string) {
   return request<{ run: RunView }>(`${apiUrl}/v1/runs/${id}`)
 }
 
+/** The run's log read as the stages of an exit. */
+export function fetchReplay(apiUrl: string, id: string) {
+  return request<ReplayView>(`${apiUrl}/v1/runs/${id}/replay`)
+}
+
 export function checkTranche(apiUrl: string, id: string, index: number, acknowledgeHolder = false) {
   return request<{ outcome: GuardOutcome; sign: SignRequest | null }>(`${apiUrl}/v1/runs/${id}/tranches/${index}/check`, {
     method: 'POST',
@@ -124,7 +129,7 @@ export function requestDevnetDrip(apiUrl: string, wallet: string) {
 }
 
 export function fetchAlerts(apiUrl: string, wallet: string) {
-  return request<{ alerts: Array<{ id: string; kind: 'due' | 'blocked'; title: string; body: string; createdAt: string; runId: string }> }>(
+  return request<{ alerts: Array<{ id: string; kind: 'due' | 'blocked' | 'fired'; title: string; body: string; createdAt: string; runId: string }> }>(
     `${apiUrl}/v1/alerts?wallet=${wallet}`,
   )
 }
@@ -159,6 +164,16 @@ export type WatchRow = {
 export function fetchWatch(apiUrl: string, mints: string[]) {
   const q = new URLSearchParams({ mints: mints.join(',') })
   return request<{ rows: WatchRow[]; ttlMs: number }>(`${apiUrl}/v1/watch?${q}`)
+}
+
+/** Trending Solana tokens from CoinGecko on-chain trending pools. One list for every phone, cached on the proxy. */
+export function fetchTrending(apiUrl: string) {
+  return request<{ rows: TrendingRow[]; ttlMs: number; source: 'coingecko' | 'fixture'; note?: string }>(`${apiUrl}/v1/trending`)
+}
+
+/** Top Solana tokens by CoinGecko market cap, stablecoins left out. One list for every phone. */
+export function fetchTop(apiUrl: string) {
+  return request<{ rows: TrendingRow[]; ttlMs: number; source: 'coingecko' | 'fixture'; note?: string }>(`${apiUrl}/v1/top`)
 }
 
 export function fetchPriceOn(apiUrl: string, mint: string, date: string) {

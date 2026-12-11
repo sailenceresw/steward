@@ -62,7 +62,7 @@ export function SettingsFeatureCluster() {
             placeholder="RPC URL"
             value={url}
           />
-          {status ? <Text className="text-sm text-neutral-600 dark:text-neutral-300">{status}</Text> : null}
+          {status ? <Text className="text-sm text-[#8D9BB5]">{status}</Text> : null}
           <View className="gap-3">
             <Button
               variant="outline"

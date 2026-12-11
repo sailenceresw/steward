@@ -43,6 +43,10 @@ export type ExitRow = {
   holder: HolderRace | null;
   lpRemovedPct: number | null;
   impactSource: ImpactSource;
+  /** Token-2022 transfer tax rate in bps: 0 for none, null when the chain read failed. Missing from an older server. */
+  transferTaxBps?: number | null;
+  /** USD the transfer tax takes from selling the whole position. */
+  transferTaxUsd?: number | null;
   quoteRank: number;
   exitRank: number;
   harderThanQuote: boolean;
@@ -56,6 +60,19 @@ export type Mandate = {
   maxParticipationPct: number;
   minPriceUsd?: number;
   mode: "judge" | "live";
+  /** Wait for this before selling. The deadline then counts from when it fires. Same shape as `@steward/core`. */
+  trigger?: ExitTrigger;
+};
+
+/** A start condition for an armed exit. Any one condition fires it. Same shape as `@steward/core`. */
+export type ExitTrigger = {
+  priceBelowUsd?: number;
+  priceAboveUsd?: number;
+  trailingPct?: number;
+  onDevSell?: boolean;
+  onHolderAlarm?: boolean;
+  /** How long to watch, counted from when the run is armed. */
+  watchHours: number;
 };
 
 export type Tranche = {
@@ -75,7 +92,9 @@ export type GuardName =
   | "impactCap"
   | "participationCap"
   | "lpPull"
-  | "holderAlarm";
+  | "holderAlarm"
+  /** Only on a StonkFun coin: holds scheduled sales for 20 minutes after it graduates. */
+  | "launchCooldown";
 
 export type GuardTrailEntry = {
   guard: GuardName;

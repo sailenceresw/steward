@@ -3,3 +3,27 @@
 
 @import 'heroui-native/styles';
 @source '../node_modules/heroui-native/lib';
+
+/* Steward's palette for HeroUI parts (Settings cards, the cluster picker). The app is dark only. */
+@layer theme {
+  :root {
+    @variant dark {
+      --background: #0b1120;
+      --surface: #131c2e;
+      --surface-secondary: #1a2438;
+      --surface-tertiary: #202c44;
+      --overlay: #131c2e;
+      --muted: #8d9bb5;
+      --default: #1a2438;
+      --accent: #2563eb;
+      --accent-foreground: #ffffff;
+      --field-background: #0b1120;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --danger: #f87171;
+      --segment: #2a3852;
+      --border: #1c2740;
+      --separator: #2a3852;
+    }
+  }
+}
