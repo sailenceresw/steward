@@ -19,6 +19,7 @@ import { getAdapters, RateLimiter } from "@steward/adapters";
 import {
   BudgetSpent,
   CallBudget,
+  keyBasis,
   keyCheck,
   planExitCostPct,
   runBacktest,
@@ -109,6 +110,7 @@ async function checkKey() {
     console.error(`Not starting: ${why}.`);
     process.exit(1);
   }
+  console.log(`Key accepted on ${keyBasis(info)}.`);
 }
 
 /** Step 1. Cached for a day in data/backtest-cache/_screen.json. */
