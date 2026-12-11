@@ -4,7 +4,9 @@ function sig(n: number, digits = 4): string {
   if (n === 0) return "0";
   const abs = Math.abs(n);
   if (abs >= 1) return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-  return Number(n.toPrecision(digits)).toString();
+  // Number(...).toString() writes 0.0000001897 as "1.897e-7". toFixed() never uses an exponent.
+  const decimals = Math.min(20, digits - 1 - Math.floor(Math.log10(abs)));
+  return n.toFixed(decimals).replace(/\.?0+$/, "");
 }
 
 function compact(n: number): string {

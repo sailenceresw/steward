@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { checkTranche, fetchRun, recordTranche } from '@/features/desk/api'
-import { bps, usd, when } from '@/features/desk/format'
+import { bps, tokenAmount, usd, when } from '@/features/desk/format'
 import { scheduleTrancheNotification } from '@/features/desk/notify'
+import { ReplayPanel } from '@/features/desk/replay-view'
 import { signTranche } from '@/features/desk/sign-tranche'
 import { Attribution, DeskButton, GuardList, ModeBanner } from '@/features/desk/ui'
 import { WatchCard } from '@/features/desk/trigger-view'
@@ -27,6 +28,13 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
   const [busyIndex, setBusyIndex] = useState<number | null>(null)
   const [trail, setTrail] = useState<GuardOutcome | null>(null)
   const [note, setNote] = useState<string | null>(null)
+  const [view, setView] = useState<'run' | 'replay'>('run')
+  // A tranche can be signed from its planned time. Re-read the clock so the button turns on when it comes.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
 
   async function sign(index: number, acknowledgeHolder = false) {
     if (!desk.account) return
@@ -67,7 +75,7 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
       if (/reject|declin|cancel/i.test(message)) {
         setNote('The wallet declined the signature. The tranche stays unsigned.')
       } else if (message.includes('Not enough SOL')) {
-        setNote(`${message} Tap Get devnet SOL for the fee on the Book tab, then tap Sign and send devnet memo once. If that fails too, request 1 SOL at faucet.solana.com for the address on the Book tab.`)
+        setNote(`${message} Tap Get devnet SOL for the fee on the Portfolio tab, then tap Sign and send devnet memo once. If that fails too, request 1 SOL at faucet.solana.com for the address on the Portfolio tab.`)
       } else {
         setNote(message)
       }
@@ -79,18 +87,19 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
   const started = useRef(false)
   useEffect(() => {
     if (!autosign || started.current || !desk.account || !run.data) return
-    const next = run.data.run.tranches.find((tranche) => tranche.status === 'pending')
+    const next = run.data.run.tranches.find((tranche) => tranche.status === 'pending' && Date.parse(tranche.at) <= Date.now())
     if (!next) return
     started.current = true
-    void sign(next.index)
+    // Start the signing after the effect, not inside it.
+    void Promise.resolve().then(() => sign(next.index))
   }, [autosign, desk.account, run.data])
 
   const data = run.data?.run
 
   return (
     <ShellUiPage contentContainerClassName="pb-8">
-      {run.isLoading ? <ActivityIndicator color="#E8A54B" /> : null}
-      {run.error ? <Text className="text-sm text-[#E07A5F]">{run.error.message}</Text> : null}
+      {run.isLoading ? <ActivityIndicator color="#5B9BFF" /> : null}
+      {run.error ? <Text className="text-sm text-[#F87171]">{run.error.message}</Text> : null}
       {data ? (
         <>
           <ModeBanner
@@ -101,45 +110,67 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
                 : `Mainnet signs the Jupiter swap. ${data.rule}`
             }
           />
-          <Text className="text-2xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">{data.row.symbol}</Text>
-          <Text className="text-sm leading-5 text-[#6F6558] dark:text-[#A39888]">
+          <Text className="text-2xl font-bold text-[#EEF2FA]">{data.row.symbol}</Text>
+          <Text className="text-sm leading-5 text-[#8D9BB5]">
             Quoted {usd(data.row.quotedUsd)} · would clear {usd(data.row.realisableUsd)}.{' '}
             {data.watch && !data.watch.firedAt ? 'Watch ends' : 'Deadline'} {when(data.deadline)}.
           </Text>
-          {data.mandate.trigger && data.watch ? <WatchCard trigger={data.mandate.trigger} watch={data.watch} /> : null}
-          {data.tranches.map((tranche) => (
-            <View key={tranche.index} className="gap-3 rounded-2xl bg-[#1C1916] px-4 py-4">
-              <Text className="text-base font-bold text-[#F4EFE6]">
+          <View accessibilityRole="tablist" className="flex-row gap-2">
+            {(['run', 'replay'] as const).map((tab) => (
+              <Pressable
+                accessibilityRole="tab"
+                accessibilityState={{ selected: view === tab }}
+                className={`flex-1 items-center rounded-2xl px-4 py-3 ${view === tab ? 'bg-[#2563EB]' : 'border border-[#2A3852]'}`}
+                key={tab}
+                onPress={() => setView(tab)}
+              >
+                <Text className={`text-sm font-bold ${view === tab ? 'text-white' : 'text-[#EEF2FA]'}`}>{tab === 'run' ? 'Run' : 'Replay'}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {view === 'replay' ? (
+            <ReplayPanel
+              apiUrl={desk.apiUrl}
+              id={id}
+              version={`${data.tranches.map((t) => t.status).join(',')}|${data.killed}|${data.watch?.firedAt ?? ''}|${data.watch?.checkedAt ?? ''}`}
+            />
+          ) : null}
+          {view === 'run' && data.mandate.trigger && data.watch ? <WatchCard trigger={data.mandate.trigger} watch={data.watch} /> : null}
+          {view === 'run' && data.tranches.map((tranche) => (
+            <View key={tranche.index} className="gap-3 rounded-2xl bg-[#131C2E] px-4 py-4">
+              <Text className="text-base font-bold text-[#EEF2FA]">
                 Tranche {tranche.index + 1} · {tranche.status}
               </Text>
-              <Text className="text-sm text-[#A39888]">
-                {when(tranche.at)} · {tranche.sizeTokens.toPrecision(4)} tokens · {usd(tranche.expectedOutUsd)} · impact {bps(tranche.expectedImpactBps)}
+              <Text className="text-sm text-[#8D9BB5]">
+                {when(tranche.at)} · {tokenAmount(tranche.sizeTokens)} tokens · {usd(tranche.expectedOutUsd)} · impact {bps(tranche.expectedImpactBps)}
               </Text>
               {tranche.paper && tranche.paperFillUsd !== undefined ? (
-                <Text className="text-sm text-[#E8A54B]">Paper fill {usd(tranche.paperFillUsd)}. Not a swap.</Text>
+                <Text className="text-sm text-[#5B9BFF]">Paper fill {usd(tranche.paperFillUsd)}. Not a swap.</Text>
               ) : null}
-              {tranche.signature ? <Text className="text-xs text-[#8FBF9F]">Signature {ellipsify(tranche.signature, 10)}</Text> : null}
-              {tranche.blockReason && tranche.status !== 'signed' ? <Text className="text-sm text-[#E07A5F]">{tranche.blockReason}</Text> : null}
+              {tranche.signature ? <Text className="text-xs text-[#34D399]">Signature {ellipsify(tranche.signature, 10)}</Text> : null}
+              {tranche.blockReason && tranche.status !== 'signed' ? <Text className="text-sm text-[#F87171]">{tranche.blockReason}</Text> : null}
               {tranche.status !== 'signed' ? (
                 <DeskButton
-                  disabled={busyIndex !== null || !desk.account}
+                  disabled={busyIndex !== null || !desk.account || Date.parse(tranche.at) > now}
                   label={
-                    busyIndex === tranche.index
-                      ? 'Waiting for the wallet…'
-                      : desk.mode === 'judge'
-                        ? 'Sign and send devnet memo'
-                        : 'Sign and send swap'
+                    Date.parse(tranche.at) > now
+                      ? `Due ${when(tranche.at)}`
+                      : busyIndex === tranche.index
+                        ? 'Waiting for the wallet…'
+                        : desk.mode === 'judge'
+                          ? 'Sign and send devnet memo'
+                          : 'Sign and send swap'
                   }
                   onPress={() => sign(tranche.index)}
                 />
               ) : null}
             </View>
           ))}
-          {note ? <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{note}</Text> : null}
-          {trail && !trail.pass && trail.action === 'pause' && trail.guard === 'holderAlarm' ? (
+          {view === 'run' && note ? <Text className="text-sm leading-5 text-[#EEF2FA]">{note}</Text> : null}
+          {view === 'run' && trail && !trail.pass && trail.action === 'pause' && trail.guard === 'holderAlarm' ? (
             <DeskButton disabled={busyIndex !== null} label="Acknowledge holder alarm and sign" onPress={() => sign(trail.guard === 'holderAlarm' ? data.tranches.find((t) => t.status !== 'signed')?.index ?? 0 : 0, true)} />
           ) : null}
-          {trail ? <GuardList trail={trail.trail} /> : null}
+          {view === 'run' && trail ? <GuardList trail={trail.trail} /> : null}
         </>
       ) : null}
       <Attribution />

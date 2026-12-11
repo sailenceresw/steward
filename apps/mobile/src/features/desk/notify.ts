@@ -1,4 +1,5 @@
 import * as Notifications from 'expo-notifications'
+import { AndroidImportance } from 'expo-notifications'
 import { Platform } from 'react-native'
 
 Notifications.setNotificationHandler({
@@ -23,7 +24,7 @@ export async function ensureNotificationPermission(): Promise<boolean> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('tranches', {
       name: 'Exit tranches',
-      importance: Notifications.AndroidImportance.HIGH,
+      importance: AndroidImportance.HIGH,
     })
   }
   const current = await Notifications.getPermissionsAsync()
@@ -57,7 +58,7 @@ export async function notifyWatch(title: string, body: string, mint: string, tok
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('watch', {
       name: 'Price and liquidity',
-      importance: Notifications.AndroidImportance.HIGH,
+      importance: AndroidImportance.HIGH,
     })
   }
   await Notifications.scheduleNotificationAsync({

@@ -1,9 +1,9 @@
 import { allowanceSentence, bedAndBreakfastWarning, compareLadder, disposeFromPool, estimateCgt, priceLadder, sameDayWarning, type CostPool } from '@steward-pocket/desk'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
 import { fetchPriceOn, fetchToken, sellChunk } from '@/features/desk/api'
-import { tokenAmount } from '@/features/desk/format'
+import { price as priceText, tokenAmount, usd } from '@/features/desk/format'
 import { pushHistory, readGbpPerUsd, readGainsThisYear, readHistory, readPool, writeGbpPerUsd, writePool } from '@/features/desk/local-store'
 import { signTranche } from '@/features/desk/sign-tranche'
 import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
@@ -20,9 +20,12 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
   })
   const row = token.data?.row
   const [size, setSize] = useState(tokens && Number(tokens) > 0 ? tokens : '')
-  useEffect(() => {
+  // A notification can open this screen again with a new size. Copy it in when the params change.
+  const [params, setParams] = useState(`${mint}|${tokens}`)
+  if (params !== `${mint}|${tokens}`) {
+    setParams(`${mint}|${tokens}`)
     if (tokens && Number(tokens) > 0) setSize(tokens)
-  }, [mint, tokens])
+  }
   const [parts, setParts] = useState('3')
   const [step, setStep] = useState('0')
   const [busy, setBusy] = useState<number | null>(null)
@@ -81,7 +84,7 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
         return
       }
       if (!(gbpPerUsd > 0) || !(Number(costTokens) > 0)) {
-        setBasisNote(`CoinGecko price that day was $${found.priceUsd}. Enter how many tokens and £ per $ to turn it into a cost.`)
+        setBasisNote(`CoinGecko price that day was ${priceText(found.priceUsd)}. Enter how many tokens and £ per $ to turn it into a cost.`)
         return
       }
       const cost = Number(costTokens) * found.priceUsd * gbpPerUsd
@@ -154,30 +157,30 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
         label={desk.mode === 'judge' ? 'DEVNET SIGNS A MEMO' : 'MAINNET SIGNS A SWAP'}
         note={desk.mode === 'judge' ? 'Each chunk is a separate devnet memo. Nothing is signed until you tap that chunk. You can stop after any one.' : 'Each chunk is its own Jupiter transaction. Sign one, then decide on the next.'}
       />
-      <Text className="text-3xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">{row?.symbol ?? symbol ?? 'Sell'}</Text>
-      <TextInput className="rounded-2xl bg-[#1C1916] px-4 py-3 text-base text-[#F4EFE6]" keyboardType="decimal-pad" onChangeText={setSize} placeholder="Tokens to sell" placeholderTextColor="#6F6558" value={size} />
+      <Text className="text-3xl font-bold text-[#EEF2FA]">{row?.symbol ?? symbol ?? 'Sell'}</Text>
+      <TextInput className="rounded-2xl bg-[#131C2E] px-4 py-3 text-base text-[#EEF2FA]" keyboardType="decimal-pad" onChangeText={setSize} placeholder="Tokens to sell" placeholderTextColor="#64748B" value={size} />
       <View className="flex-row gap-2">
-        <TextInput className="flex-1 rounded-2xl bg-[#1C1916] px-4 py-3 text-base text-[#F4EFE6]" keyboardType="number-pad" onChangeText={setParts} placeholder="Chunks 2-5" placeholderTextColor="#6F6558" value={parts} />
-        <TextInput className="flex-1 rounded-2xl bg-[#1C1916] px-4 py-3 text-base text-[#F4EFE6]" keyboardType="decimal-pad" onChangeText={setStep} placeholder="Price step %" placeholderTextColor="#6F6558" value={step} />
+        <TextInput className="flex-1 rounded-2xl bg-[#131C2E] px-4 py-3 text-base text-[#EEF2FA]" keyboardType="number-pad" onChangeText={setParts} placeholder="Chunks 2-5" placeholderTextColor="#64748B" value={parts} />
+        <TextInput className="flex-1 rounded-2xl bg-[#131C2E] px-4 py-3 text-base text-[#EEF2FA]" keyboardType="decimal-pad" onChangeText={setStep} placeholder="Price step %" placeholderTextColor="#64748B" value={step} />
       </View>
       {compared ? (
-        <View className="gap-2 rounded-2xl bg-[#1C1916] px-4 py-4">
-          <Text className="text-base font-bold text-[#F4EFE6]">One sale would clear about ${compared.singleOutUsd.toFixed(2)}</Text>
-          <Text className="text-base text-[#F4EFE6]">Back to back, the chunks clear about ${compared.chunkOutUsd.toFixed(2)}. That is the same pool, with no refill between sales.</Text>
-          <Text className="text-xs leading-5 text-[#A39888]">A fresh quote of one chunk, repeated {compared.chunks.length} times, would be about ${compared.refillRepeatUsd.toFixed(2)}. That counts only if the pool is refilled before each chunk. It is not a saving you are owed. Devnet uses the pool reserve. A mainnet sign still asks Jupiter for that chunk.</Text>
+        <View className="gap-2 rounded-2xl bg-[#131C2E] px-4 py-4">
+          <Text className="text-base font-bold text-[#EEF2FA]">One sale would clear about {usd(compared.singleOutUsd)}</Text>
+          <Text className="text-base text-[#EEF2FA]">Back to back, the chunks clear about {usd(compared.chunkOutUsd)}. That is the same pool, with no refill between sales.</Text>
+          <Text className="text-xs leading-5 text-[#8D9BB5]">A fresh quote of one chunk, repeated {compared.chunks.length} times, would be about {usd(compared.refillRepeatUsd)}. That counts only if the pool is refilled before each chunk. It is not a saving you are owed. Devnet uses the pool reserve. A mainnet sign still asks Jupiter for that chunk.</Text>
           {compared.chunks.map((chunk) => (
-            <View key={chunk.index} className="gap-2 border-t border-[#3A332C] pt-3">
-              <Text className="text-sm text-[#F4EFE6]">
-                Chunk {chunk.index + 1} · {tokenAmount(chunk.tokens)} tokens · about ${chunk.outUsd.toFixed(2)} · impact {chunk.impactBps.toFixed(0)} bps
-                {chunk.targetPriceUsd ? ` · target $${chunk.targetPriceUsd.toPrecision(4)}` : ''}
+            <View key={chunk.index} className="gap-2 border-t border-[#2A3852] pt-3">
+              <Text className="text-sm text-[#EEF2FA]">
+                Chunk {chunk.index + 1} · {tokenAmount(chunk.tokens)} tokens · about {usd(chunk.outUsd)} · impact {chunk.impactBps.toFixed(0)} bps
+                {chunk.targetPriceUsd ? ` · target ${priceText(chunk.targetPriceUsd)}` : ''}
               </Text>
               {tax && chunk.index === 0 ? (
-                <Text className="text-sm leading-5 text-[#F4EFE6]">
+                <Text className="text-sm leading-5 text-[#EEF2FA]">
                   Gain £{tax.gainGbp.toFixed(0)}, est. tax £{tax.taxGbp.toFixed(0)}. {allowanceSentence(tax)} Estimate, not tax advice.
                 </Text>
               ) : null}
               {signed[chunk.index] ? (
-                <Text className="text-xs text-[#8FBF9F]">Signed {ellipsify(signed[chunk.index]!, 8)}</Text>
+                <Text className="text-xs text-[#34D399]">Signed {ellipsify(signed[chunk.index]!, 8)}</Text>
               ) : (
                 <DeskButton disabled={busy !== null || !desk.account} label={busy === chunk.index ? 'Waiting for the wallet…' : desk.mode === 'judge' ? 'Sign this memo' : 'Sign this swap'} onPress={() => void signOne(chunk.index)} />
               )}
@@ -185,19 +188,19 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
           ))}
         </View>
       ) : (
-        <Text className="text-sm leading-5 text-[#6F6558] dark:text-[#A39888]">Enter a size. A pool with depth is needed before the ladder can estimate impact.</Text>
+        <Text className="text-sm leading-5 text-[#8D9BB5]">Enter a size. A pool with depth is needed before the ladder can estimate impact.</Text>
       )}
-      {note ? <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{note}</Text> : null}
+      {note ? <Text className="text-sm leading-5 text-[#EEF2FA]">{note}</Text> : null}
       <View className="gap-2">
-        <Text className="text-base font-bold text-[#1C1916] dark:text-[#F4EFE6]">UK capital gains preview</Text>
-        <Text className="text-sm leading-5 text-[#6F6558] dark:text-[#A39888]">Section 104 pool, the £3,000 annual exempt amount, and 18% or 24%. Stored only on this phone. Same-day buys should be entered on their own. The 30-day rule is a warning: a buy you have not made yet cannot be matched. Estimate, not tax advice.</Text>
-        <TextInput className="rounded-2xl bg-[#1C1916] px-4 py-3 text-[#F4EFE6]" keyboardType="decimal-pad" onChangeText={setCostTokens} placeholder="Tokens in the pool" placeholderTextColor="#6F6558" value={costTokens} />
-        <TextInput className="rounded-2xl bg-[#1C1916] px-4 py-3 text-[#F4EFE6]" keyboardType="decimal-pad" onChangeText={setCostGbp} placeholder="Total cost £" placeholderTextColor="#6F6558" value={costGbp} />
-        <TextInput className="rounded-2xl bg-[#1C1916] px-4 py-3 text-[#F4EFE6]" keyboardType="decimal-pad" onChangeText={(value) => { setFx(value); if (Number(value) > 0) writeGbpPerUsd(Number(value)) }} placeholder="£ per $" placeholderTextColor="#6F6558" value={fx} />
-        <TextInput className="rounded-2xl bg-[#1C1916] px-4 py-3 text-[#F4EFE6]" onChangeText={setDate} placeholder="Buy date dd-mm-yyyy" placeholderTextColor="#6F6558" value={date} />
+        <Text className="text-base font-bold text-[#EEF2FA]">UK capital gains preview</Text>
+        <Text className="text-sm leading-5 text-[#8D9BB5]">Section 104 pool, the £3,000 annual exempt amount, and 18% or 24%. Stored only on this phone. Same-day buys should be entered on their own. The 30-day rule is a warning: a buy you have not made yet cannot be matched. Estimate, not tax advice.</Text>
+        <TextInput className="rounded-2xl bg-[#131C2E] px-4 py-3 text-[#EEF2FA]" keyboardType="decimal-pad" onChangeText={setCostTokens} placeholder="Tokens in the pool" placeholderTextColor="#64748B" value={costTokens} />
+        <TextInput className="rounded-2xl bg-[#131C2E] px-4 py-3 text-[#EEF2FA]" keyboardType="decimal-pad" onChangeText={setCostGbp} placeholder="Total cost £" placeholderTextColor="#64748B" value={costGbp} />
+        <TextInput className="rounded-2xl bg-[#131C2E] px-4 py-3 text-[#EEF2FA]" keyboardType="decimal-pad" onChangeText={(value) => { setFx(value); if (Number(value) > 0) writeGbpPerUsd(Number(value)) }} placeholder="£ per $" placeholderTextColor="#64748B" value={fx} />
+        <TextInput className="rounded-2xl bg-[#131C2E] px-4 py-3 text-[#EEF2FA]" onChangeText={setDate} placeholder="Buy date dd-mm-yyyy" placeholderTextColor="#64748B" value={date} />
         <DeskButton label="Use CoinGecko price on that date" onPress={() => void loadDatePrice()} tone="ghost" />
         <DeskButton label={rate === 'higher' ? 'Using higher rate 24%' : 'Using basic rate 18%'} onPress={() => setRate(rate === 'higher' ? 'basic' : 'higher')} tone="ghost" />
-        {rate === 'basic' ? <TextInput className="rounded-2xl bg-[#1C1916] px-4 py-3 text-[#F4EFE6]" keyboardType="decimal-pad" onChangeText={setIncome} placeholder="Taxable income £" placeholderTextColor="#6F6558" value={income} /> : null}
+        {rate === 'basic' ? <TextInput className="rounded-2xl bg-[#131C2E] px-4 py-3 text-[#EEF2FA]" keyboardType="decimal-pad" onChangeText={setIncome} placeholder="Taxable income £" placeholderTextColor="#64748B" value={income} /> : null}
         <DeskButton
           label="Save this pool"
           onPress={() => {
@@ -206,10 +209,10 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
           }}
           tone="ghost"
         />
-        {tax ? tax.warnings.map((warning) => <Text key={warning} className="text-xs leading-5 text-[#6F6558] dark:text-[#A39888]">{warning}</Text>) : null}
-        {basisNote ? <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{basisNote}</Text> : null}
+        {tax ? tax.warnings.map((warning) => <Text key={warning} className="text-xs leading-5 text-[#8D9BB5]">{warning}</Text>) : null}
+        {basisNote ? <Text className="text-sm leading-5 text-[#EEF2FA]">{basisNote}</Text> : null}
       </View>
-      {!desk.account ? <Text className="text-sm text-[#E07A5F]">Connect a wallet on the Book tab before signing.</Text> : null}
+      {!desk.account ? <Text className="text-sm text-[#F87171]">Connect a wallet on the Portfolio tab before signing.</Text> : null}
       <Attribution />
     </ShellUiPage>
   )

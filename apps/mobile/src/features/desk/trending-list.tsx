@@ -33,7 +33,7 @@ export function TrendingList({
         const on = pinned.has(row.mint)
         const day = row.change24hPct
         return (
-          <View key={row.mint} className="flex-row items-center gap-2 rounded-2xl bg-[#1C1916] pl-4">
+          <View key={row.mint} className="flex-row items-center gap-2 rounded-2xl bg-[#131C2E] pl-4">
             <Pressable
               accessibilityHint="Opens the token: what it really sells for, days to exit, holders"
               accessibilityLabel={`${row.symbol}, ${price(row.priceUsd)}, 24 hours ${pct(day)}`}
@@ -42,21 +42,21 @@ export function TrendingList({
               onPress={() => onOpen(row)}
             >
               <View className="flex-row items-baseline gap-2">
-                <Text className="text-xs text-[#A39888]">{i + 1}</Text>
-                <Text className="text-base font-bold text-[#F4EFE6]" numberOfLines={1}>
+                <Text className="text-xs text-[#8D9BB5]">{i + 1}</Text>
+                <Text className="text-base font-bold text-[#EEF2FA]" numberOfLines={1}>
                   {row.symbol}
                 </Text>
-                <Text className="flex-1 text-xs text-[#A39888]" numberOfLines={1}>
+                <Text className="flex-1 text-xs text-[#8D9BB5]" numberOfLines={1}>
                   {row.name}
                 </Text>
               </View>
-              <Text className="text-sm text-[#F4EFE6]">
+              <Text className="text-sm text-[#EEF2FA]">
                 {price(row.priceUsd)} · 1h {pct(row.change1hPct)} ·{' '}
-                <Text style={{ color: day === null ? '#A39888' : day >= 0 ? '#8FBF9F' : '#E07A5F' }}>
+                <Text style={{ color: day === null ? '#8D9BB5' : day >= 0 ? '#34D399' : '#F87171' }}>
                   24h {pct(day)}
                 </Text>
               </Text>
-              <Text className="text-xs text-[#A39888]">
+              <Text className="text-xs text-[#8D9BB5]">
                 {row.marketCapUsd !== undefined
                   ? `Market cap ${compactUsd(row.marketCapUsd ?? null)}${row.rank ? ` · CoinGecko #${row.rank}` : ''} · 24h volume ${compactUsd(row.volumeH24Usd)}`
                   : `Liquidity ${compactUsd(row.reserveUsd)} · 24h volume ${compactUsd(row.volumeH24Usd)} · ${row.dex}`}
@@ -70,7 +70,7 @@ export function TrendingList({
               hitSlop={8}
               onPress={() => onStar(row)}
             >
-              <Text className="text-2xl" style={{ color: on ? '#E8A54B' : '#6F6558' }}>
+              <Text className="text-2xl" style={{ color: on ? '#FBBF24' : '#64748B' }}>
                 {on ? '★' : '☆'}
               </Text>
             </Pressable>

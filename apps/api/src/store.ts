@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
 import type { ExitRow, Mandate, Quote, Tranche } from "@steward-pocket/desk";
+import type { StewardEvent } from "@steward/core";
 import type { LiquidityHour, VolumeHour } from "./checks";
 import type { LaunchStage } from "./coingecko";
 import type { TaxOnSale } from "./tax";
@@ -34,6 +35,8 @@ export type RunRecord = {
   watch?: WatchState | null;
   tranches: TrancheState[];
   deadline: string;
+  /** Tokens the plan could not fit before the deadline. Missing on older runs. */
+  shortfallTokens?: number;
   /** Launch stage when planned, with the StonkFun graduation time the launch cooldown reads. Missing on older runs. */
   launch?: LaunchStage | null;
   /** "unavailable" when StonkFun did not answer at planning time. */
@@ -45,6 +48,8 @@ export type RunRecord = {
   killed: boolean;
   lastRefreshAt: string;
   volumeAssumed: boolean;
+  /** What happened to the run, in core's StewardEvent shape, oldest first. The replay reads it. Missing on older runs. */
+  events?: StewardEvent[];
 };
 
 export type AlertRecord = {
