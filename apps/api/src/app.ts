@@ -8,7 +8,7 @@ import type { Env } from "./env";
 import { jupiterQuotes, jupiterSwap } from "./jupiter";
 import { assembleRow, fixtureCatalog, fixtureRows, hourlyForPlan, PAPER_BOOK, quotesFor, rankRows, saleTax, type MarketParts } from "./market";
 import { addressFromText, resolveAddress } from "./resolve";
-import { appendEvent, mapPoolTrades, phoneReplay, planPayload, runFills, scoreFill, type Score } from "./replay";
+import { appendEvent, executionView, mapPoolTrades, phoneReplay, planPayload, runFills, scoreFill, type Score } from "./replay";
 import { StonkFun, withStonkLaunch } from "./stonkfun";
 import { TransferFees } from "./tax";
 import { type RunRecord, type Store, type TrancheState } from "./store";
@@ -844,7 +844,7 @@ export function createApp(deps: AppDeps) {
       if (req.method === "GET" && replay) {
         const run = deps.store.read().runs.find((r) => r.id === replay[1]);
         if (!run) return fail(404, "No exit with that id");
-        return json({ attribution: ATTRIBUTION, runId: run.id, mode: run.mode, symbol: run.row.symbol, ...phoneReplay(run) });
+        return json({ attribution: ATTRIBUTION, runId: run.id, mode: run.mode, symbol: run.row.symbol, execution: executionView(run), ...phoneReplay(run) });
       }
       if (req.method === "GET" && url.pathname.startsWith("/v1/runs/")) {
         const id = url.pathname.slice("/v1/runs/".length);

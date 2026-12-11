@@ -1,7 +1,8 @@
 // The run's event log, in core's StewardEvent shape, and the replay the phone reads from it.
 // The steps come from core's replaySteps, the same reader the website uses. The phone only
 // changes the wording that would be wrong for a phone run (see phoneReplay).
-import { fillBenchmarkBps, REPLAY_STAGES, replaySteps, type EventType, type FillBenchmark, type PoolTrade, type ReplayStep, type StewardEvent } from "@steward/core";
+import { fillBenchmarkBps, REPLAY_STAGES, SLIPPAGE_CEILING_BPS, replaySteps, type EventType, type FillBenchmark, type PoolTrade, type ReplayStep, type StewardEvent } from "@steward/core";
+import { SWAP_SLIPPAGE_BPS } from "./jupiter";
 import type { RunRecord } from "./store";
 
 /** Adds one event at the end of the run's log. The position is its place in the log. */
@@ -160,4 +161,16 @@ export function runFills(run: RunRecord): FillSummary {
   const weight = scored.reduce((a, f) => a + f.usdReceived, 0);
   const averageBps = weight > 0 ? scored.reduce((a, f) => a + f.exTaxBps! * f.usdReceived, 0) / weight : null;
   return { fills, averageBps, scored: scored.length };
+}
+
+/** What a run really applies when it sells, for the Desk log. Phone runs do not move their schedule. */
+export type ExecutionView = {
+  /** Slippage the Jupiter order asks for. Null for a devnet run, which signs a memo and swaps nothing. */
+  slippageBps: number | null;
+  slippageCeilingBps: number;
+  scheduleMoved: false;
+};
+
+export function executionView(run: RunRecord): ExecutionView {
+  return { slippageBps: run.mode === "live" ? SWAP_SLIPPAGE_BPS : null, slippageCeilingBps: SLIPPAGE_CEILING_BPS, scheduleMoved: false };
 }

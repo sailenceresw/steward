@@ -24,6 +24,9 @@ function orderUrl(base: string, params: Record<string, string>): string {
   return url.toString();
 }
 
+/** Slippage every Jupiter order asks for, in bps. Under core's SLIPPAGE_CEILING_BPS. */
+export const SWAP_SLIPPAGE_BPS = 50;
+
 export async function jupiterQuotes(opts: {
   quoteUrl: string;
   apiKey: string;
@@ -44,7 +47,7 @@ export async function jupiterQuotes(opts: {
         inputMint: opts.mint,
         outputMint: USDC_MINT,
         amount: String(amount),
-        slippageBps: "50",
+        slippageBps: String(SWAP_SLIPPAGE_BPS),
       }),
       { headers },
     );
@@ -82,7 +85,7 @@ export async function jupiterSwap(opts: {
       outputMint: USDC_MINT,
       amount: String(amount),
       taker: opts.user,
-      slippageBps: "50",
+      slippageBps: String(SWAP_SLIPPAGE_BPS),
     }),
     { headers },
   );
