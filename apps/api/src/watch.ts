@@ -1,6 +1,6 @@
-import { ImpactCurve, paperQuotes, riskScore, type Quote } from "@steward-pocket/desk";
+import { ImpactCurve, paperQuotes, riskScore, type Quote, type TokenSecurity } from "@steward-pocket/desk";
 import { CoinGecko, mapLiquidity, mapPools, mapTokenMeta } from "./coingecko";
-import { assembleRow, fixtureCatalog, netLpRemovedPct } from "./market";
+import { assembleRow, fixtureCatalog, netLpRemovedPct, securityOf } from "./market";
 
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
@@ -20,6 +20,8 @@ export type WatchRow = {
   haircutBps: number | null;
   risk: number | null;
   riskLabel: "calm" | "watch" | "hot" | null;
+  /** Mint authority, freeze authority and honeypot flag from CoinGecko token info. Missing when it was not read. */
+  security?: TokenSecurity;
   reason?: string;
   source: "coingecko" | "fixture";
 };
@@ -70,6 +72,7 @@ function fromParts(mint: string, source: WatchRow["source"]): WatchRow {
     haircutBps: row.haircutBps,
     risk: risk.score,
     riskLabel: risk.label,
+    security: securityOf(parts.meta),
     source: "fixture",
   };
 }
@@ -125,6 +128,7 @@ export async function watchRows(cg: CoinGecko, mints: string[]): Promise<WatchRo
           risk: null,
           riskLabel: null,
           reason: "No listed price and no on-chain pool. Nothing here is a price.",
+          ...(infoBody ? { security: securityOf(meta) } : {}),
           source: "coingecko",
         });
         continue;
@@ -153,6 +157,7 @@ export async function watchRows(cg: CoinGecko, mints: string[]): Promise<WatchRo
         haircutBps: haircut,
         risk: risk.score,
         riskLabel: risk.label,
+        ...(infoBody ? { security: securityOf(meta) } : {}),
         source: "coingecko",
       });
     } catch (err) {

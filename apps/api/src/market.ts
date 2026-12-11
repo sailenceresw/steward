@@ -10,6 +10,7 @@ import {
   type HolderRace,
   type ImpactSource,
   type Quote,
+  type TokenSecurity,
 } from "@steward-pocket/desk";
 import { launchCooldown, LP_PULL_LIMIT_PCT } from "@steward/core";
 import type { PoolTrades } from "./checks";
@@ -83,6 +84,11 @@ export function guardHolds(
   return held;
 }
 
+/** The risk chip inputs from CoinGecko token info, as sent on the token screen. */
+export function securityOf(meta: Pick<TokenMeta, "mintAuthority" | "freezeAuthority" | "honeypot">): TokenSecurity {
+  return { mintAuthority: meta.mintAuthority, freezeAuthority: meta.freezeAuthority, honeypot: meta.honeypot };
+}
+
 export function assembleRow(parts: MarketParts, now: number = Date.now()): Omit<ExitRow, "quoteRank" | "exitRank" | "harderThanQuote"> {
   const price = parts.pool?.priceUsd ?? 0;
   const quotes = quotesFor(parts);
@@ -108,7 +114,7 @@ export function assembleRow(parts: MarketParts, now: number = Date.now()): Omit<
     lpRemovedPct: lp,
   });
   // The transfer tax comes out of the real sell value once. Rows without a fee read keep their old shape.
-  return { ...taxRow(row, parts.transferFee, saleTax(parts)), heldBy: guardHolds(row, parts.launch, now) };
+  return { ...taxRow(row, parts.transferFee, saleTax(parts)), heldBy: guardHolds(row, parts.launch, now), security: securityOf(parts.meta) };
 }
 
 /** Net liquidity removed in the sample window, as a percent of depth before that removal. */

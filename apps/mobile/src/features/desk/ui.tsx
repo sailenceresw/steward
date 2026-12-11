@@ -1,5 +1,6 @@
 import { Image, Linking, Pressable, Text, View } from 'react-native'
 import { bps, days, price, shortMint, taxPct, usd } from '@/features/desk/format'
+import { RiskBadges } from '@/features/desk/risk-badges'
 import { ATTRIBUTION, type ExitRow, type GuardTrailEntry } from '@/features/desk/types'
 
 const GECKOTERMINAL = 'https://www.geckoterminal.com?utm_source=steward&utm_medium=referral'
@@ -72,6 +73,7 @@ export function RowCard({ row, onPress, onPlan }: { row: ExitRow; onPress: () =>
       </Text>
       {row.transferTaxBps ? <Text className="text-xs font-semibold text-[#FBBF24]">Transfer tax {taxPct(row.transferTaxBps)} · already out of Cash out</Text> : null}
       {row.heldBy && row.heldBy.length > 0 ? <Text className="text-xs font-semibold text-[#FBBF24]">Held by guards: {row.heldBy.join(', ')}. A sale waits until it clears.</Text> : null}
+      {row.security !== undefined ? <RiskBadges compact security={row.security} /> : null}
       {haircut && onPlan ? <DeskButton compact label={`Plan exit · ${row.symbol}`} onPress={onPlan} /> : null}
     </Pressable>
   )
