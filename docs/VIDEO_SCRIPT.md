@@ -1,52 +1,66 @@
 # Steward: demo video script (under 3 minutes)
 
-Record at 1440 x 900 or larger, dark theme, browser zoom 100%. Speak slowly; each block below is timed for about 130 words a minute. Total 2:50.
+Record the phone screen (Android screen recorder or `scrcpy --record`), portrait, release APK, devnet, judge mode on. Speak slowly; each block is timed for about 130 words a minute. Total about 2:50. The shot list with taps is in [DEMO.md](DEMO.md).
 
 Before recording:
 
-- Make one real live sale of about $5 with your own wallet on a live run, so step 5 has a real Solana Explorer link. Keep the run page open in a tab.
-- Open these tabs in order: the home page, a sample report, the plan page for one token from it, a paper run on its Replay tab (`/run/<id>?tab=replay`), the live run, the Results page.
+- Open the app once so the hosted API is awake.
+- In Settings, allow the on-time buzz.
+- Arm one exit a few minutes before the hour, so its first tranche buzzes during the take.
+- Have a wallet's Receive QR ready on another screen.
 
 ---
 
-## 1. The problem (0:00 to 0:25)
+## 1. Know when to get out (0:00 to 0:15)
 
-**Screen:** home page, the hero and the gap chart under it.
+**Screen:** the welcome screen.
 
-**Say:** "On a long-tail Solana token, the chart price is not what you can sell for. The chart is the last trade. Selling a real position walks down a thin pool. We replayed one week for fourteen long-tail tokens: selling ten thousand dollars in one swap would have lost more than half of it in six of them. The median loss was eighty-two percent. Steward is an exit desk for that problem."
+**Say:** "Know when to get out. Know what you can really sell, then sell it safely. Steward is the exit desk for Solana long-tail tokens."
 
-## 2. Exit report and the ladder (0:25 to 1:00)
+## 2. Scan a wallet (0:15 to 0:40)
 
-**Screen:** open the sample report. Hover a dotted figure to show its source. Scroll the exit ladder. Then open a token's plan page and show the take-profit ladder card.
+**Screen:** Portfolio, tap Scan, point at the QR. The wallet's portfolio opens read-only.
 
-**Say:** "Paste any wallet. For every token Steward shows the marked value next to what Jupiter would really pay, how many days a clean exit takes at your impact limit, and whether the top holders are already selling. Every number shows its Coingecko or Jupiter source on hover. If you would rather sell into strength, the ladder sells a share at one and a half, two and three times today's price, with a stop under every rung."
+**Say:** "Scan any wallet's QR. Without connecting anything, Steward shows what that wallet says its tokens are worth, and what one swap of each would really cash out."
 
-## 3. A plain-English rule becomes a plan (1:00 to 1:30)
+## 3. Exit cost (0:40 to 1:00)
 
-**Screen:** on the plan page, pick the example "sell half my … if it rises above …, trailing stop 20%", press Apply, show the filled settings and the schedule.
+**Screen:** back on your own Portfolio. The headline card. Long-press Cash out to open the source sheet.
 
-**Say:** "Or just say it. 'Sell half if it rises above this price, trailing stop twenty percent.' Steward turns the rule into settings you confirm. The planner sizes each sale to the smaller of the impact cap and a share of that hour's usual volume, and places the sales in the pool's busiest hours, from Coingecko's hourly candles."
+**Say:** "The gap between the two is the Exit cost: what you lose to price impact and transfer tax if you sell in one go. Every number says where it came from. This one is a CoinGecko on-chain pool, fetched a minute ago."
 
-## 4. A guarded sale in the replay (1:30 to 2:05)
+## 4. Where it comes from (1:00 to 1:20)
 
-**Screen:** the paper run's Replay tab. Press Play at 2x. Let it reach the eight checks, then the fill and the score. Press a stage to jump to the Desk log entry.
+**Screen:** the breakdown under the headline. Tap Price impact. Scroll to a row with risk chips and its Plan exit button.
 
-**Say:** "Here is a real run, played from its event log. The rule, the mandate, the plan. Then eight checks: kill switch, deadline, a price check, your floor, a fresh impact quote, share of last hour's volume, an alarm for liquidity pulled from the pool, and the holder alarm. If the volume looks concentrated in a few wallets, the volume share uses a normal hour instead. Any red light stops the sale and says why; amber means the data was not there. The sale fills on Jupiter, and the score rates it in basis points against everyone else's trades in the same minute. Every step links back to the Desk log."
+**Say:** "Steward splits the Exit cost by cause, so you see which tokens are expensive to leave and why. Each row shows its risk: mint authority, freeze authority, honeypot."
 
-## 5. A live fill on Solana (2:05 to 2:25)
+## 5. Plan the exit (1:20 to 1:45)
 
-**Screen:** the live run page: the signed sale, then its Solana Explorer link.
+**Screen:** Plan exit, the example rule, Read the rule, the tranches, Arm this exit, the next sale card.
 
-**Say:** "In live mode Phantom signs every sale. Steward never holds a key. Here is a real sale on mainnet, read back from the chain and scored the same way."
+**Say:** "Say what you want in plain words. Sell all within two hours, never lose more than two percent to impact. Steward sizes each sale to the pool: under your impact cap and a tenth of the hour's trading. If the pool can't take it, it says so."
 
-(If there is no live sale yet, replace this block with the Blink: "Every run is also a Solana Action. A live run's own wallet can sign the next sale from any Blink client.")
+## 6. The buzz (1:45 to 2:00)
 
-## 6. Results (2:25 to 2:50)
+**Screen:** the notification arrives. Show the Sign exit action.
 
-**Screen:** Results page, the summary, then the table with the Naive DCA column and a row note.
+**Say:** "When a tranche is due, the phone buzzes. One tap to sign."
 
-**Say:** "Steward doesn't promise a better price. In the six pools where one swap lost most of the bag, the plan refused to dump. Where the pool could take it, the plan landed close to selling in equal hourly slices, within about two percent, and every row says why one side came out ahead. It stops you selling into a pool that can't take the size, and tells you before you try. Data by Coingecko API. Steward."
+## 7. Sign (2:00 to 2:30)
 
----
+**Screen:** tap Sign exit. The checks run, the wallet asks, approve the devnet memo. Open the Desk log tab.
 
-Figures used here come from `apps/web/data/results.json` (generated 6 December 2026) and are the same as the README's first paragraph. If that file is regenerated, update the numbers in blocks 1 and 6.
+**Say:** "Before anything is signed, eight checks run: the kill switch, the deadline, Jupiter against CoinGecko, your price floor, a fresh impact quote, volume share, LP pulls and holders selling. Then your own wallet signs. Steward never holds a key. The Desk log keeps every check."
+
+## 8. Share (2:30 to 2:45)
+
+**Screen:** Share on the run screen, the receipt, Share image, the Android share sheet.
+
+**Say:** "Share the plan as a picture: one swap would have cost this much, the plan costs this much."
+
+## 9. Seeker (2:45 to 2:55)
+
+**Screen:** Settings, the Seeker Genesis Token card, then How it works.
+
+**Say:** "Seeker Genesis holders skip the shared daily CoinGecko budget. Steward doesn't promise a better price. It stops you selling into a pool that can't take the size, and tells you before you try."

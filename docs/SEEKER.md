@@ -1,12 +1,19 @@
 # Steward
 
-Steward is an exit desk for long-tail Solana tokens. It shows what a position would really sell for, how many days a clean exit takes, and whether the largest holders are already selling. It plans the exit in tranches and runs guard checks before anything is signed.
+**Know when to get out.**
+Know what you can really sell. Then sell it safely.
+
+Steward is the exit desk for Solana long-tail tokens. It shows your Exit cost, plans the exit in safe tranches, and buzzes your phone when each one is due to sign. It also shows how many days a clean exit takes and whether the largest holders are already selling, and it runs eight checks before anything is signed.
+
+The phone has five tabs: Portfolio, Markets, Watchlist, Alerts and History, with Settings behind the gear. The loop is Portfolio, Plan exit, the buzz, Sign exit, then the run screen with its Replay, Desk log and Share.
+
+Tested on a Redmi Note 10 Pro, a standard Android phone. Seeker testing comes as soon as we have the device.
 
 **The judged product is this native Android app.** It was built for the Seeker Mobile Apps track of the Long Tail hackathon (CoinGecko API and Superteam Earn, sponsored by Solana Mobile). Steward is entered in this track only.
 
 Steward was built during the hackathon from 2 Dec 2026. The native Seeker app was built from 7 Dec 2026. The Next.js site is the companion dashboard in the same project: the same exit desk, for a browser. Judges install the APK.
 
-Submission target: 14 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
+Submission target: 12 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 
 ## What the phone does
 
@@ -15,7 +22,7 @@ Submission target: 14 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 - Exit ladder. Quote rank is price impact alone. Exit rank also counts days and holders who are selling. A ▼ marks a token that is harder to sell than its quote.
 - Token: holder race, pool liquidity, and risk chips for mint authority, freeze authority and honeypot: red when live or flagged, grey when CoinGecko has no record, green only when it says cleared. Portfolio and Watchlist rows show the same chips.
 - Where a number comes from. Long-press a figure on Portfolio rows, the token screen, a plan or a run to see its source: CoinGecko, Jupiter or Solana RPC, the request path, the pool, and when the provider answered. A cached answer keeps the time of the call that filled the cache. The path never carries the API key, which travels in a header.
-- Transfer tax. A Token-2022 mint with a transfer fee shows "Transfer tax x%" on the book and the token screen. The proxy reads the fee from Solana RPC and takes it out of what a sale clears and out of each tranche, once.
+- Transfer tax. A Token-2022 mint with a transfer fee shows "Transfer tax x%" on Portfolio and the token screen. The proxy reads the fee from Solana RPC and takes it out of what a sale clears and out of each tranche, once.
 - Launch cooldown. On a coin StonkFun launched, a scheduled sale waits until the pool has traded for 20 minutes after it left the bonding curve. A fired stop or trailing stop goes ahead. The run screen shows the reason, and the tranche stays pending.
 - Plan an exit from a sentence such as `sell all within 2 hours, never lose more than 2% to impact`.
 - Arm a trigger: `stop loss at $1`, `take profit at 2x`, `sell half when it doubles`, `trailing stop 20%`, or `exit if the dev sells`. The proxy checks it every 5 minutes against the pool price and a Jupiter quote, and both must cross the level. When it fires, the proxy plans the exit from that moment and the phone gets a notification that opens the run. You still sign each sale.
@@ -28,7 +35,7 @@ Submission target: 14 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 - How it works. The first card in Settings opens a plain-words screen: where the numbers come from, what Exit cost means, how a plan is sized, what each of the eight checks does, and that the wallet signs every sale. **Read the full method** opens the web Method page.
 - Alerts. The proxy polls, because CoinGecko webhooks are paid. A due notification has a **Sign exit** action. One tap opens that tranche and asks the wallet to sign.
 - Scan or paste a wallet or a mint. A wallet's Receive QR, a bare address or a `solana:` link opens that wallet's portfolio read-only, without connecting. A mint opens its token screen. Before you connect, Portfolio has the same paste box. Signing still needs a connected wallet.
-- Seeker Genesis Token holders skip the shared daily CoinGecko budget, after a signed message and a mainnet check with `@solana-mobile/skr-genesis-token`. A `.skr` name, when the wallet has one, shows on the book. Devnet degrades without crashing.
+- Seeker Genesis Token holders skip the shared daily CoinGecko budget, after a signed message and a mainnet check with `@solana-mobile/skr-genesis-token`. A `.skr` name, when the wallet has one, shows on Portfolio. Devnet degrades without crashing.
 - Any SPL or Token-2022 mint in the wallet, plus native SOL. Listed coins are matched through CoinGecko's platform map (`/coins/list?include_platform=true`). Unlisted mints use the on-chain pool endpoints. A mint with neither is shown as **No market data**, not as a zero.
 - Watchlist. Pin a mint from the wallet, paste one on the Watchlist tab, or star one on the Markets tab. Trending shows CoinGecko's on-chain trending Solana pools, one row per token, without SOL and stablecoin pools. Top by market cap shows CoinGecko's Solana ecosystem in market cap order, without SOL, stablecoins, and coins that stand for another asset (wrapped BTC, staked SOL, LP shares, yield vaults, tokenized funds, gold and stocks), and only coins with a Solana mint. A tap opens the token screen. The pin list stays on the phone. Each row shows the proxy's price, 24h change when CoinGecko sends it, pool liquidity, and a risk score from the Exit cost, pool depth, LP pull, and holder alarm.
 - Alerts on a pin: price above, price below, or a pool-liquidity drop. Checks call the proxy at most every 15 minutes. Tapping the notification opens the sell screen with the size filled in. Nothing is signed automatically.
@@ -146,12 +153,12 @@ The logo files are the brand-kit originals. They are not redrawn.
 | `/onchain/networks/solana/tokens/{mint}/top_holders` | Holder race. |
 | `/onchain/networks/solana/pools/{pool}/trades/range` | Whether those holders bought or sold in the last day. The trades just before a fill, to score it in the replay. |
 | `/onchain/networks/solana/pools/{pool}/liquidity_events` | LP-pull guard. Net removal over 15% of depth blocks the tranche. |
-| `/onchain/wallets/{address}/balances?networks=solana` | Mainnet wallet book, when judge mode is off. |
+| `/onchain/wallets/{address}/balances?networks=solana` | Mainnet Portfolio, when judge mode is off. |
 | `/onchain/networks/solana/trending_pools?include=base_token` | Trending list on the Markets tab. One shared list, cached for 10 minutes. |
 | `/coins/markets?category=solana-ecosystem&order=market_cap_desc` | Top by market cap on the Markets tab. One shared list, cached for 10 minutes. Coins map to mints through `/coins/list`. The same endpoint with nine other categories (wrapped tokens, tokenized BTC, crypto-backed tokens, liquid staking tokens, LP tokens, stablecoins, yield-bearing stablecoins and tokens, tokenized assets) lists coins to leave out, read once a day. |
 | `/coins/{id}/history?date=` | Optional cost basis: the USD price on a date the user picks. Cached for a day. |
 | Solana RPC `getAccountInfo` (jsonParsed) | A mint's Token-2022 transfer fee, for the tax on each sale. Cached for an hour. Not a CoinGecko call. |
-| StonkFun `/api/public/v1/tokens/{mint}` | Whether StonkFun launched the coin and when it graduated, for the launch cooldown. Read for the token screen, plans and runs, not the whole book. Not a CoinGecko call. |
+| StonkFun `/api/public/v1/tokens/{mint}` | Whether StonkFun launched the coin and when it graduated, for the launch cooldown. Read for the token screen, plans and runs, not the whole Portfolio. Not a CoinGecko call. |
 | `GET /v1/book`, `GET /v1/tokens/{mint}` | Each row carries `transferTaxBps`: the mint's rate, 0 for none, null when the RPC read failed. |
 | `GET /v1/resolve?address=` | Wallet or mint, from one mainnet `getAccountInfo`. A token mint account is a mint. Anything else is a wallet. Not a CoinGecko call. |
 | `GET /v1/runs/{id}/replay` | The run's recorded events, read into replay steps by `@steward/core`. Each step names its stage. A checks step carries the eight lamps. `execution` says the slippage a sale asks for and that the schedule is not moved. |
@@ -172,7 +179,8 @@ The same section is in the repository [README](../README.md#how-solana-mobile-is
 - **Connect.** `useMobileWallet().connect()`. The wallet sees the app as Steward. Solana Mobile lists Phantom and Solflare as Mobile Wallet Adapter wallets. MetaMask Mobile can do Solana through MetaMask Connect, and on a phone that path is mainnet-only. It is not an MWA wallet, so Steward does not add a separate MetaMask button. The MetaMask agent CLI does not drive this Android flow.
 - **Sign and send.** Each tranche uses Mobile Wallet Adapter `sign_and_send_transactions`. Judge mode builds a Memo with the template's kit signer. Mainnet mode passes the Jupiter transaction to `signAndSendTransactions`.
 - **Sign a message.** The Genesis perk asks the wallet to sign a one-time challenge. The proxy checks the signature, then reads Seeker Genesis Tokens on mainnet with `@solana-mobile/skr-genesis-token`. A devnet Fake Wallet does not hold one. The screen says so and keeps the shared budget.
-- **.skr.** `@solana-mobile/skr-domain` resolves the wallet's primary Seeker name from mainnet and shows it on the book.
+- **.skr.** `@solana-mobile/skr-domain` resolves the wallet's primary Seeker name from mainnet and shows it on Portfolio.
+- **Seed Vault.** Steward signs only through Mobile Wallet Adapter, so on a Seeker the wallet keeps its keys in Seed Vault and Steward never sees one. Not yet tried on a Seeker.
 - **Camera.** `expo-camera` reads a wallet or mint QR.
 - **Notifications.** Arming an exit schedules a local notification with a **Sign exit** action. Tapping it opens that tranche and starts the wallet prompt. The proxy poll writes due and blocked alerts. The run screen leads with the next sale: its time, its size, and "Steward will buzz you then." Arming any exit asks for notification permission, and the card says so if notifications are off. On Android 12 and later a tranche buzz is only on the minute with "Alarms and reminders" allowed; without it Android can hold the buzz back by up to an hour, so the card offers to allow it and sets the run's buzzes again. The phone reads them once a minute while the app is open, and on Android's background fetch, and shows a new one as a notification for its run. Remote Expo push is optional.
 - **Devnet airdrop.** The Portfolio tab can request 1 SOL so the Fake Wallet can pay the memo fee.
@@ -201,6 +209,23 @@ gh release create v0.1.0 apps/mobile/android/app/build/outputs/apk/release/app-r
 ```
 
 The release page then has a download link to put in the Superteam submission. `eas.json` can also build an APK in the cloud with `npx eas-cli build -p android --profile preview` if you have an Expo account.
+
+## What was verified on 11 Dec 2026
+
+Redmi Note 10 Pro, Android 13, the arm64 release APK that CI builds for each change, the hosted API on Render, devnet wallet in judge mode.
+
+| Flow | Result |
+| --- | --- |
+| Portfolio | Wallet says $10,000, Cash out $9,923, Exit cost $76.96 (0.8%) across four paper positions, with the breakdown by cause. Tapping a cause filtered the rows to the tokens behind it. |
+| Plan exit on a row | Only the row whose Exit cost was over 0.5% (Bonk, 2.6%) showed its own Plan exit. |
+| Risk chips | Mint authority off and freeze authority off in green, honeypot unknown in grey, on Portfolio, the token screen and Watchlist. |
+| Where a number comes from | A long-press opened the source sheet with the CoinGecko endpoint, the pool and the fetch time. |
+| Plan and arm | "sell all within 2 hours, never lose more than 2% to impact" became two tranches on the hour, with the part that does not fit before the deadline named. Arming asked for notification permission and scheduled one buzz per tranche. |
+| On-time buzz | Before exact alarms, an 08:00 buzz came at 08:06. After **Allow on-time buzz**, Android listed the next alarm as exact, and the 11:00 tranche buzz arrived at 11:00:01 with its **Sign exit** action. |
+| Guards | A tranche of $579.96 against $3,061.76 of hourly volume stopped on the volume share check before the wallet opened. Another tranche passed the checks, and the wallet prompt was declined without signing. The Desk log then listed all eight checks with their notes. |
+| Share | The receipt rendered on the plan and run screens and went to the Android share sheet as a PNG. |
+| Backtest card and How it works | Both open from Settings. Their links open the web Results and Method pages. |
+| Not yet done | A signed devnet memo with a wallet approval on this phone, so the fill score rows have not been seen with a real signature. A small live mainnet sale. A Seeker. |
 
 ## What was verified on 7 Dec 2026
 
@@ -233,23 +258,21 @@ The emulator pass on 7 Dec 2026 used an x86_64 debug build, not the arm64 releas
 
 ## Demo and screenshots
 
-The speaking script is [docs/DEMO.md](docs/DEMO.md). Keep it under three minutes. The story is a memecoin pool draining, the phone buzzing, the alert explaining why, a tax preview, a ladder sell, then dust cleanup.
+The speaking script is [docs/DEMO.md](docs/DEMO.md). Keep it under three minutes. The story follows the video: the welcome screen, a wallet QR scan, the Exit cost headline and its breakdown, a plan, the buzz, Sign, the share card, then the Genesis perk.
 
 **Demo video:** placeholder. The link is not recorded yet. Put it in [docs/DEMO.md](docs/DEMO.md) as `DEMO_VIDEO_URL`.
 
-Screenshots from the emulator pass on 7 Dec 2026 are in [docs/screenshots](docs/screenshots):
+Screenshots from the Redmi Note 10 Pro on 11 Dec 2026, judge mode on devnet, are in [docs/screenshots](docs/screenshots):
 
-1. `seeker-connect.png` — Fake Wallet authorization for Steward on devnet.
-2. `seeker-book.png` — sample book: CALM, THIN, the ▼ on SLOW, and the CoinGecko lockups on a dark chip so the white wordmarks stay readable.
-3. `seeker-token.png` — THIN, "The top pool is being drained," and the 23.8% liquidity-event figure.
-4. `seeker-watch.png` — the pin, pool depth removed, and risk.
-5. `seeker-notification.png` — the shade: THIN alert, and why.
-6. `seeker-alerts.png` — the same sentence on the Alerts tab, with the heads-up still up.
-7. `seeker-sell.png` — the ladder, the upper-bound saving, and the UK capital-gains line.
-8. `seeker-history.png` — history before anything is signed. A signed memo lands here on the next visit.
-9. `seeker-settings.png` — judge mode, the proxy URL, and the Genesis check on a devnet wallet.
-10. `seeker-cleanup.png` — **Create one demo dust account**, stopped by the fee check when the wallet has no SOL.
-11. `seeker-airdrop.png` — the book after the public faucet refused.
+1. `seeker-portfolio.png`: Wallet says, Cash out and Exit cost for the wallet, Plan exit for the token with the highest Exit cost, and the breakdown by cause.
+2. `seeker-portfolio-rows.png`: the judge mode banner and a row with Wallet says, Cash out, days out, its risk chips and its own Plan exit.
+3. `seeker-token.png`: Bonk with Wallet says, Cash out, Exit cost, days to exit, Can sell / day and the holder race.
+4. `seeker-plan.png`: "sell all within 2 hours, never lose more than 2% to impact" read into two tranches, with Share and Arm this exit.
+5. `seeker-share.png`: the receipt: Exit cost of one swap next to the plan's, tranche count, and both attribution lockups.
+6. `seeker-run.png`: the next sale, when it is due, and "Steward will buzz you then."
+7. `seeker-desk-log.png`: rule received, mandate set and exit planned, then tranche 1 with its time window, checks, slippage and fill.
+8. `seeker-how-it-works.png`: the How it works screen from Settings.
+9. `seeker-notification.png`: the buzz for tranche 1 at 11:00, with its **Sign exit** action. Cropped to the Steward notification.
 
 ## Tests
 
@@ -257,7 +280,7 @@ Screenshots from the emulator pass on 7 Dec 2026 are in [docs/screenshots](docs/
 npm test
 ```
 
-`packages/desk` covers the ladder, the planner, the guards, the plain-English rule, capital gains, alerts, and dust classification. `apps/api` covers the sample book, a paper plan that records a signature, the refusal of a live swap on devnet, the shared budget, the signed Genesis check, a rejected mint, a price with no pool (exit value stays blank), no market data, a CoinGecko 429, and the sample watch row that reports THIN's pool drain. Neither suite calls the live CoinGecko or Jupiter hosts. On 7 Dec 2026 that was 17 desk tests and 13 API tests. `apps/mobile` is typechecked with `tsc --noEmit`.
+`packages/desk` covers the ladder, the planner, the guards, the plain-English rule, capital gains, alerts, and dust classification. `apps/api` covers the sample portfolio, a paper plan that records a signature, the refusal of a live swap on devnet, the shared budget, the signed Genesis check, a rejected mint, a price with no pool (Cash out stays blank), no market data, a CoinGecko 429, and the sample watch row that reports THIN's pool drain. Neither suite calls the live CoinGecko or Jupiter hosts. On 7 Dec 2026 that was 17 desk tests and 13 API tests. `apps/mobile` is typechecked with `tsc --noEmit`.
 
 ## Honest limits
 
@@ -268,7 +291,7 @@ npm test
 - The holder race uses top holders and the pool's recent trades.
 - Remote push needs an Expo access token and FCM on a release build. Local notifications, the Sign exit action, and the alerts list do not.
 - There is no home-screen widget in this build.
-- The sample book is for when the key is missing. The label says it is not live CoinGecko data.
+- The sample portfolio is for when the key is missing. The label says it is not live CoinGecko data.
 - A Seeker device is not required to demo connect and sign. It is required to show a real Genesis Token or a `.skr` name.
 - Phantom and Solflare ship through Google Play, not as official sideload APKs. An emulator without a Play account cannot install them from the store. The Fake Wallet APK from the Solana Mobile releases is the wallet this environment can install. A judge with Play Store can use Phantom or Solflare with the same Mobile Wallet Adapter flow.
 - The proxy plans and checks sales with `@steward/core`. `packages/desk` still does the ladder, rule parsing and UK CGT until the app imports `@steward/core` and `@steward/adapters`.
