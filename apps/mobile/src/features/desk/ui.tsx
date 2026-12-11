@@ -57,8 +57,8 @@ export function RowCard({ row, onPress }: { row: ExitRow; onPress: () => void })
         </Text>
       </View>
       <View className="flex-row justify-between">
-        <Money label="Quoted" value={usd(row.quotedUsd)} />
-        <Money label="Would clear" value={usd(row.realisableUsd)} tone={haircut ? 'bad' : 'ok'} />
+        <Money label="Wallet says" value={usd(row.quotedUsd)} />
+        <Money label="Cash out" value={usd(row.realisableUsd)} tone={haircut ? 'bad' : 'ok'} />
         <Money label="Days out" value={days(row.daysToExit)} />
       </View>
       <Text className="text-xs text-[#8D9BB5]">
@@ -66,7 +66,7 @@ export function RowCard({ row, onPress }: { row: ExitRow; onPress: () => void })
           ? 'Price only. No pool depth, so the exit value is unknown.'
           : `${row.impactSource === 'jupiter' ? 'Impact from Jupiter' : 'Paper impact from pool reserve'} · Exit cost ${bps(row.haircutBps)}`}
       </Text>
-      {row.transferTaxBps ? <Text className="text-xs font-semibold text-[#FBBF24]">Transfer tax {taxPct(row.transferTaxBps)} · already out of would clear</Text> : null}
+      {row.transferTaxBps ? <Text className="text-xs font-semibold text-[#FBBF24]">Transfer tax {taxPct(row.transferTaxBps)} · already out of Cash out</Text> : null}
     </Pressable>
   )
 }
