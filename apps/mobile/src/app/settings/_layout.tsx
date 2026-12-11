@@ -44,6 +44,20 @@ export default function SettingsLayout() {
         }}
       />
       <Stack.Screen
+        name="how-it-works"
+        options={{
+          headerTitle: () => (
+            <ShellUiHeaderTitle
+              foregroundColor={foregroundColor}
+              icon="book-outline"
+              tintColor={tintColor}
+              title="How it works"
+            />
+          ),
+          title: 'How it works',
+        }}
+      />
+      <Stack.Screen
         name="cluster"
         options={{
           headerTitle: () => (
