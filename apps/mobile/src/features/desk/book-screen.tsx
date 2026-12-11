@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native'
 import { ClusterUiSelect } from '@/features/cluster/ui/cluster-ui-select'
 import { fetchBook, requestDevnetDrip } from '@/features/desk/api'
+import { ExitCostHeadline } from '@/features/desk/exit-cost-headline'
 import { SAMPLE_WALLET, useOpenAddress } from '@/features/desk/lookup'
 import { airdropDevnetSol } from '@/features/desk/sign-tranche'
 import { Attribution, DeskButton, ModeBanner, RowCard } from '@/features/desk/ui'
@@ -92,6 +93,9 @@ export function BookScreen() {
           Quoted value is the mark. The exit value is what a sale of this size clears after impact.
         </Text>
       </View>
+      {book.data ? (
+        <ExitCostHeadline onPlan={(row) => router.push({ pathname: '/plan', params: { mint: row.mint, symbol: row.symbol } })} rows={book.data.rows} />
+      ) : null}
       <ClusterUiSelect contentWidth={280} triggerClassName="min-w-36 rounded-xl px-3 py-2" />
       {desk.account ? <SeekerName address={desk.account.address} /> : null}
       {desk.account ? (
