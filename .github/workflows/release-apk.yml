@@ -29,8 +29,10 @@ jobs:
       - name: Check the run is a successful Android APK build on main
         env:
           GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
         run: |
-          read -r name branch conclusion sha < <(gh api "repos/${{ github.repository }}/actions/runs/${{ inputs.run_id }}" \
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "run_id must be a number"; exit 1; }
+          read -r name branch conclusion sha < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" \
             --jq '[.name, .head_branch, .conclusion, .head_sha] | @tsv')
           echo "run: $name on $branch, $conclusion, $sha"
           [ "$name" = "Android APK" ] && [ "$branch" = "main" ] && [ "$conclusion" = "success" ] || { echo "Not a successful Android APK run on main"; exit 1; }
@@ -45,10 +47,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ inputs.notes }}
+          TAG: ${{ inputs.tag }}
         run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag must look like v0.1.6"; exit 1; }
           test -f dist/app-release.apk
           ls -la dist
           printf '%s\n' "$NOTES" > notes.md
-          gh release create "${{ inputs.tag }}" dist/app-release.apk \
-            --repo "${{ github.repository }}" --target "$SHA" \
-            --title "${{ inputs.tag }}" --notes-file notes.md
+          gh release create "$TAG" dist/app-release.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$SHA" \
+            --title "$TAG" --notes-file notes.md
