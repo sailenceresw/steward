@@ -1,3 +1,4 @@
+import type { TokenSecurity } from "./security";
 /** [unix seconds, open, high, low, close, volume USD] */
 export type Candle = [number, number, number, number, number, number];
 
@@ -47,6 +48,8 @@ export type ExitRow = {
   transferTaxBps?: number | null;
   /** USD the transfer tax takes from selling the whole position. */
   transferTaxUsd?: number | null;
+  /** Mint authority, freeze authority and honeypot flag from CoinGecko token info. Missing from an older server. */
+  security?: TokenSecurity | null;
   /** Guards that would hold a sale of this token right now: "LP pull", "Holder race", "Cooldown". Empty for none, missing from an older server. */
   heldBy?: string[];
   quoteRank: number;
