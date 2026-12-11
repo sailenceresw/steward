@@ -47,6 +47,8 @@ export type ExitRow = {
   transferTaxBps?: number | null;
   /** USD the transfer tax takes from selling the whole position. */
   transferTaxUsd?: number | null;
+  /** Guards that would hold a sale of this token right now: "LP pull", "Holder race", "Cooldown". Empty for none, missing from an older server. */
+  heldBy?: string[];
   quoteRank: number;
   exitRank: number;
   harderThanQuote: boolean;

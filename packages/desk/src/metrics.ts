@@ -43,6 +43,65 @@ export function exitCostTotal(rows: { mint: string; quotedUsd: number; realisabl
   return { walletSaysUsd, cashOutUsd, exitCostUsd, exitCostBps: walletSaysUsd > 0 ? (10_000 * exitCostUsd) / walletSaysUsd : null, leftOut, worstMint };
 }
 
+/** The causes the Exit cost breakdown splits into. */
+export type ExitCause = "impact" | "tax" | "noRoute" | "guards";
+
+export type ExitCostBreakdown = {
+  /** Lost to the price moving as the sale walks down the quote curve. Price impact and transfer tax add up to the Exit cost. */
+  priceImpactUsd: number;
+  /** Taken by a Token-2022 transfer fee. */
+  transferTaxUsd: number;
+  /** What the wallet says tokens with no pool or quote are worth. Nothing can be sold, so these are left out of the Exit cost. */
+  noRouteUsd: number;
+  /** Cash out of tokens a guard would hold right now. It can be sold once the guard clears. */
+  heldByGuardsUsd: number;
+  /** The tokens behind each cause, for filtering the list. */
+  mints: Record<ExitCause, string[]>;
+};
+
+type BreakdownRow = {
+  mint: string;
+  quotedUsd: number;
+  realisableUsd: number | null;
+  transferTaxUsd?: number | null;
+  heldBy?: string[];
+};
+
+/** Splits the Exit cost by cause. A token can sit under more than one cause, for example taxed and held. */
+export function exitCostBreakdown(rows: BreakdownRow[]): ExitCostBreakdown {
+  const out: ExitCostBreakdown = {
+    priceImpactUsd: 0,
+    transferTaxUsd: 0,
+    noRouteUsd: 0,
+    heldByGuardsUsd: 0,
+    mints: { impact: [], tax: [], noRoute: [], guards: [] },
+  };
+  for (const row of rows) {
+    if (!Number.isFinite(row.quotedUsd)) continue;
+    if (row.realisableUsd === null || !Number.isFinite(row.realisableUsd)) {
+      if (row.quotedUsd > 0) {
+        out.noRouteUsd += row.quotedUsd;
+        out.mints.noRoute.push(row.mint);
+      }
+      continue;
+    }
+    const tax = row.transferTaxUsd && row.transferTaxUsd > 0 ? row.transferTaxUsd : 0;
+    const impact = row.quotedUsd - row.realisableUsd - tax;
+    if (tax > 0) {
+      out.transferTaxUsd += tax;
+      out.mints.tax.push(row.mint);
+    }
+    // A quote above the wallet price counts too, so price impact plus transfer tax always equals the Exit cost.
+    out.priceImpactUsd += impact;
+    if (impact > 0) out.mints.impact.push(row.mint);
+    if (row.heldBy && row.heldBy.length > 0) {
+      out.heldByGuardsUsd += row.realisableUsd;
+      out.mints.guards.push(row.mint);
+    }
+  }
+  return out;
+}
+
 export type VolumeProfile = {
   hourlyUsd: number[];
   dailyUsd: number;

@@ -7,9 +7,11 @@ import {
   type Candle,
   type ExitRow,
   type Holder,
+  type HolderRace,
   type ImpactSource,
   type Quote,
 } from "@steward-pocket/desk";
+import { launchCooldown, LP_PULL_LIMIT_PCT } from "@steward/core";
 import type { PoolTrades } from "./checks";
 import type { LaunchStage, LiquiditySums, PoolSnap, TokenMeta } from "./coingecko";
 import { taxOnSale, taxRow, type FeeRead, type TaxOnSale } from "./tax";
@@ -63,7 +65,25 @@ export function quotesFor(parts: MarketParts): Quote[] {
   return paperQuotes(parts.balanceTokens, price, reserve);
 }
 
-export function assembleRow(parts: MarketParts): Omit<ExitRow, "quoteRank" | "exitRank" | "harderThanQuote"> {
+/**
+ * Guards that would hold a sale of this token right now, by the same limits a run checks before each
+ * tranche: net LP removal over the LP pull limit, a flagged holder race, and the StonkFun launch cooldown.
+ */
+export function guardHolds(
+  row: { holder: HolderRace | null; lpRemovedPct: number | null },
+  launch: LaunchStage | null | undefined,
+  now: number,
+): string[] {
+  const held: string[] = [];
+  if (row.lpRemovedPct !== null && row.lpRemovedPct > LP_PULL_LIMIT_PCT) held.push("LP pull");
+  if (row.holder?.flagged) held.push("Holder race");
+  if (launch?.launchpad === "StonkFun" && launch.stage === "graduated" && launch.graduatedAt) {
+    if (launchCooldown({ graduatedAt: launch.graduatedAt, now: new Date(now).toISOString(), stopLossFired: false }).block) held.push("Cooldown");
+  }
+  return held;
+}
+
+export function assembleRow(parts: MarketParts, now: number = Date.now()): Omit<ExitRow, "quoteRank" | "exitRank" | "harderThanQuote"> {
   const price = parts.pool?.priceUsd ?? 0;
   const quotes = quotesFor(parts);
   const source: ImpactSource = parts.quotes && parts.quotes.length ? parts.impactSource : "paper-reserve";
@@ -88,7 +108,7 @@ export function assembleRow(parts: MarketParts): Omit<ExitRow, "quoteRank" | "ex
     lpRemovedPct: lp,
   });
   // The transfer tax comes out of the real sell value once. Rows without a fee read keep their old shape.
-  return taxRow(row, parts.transferFee, saleTax(parts));
+  return { ...taxRow(row, parts.transferFee, saleTax(parts)), heldBy: guardHolds(row, parts.launch, now) };
 }
 
 /** Net liquidity removed in the sample window, as a percent of depth before that removal. */
@@ -165,5 +185,5 @@ export function fixtureCatalog(): MarketParts[] {
 }
 
 export function fixtureRows(): ExitRow[] {
-  return rankRows(fixtureCatalog().map(assembleRow));
+  return rankRows(fixtureCatalog().map((parts) => assembleRow(parts)));
 }
