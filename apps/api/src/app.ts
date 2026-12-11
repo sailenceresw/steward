@@ -1,4 +1,4 @@
-import { ImpactCurve, parseRule, TAKE_PROFIT_QUESTION, type ExitRow, type GuardOutcome, type HoldingRef, type Mandate } from "@steward-pocket/desk";
+import { ImpactCurve, parseRule, TAKE_PROFIT_QUESTION, type ExitRow, type FigureSource, type RowSources, type GuardOutcome, type HoldingRef, type Mandate } from "@steward-pocket/desk";
 import { describeTrigger, launchCooldown, STOP_LOSS_KINDS, watchesPrice, type DevSale, type EventType, type GuardContext } from "@steward/core";
 import { armWatch, checkDue, closesSince, creatorSales, decide, developerOf, isWatching, mapWalletTrades, PROBE_USD } from "./trigger";
 import { chargeCall, budgetView } from "./budget";
@@ -154,9 +154,12 @@ export function createApp(deps: AppDeps) {
   }
 
   async function loadParts(mint: string, balanceTokens: number, liveImpact: boolean): Promise<Built> {
+    const infoPath = `/onchain/networks/solana/tokens/${mint}/info`;
+    const poolsPath = `/onchain/networks/solana/tokens/${mint}/pools`;
+    const pricePath = `/onchain/simple/networks/solana/token_price/${mint}`;
     const [infoBody, poolsBody, transferFee] = await Promise.all([
-      softGet(`/onchain/networks/solana/tokens/${mint}/info`, {}, 60 * 60_000),
-      softGet(`/onchain/networks/solana/tokens/${mint}/pools`, { page: 1 }, 60_000),
+      softGet(infoPath, {}, 60 * 60_000),
+      softGet(poolsPath, { page: 1 }, 60_000),
       fees.read(mint),
     ]);
     try {
@@ -169,7 +172,7 @@ export function createApp(deps: AppDeps) {
     let pool = allPools[0] ?? null;
     const launch = launchStage(allPools);
     if (!pool) {
-      const priceBody = await softGet(`/onchain/simple/networks/solana/token_price/${mint}`, {}, 60_000);
+      const priceBody = await softGet(pricePath, {}, 60_000);
       const price = Number((priceBody as any)?.data?.attributes?.token_prices?.[mint]);
       if (price > 0) pool = { address: "", name: "", dex: "", priceUsd: price, reserveUsd: 0, volumeH1Usd: 0, volumeH24Usd: 0 };
     }
@@ -182,22 +185,37 @@ export function createApp(deps: AppDeps) {
     const since = Math.floor(now() / 1000) - 3600;
     // A simple token_price hit has a price and no pool address. Do not call pool routes with an empty id.
     const poolId = pool?.address && BASE58.test(pool.address) ? pool.address : "";
+    const ohlcvPath = `/onchain/networks/solana/pools/${poolId}/ohlcv/hour`;
+    const ohlcvParams = { aggregate: 1, limit: 168, currency: "usd", token: mint, include_empty_intervals: "true" };
+    const holdersPath = `/onchain/networks/solana/tokens/${mint}/top_holders`;
+    const tradesPath = `/onchain/networks/solana/pools/${poolId}/trades/range`;
+    const tradesParams = { from: new Date(now() - 86_400_000).toISOString().slice(0, 16), to: new Date(now()).toISOString().slice(0, 16), token: mint, per_page: 300 };
+    const liqPath = `/onchain/networks/solana/pools/${poolId}/liquidity_events`;
     const [ohlcvBody, holdersBody, tradesBody, liqBody] = await Promise.all([
-      poolId ? cg.get(`/onchain/networks/solana/pools/${poolId}/ohlcv/hour`, { aggregate: 1, limit: 168, currency: "usd", token: mint, include_empty_intervals: "true" }, 15 * 60_000).catch((e) => (soft(e) ? null : Promise.reject(e))) : null,
-      cg.get(`/onchain/networks/solana/tokens/${mint}/top_holders`, { holders: 20 }, 10 * 60_000).catch((e) => (soft(e) ? null : Promise.reject(e))),
-      poolId
-        ? cg
-            .get(
-              `/onchain/networks/solana/pools/${poolId}/trades/range`,
-              { from: new Date(now() - 86_400_000).toISOString().slice(0, 16), to: new Date(now()).toISOString().slice(0, 16), token: mint, per_page: 300 },
-              60_000,
-            )
-            .catch((e) => (soft(e) ? null : Promise.reject(e)))
-        : null,
-      poolId
-        ? cg.get(`/onchain/networks/solana/pools/${poolId}/liquidity_events`, { per_page: 50 }, 60_000).catch((e) => (soft(e) ? null : Promise.reject(e)))
-        : null,
+      poolId ? cg.get(ohlcvPath, ohlcvParams, 15 * 60_000).catch((e) => (soft(e) ? null : Promise.reject(e))) : null,
+      cg.get(holdersPath, { holders: 20 }, 10 * 60_000).catch((e) => (soft(e) ? null : Promise.reject(e))),
+      poolId ? cg.get(tradesPath, tradesParams, 60_000).catch((e) => (soft(e) ? null : Promise.reject(e))) : null,
+      poolId ? cg.get(liqPath, { per_page: 50 }, 60_000).catch((e) => (soft(e) ? null : Promise.reject(e))) : null,
     ]);
+    // Where each figure came from, for the phone's source sheet. Paths only: the key is a header.
+    const fromCg = (path: string, params: Record<string, string | number>, note?: string): FigureSource => ({
+      provider: "CoinGecko",
+      endpoint: `GET ${path}`,
+      pool: poolId || null,
+      fetchedAt: cg.fetchedAt(path, params),
+      ...(note ? { note } : {}),
+    });
+    const priceSource = poolId ? fromCg(poolsPath, { page: 1 }, `Price of the deepest pool${pool.name ? `, ${pool.name}` : ""}.`) : { ...fromCg(pricePath, {}, "No pool, so a listed token price."), pool: null };
+    const sources: RowSources = {
+      price: priceSource,
+      cashOut: fromCg(poolsPath, { page: 1 }, "Paper impact from the pool reserve, the same curve a constant-product pool follows."),
+      liquidity: fromCg(poolsPath, { page: 1 }, "Pool reserve and 1 hour and 24 hour volume."),
+      security: { ...fromCg(infoPath, {}), pool: null },
+      tax: { provider: "Solana RPC", endpoint: "getAccountInfo (Token-2022 transfer fee extension)", pool: null, fetchedAt: fees.fetchedAt(mint) },
+    };
+    if (ohlcvBody) sources.candles = fromCg(ohlcvPath, ohlcvParams, "Hourly candles for the last 7 days, for days to exit and sellable per day.");
+    if (holdersBody) sources.holders = { ...fromCg(holdersPath, { holders: 20 }, tradesBody ? "Top 20 holders, with the pool's last day of trades for who is selling." : "Top 20 holders."), pool: tradesBody ? poolId || null : null };
+    if (liqBody) sources.lp = fromCg(liqPath, { per_page: 50 }, "Liquidity adds and removes in the last hour.");
     const holders = holdersBody ? mapHolders(holdersBody) : [];
     const parts: MarketParts = {
       mint,
@@ -214,6 +232,7 @@ export function createApp(deps: AppDeps) {
       trades: tradesBody ? mapTraderTrades(tradesBody) : null,
       transferFee,
       largestTradeH1Usd: tradesBody ? largestTradeUsd(tradesBody, since) : null,
+      sources,
     };
     if (liveImpact && meta.decimals > 0 && balanceTokens > 0) {
       const sizes = [0.01, 0.1, 0.25, 1].map((f) => balanceTokens * f);
@@ -228,9 +247,24 @@ export function createApp(deps: AppDeps) {
       if (quotes) {
         parts.quotes = quotes;
         parts.impactSource = "jupiter";
+        sources.cashOut = {
+          provider: "Jupiter",
+          endpoint: `GET ${jupiterPath(deps.env.jupiterQuoteUrl)}`,
+          pool: null,
+          fetchedAt: new Date(now()).toISOString(),
+          note: "Quotes for 1%, 10%, 25% and all of the position. Jupiter routes across pools, so there is no single pool.",
+        };
       }
     }
     return { parts, row: assembleRow(parts) };
+  }
+
+  function jupiterPath(url: string): string {
+    try {
+      return new URL(url).pathname;
+    } catch {
+      return "Jupiter quote";
+    }
   }
 
   function snapshotRun(id: string, wallet: string, rule: string, defaultsUsed: string[], mandate: Mandate, built: Built): RunRecord {

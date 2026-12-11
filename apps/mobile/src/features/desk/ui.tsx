@@ -1,6 +1,8 @@
 import { Image, Linking, Pressable, Text, View } from 'react-native'
 import { bps, days, price, shortMint, taxPct, usd } from '@/features/desk/format'
 import { RiskBadges } from '@/features/desk/risk-badges'
+import { Sourced, walletSaysSource } from '@/features/desk/source-sheet'
+import type { FigureSource } from '@steward-pocket/desk'
 import { ATTRIBUTION, type ExitRow, type GuardTrailEntry } from '@/features/desk/types'
 
 const GECKOTERMINAL = 'https://www.geckoterminal.com?utm_source=steward&utm_medium=referral'
@@ -62,9 +64,9 @@ export function RowCard({ row, onPress, onPlan }: { row: ExitRow; onPress: () =>
         </Text>
       </View>
       <View className="flex-row justify-between">
-        <Money label="Wallet says" value={usd(row.quotedUsd)} />
-        <Money label="Cash out" value={usd(row.realisableUsd)} tone={haircut ? 'bad' : 'ok'} />
-        <Money label="Days out" value={days(row.daysToExit)} />
+        <Money label="Wallet says" onPress={onPress} source={walletSaysSource(row.sources?.price)} value={usd(row.quotedUsd)} />
+        <Money label="Cash out" onPress={onPress} source={row.sources?.cashOut} tone={haircut ? 'bad' : 'ok'} value={usd(row.realisableUsd)} />
+        <Money label="Days out" onPress={onPress} source={row.sources?.candles} value={days(row.daysToExit)} />
       </View>
       <Text className="text-xs text-[#8D9BB5]">
         {row.realisableUsd === null
@@ -79,22 +81,34 @@ export function RowCard({ row, onPress, onPlan }: { row: ExitRow; onPress: () =>
   )
 }
 
-function Money({ label, value, tone = 'plain' }: { label: string; value: string; tone?: 'plain' | 'ok' | 'bad' }) {
+function Money({
+  label,
+  value,
+  tone = 'plain',
+  source,
+  onPress,
+}: {
+  label: string
+  value: string
+  tone?: 'plain' | 'ok' | 'bad'
+  source?: FigureSource
+  onPress?: () => void
+}) {
   const color = tone === 'bad' ? 'text-[#F87171]' : tone === 'ok' ? 'text-[#34D399]' : 'text-[#EEF2FA]'
   return (
-    <View className="gap-1">
+    <Sourced className="gap-1" label={label} onPress={onPress} source={source}>
       <Text className="text-xs text-[#8D9BB5]">{label}</Text>
       <Text className={`text-base font-semibold ${color}`}>{value}</Text>
-    </View>
+    </Sourced>
   )
 }
 
-export function Stat({ label, value }: { label: string; value: string }) {
+export function Stat({ label, value, source }: { label: string; value: string; source?: FigureSource }) {
   return (
-    <View className="min-w-[30%] flex-1 gap-1 rounded-xl bg-[#131C2E] px-3 py-3">
+    <Sourced className="min-w-[30%] flex-1 gap-1 rounded-xl bg-[#131C2E] px-3 py-3" label={label} source={source}>
       <Text className="text-xs text-[#8D9BB5]">{label}</Text>
       <Text className="text-base font-semibold text-[#EEF2FA]">{value}</Text>
-    </View>
+    </Sourced>
   )
 }
 

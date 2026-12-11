@@ -6,6 +6,7 @@ import { bps, tokenAmount, usd, when } from '@/features/desk/format'
 import { rememberAlertWallet } from '@/features/desk/local-store'
 import { ensureNotificationPermission, scheduleTrancheNotification } from '@/features/desk/notify'
 import { TriggerChips } from '@/features/desk/trigger-view'
+import { Sourced } from '@/features/desk/source-sheet'
 import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
 import { useDesk } from '@/features/desk/use-desk'
 import type { RunView } from '@/features/desk/types'
@@ -133,14 +134,14 @@ export function PlanScreen({ mint, symbol }: { mint: string; symbol?: string }) 
             <>
             {draft.mandate.trigger ? <Text className="text-xs font-bold text-[#8D9BB5]">IF IT FIRED NOW. THE PLAN IS MADE AGAIN WHEN IT FIRES.</Text> : null}
             {draft.tranches.map((tranche) => (
-              <View key={tranche.index} className="rounded-2xl bg-[#131C2E] px-4 py-3">
+              <Sourced className="rounded-2xl bg-[#131C2E] px-4 py-3" key={tranche.index} label={`Tranche ${tranche.index + 1} expected out`} source={draft.row.sources?.cashOut}>
                 <Text className="text-base font-semibold text-[#EEF2FA]">
                   Tranche {tranche.index + 1} · {when(tranche.at)}
                 </Text>
                 <Text className="text-sm text-[#8D9BB5]">
                   {tokenAmount(tranche.sizeTokens)} tokens · about {usd(tranche.expectedOutUsd)} · impact {bps(tranche.expectedImpactBps)}
                 </Text>
-              </View>
+              </Sourced>
             ))}
             </>
           )}

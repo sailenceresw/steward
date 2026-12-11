@@ -1,3 +1,4 @@
+import type { RowSources } from '@steward-pocket/desk'
 export type HolderRace = {
   shareNowPct: number
   shareThenPct: number
@@ -36,6 +37,8 @@ export type ExitRow = {
   heldBy?: string[]
   /** Mint authority, freeze authority and honeypot flag. Missing from an older proxy. */
   security?: { mintAuthority: string | null; freezeAuthority: string | null; honeypot: string | null } | null
+  /** Where each figure came from. Missing from an older proxy and from sample rows. */
+  sources?: RowSources
   quoteRank: number
   exitRank: number
   harderThanQuote: boolean

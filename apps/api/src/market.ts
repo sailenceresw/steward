@@ -10,6 +10,7 @@ import {
   type HolderRace,
   type ImpactSource,
   type Quote,
+  type RowSources,
   type TokenSecurity,
 } from "@steward-pocket/desk";
 import { launchCooldown, LP_PULL_LIMIT_PCT } from "@steward/core";
@@ -48,6 +49,8 @@ export type MarketParts = {
   launchCheck?: "stonkfun" | "none" | "unavailable";
   /** Largest single trade in the main pool over the last hour, in USD. */
   largestTradeH1Usd?: number | null;
+  /** Where each figure came from. Missing for sample rows. */
+  sources?: RowSources;
 };
 
 /** The transfer tax a sale of this token pays, and whether its quotes already include it. Null for no tax. */
@@ -114,7 +117,7 @@ export function assembleRow(parts: MarketParts, now: number = Date.now()): Omit<
     lpRemovedPct: lp,
   });
   // The transfer tax comes out of the real sell value once. Rows without a fee read keep their old shape.
-  return { ...taxRow(row, parts.transferFee, saleTax(parts)), heldBy: guardHolds(row, parts.launch, now), security: securityOf(parts.meta) };
+  return { ...taxRow(row, parts.transferFee, saleTax(parts)), heldBy: guardHolds(row, parts.launch, now), security: securityOf(parts.meta), ...(parts.sources ? { sources: parts.sources } : {}) };
 }
 
 /** Net liquidity removed in the sample window, as a percent of depth before that removal. */

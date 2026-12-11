@@ -285,12 +285,22 @@ export class CoinGecko {
     return this.opts.apiKey.length > 0;
   }
 
-  async get(path: string, params: Record<string, string | number | undefined>, ttlMs = this.opts.ttlMs ?? 60_000): Promise<unknown> {
-    if (!this.configured) throw new CoinGeckoError("COINGECKO_API_KEY is not set on the proxy", 503);
+  private url(path: string, params: Record<string, string | number | undefined>): string {
     const clean: Record<string, string> = {};
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") clean[k] = String(v);
     const qs = new URLSearchParams(clean).toString();
-    const url = `${this.opts.baseUrl}${path}${qs ? `?${qs}` : ""}`;
+    return `${this.opts.baseUrl}${path}${qs ? `?${qs}` : ""}`;
+  }
+
+  /** When CoinGecko answered this exact request, from the cache. Null when it was never answered. */
+  fetchedAt(path: string, params: Record<string, string | number | undefined>): string | null {
+    const hit = this.cache.get(this.url(path, params));
+    return hit ? new Date(hit.at).toISOString() : null;
+  }
+
+  async get(path: string, params: Record<string, string | number | undefined>, ttlMs = this.opts.ttlMs ?? 60_000): Promise<unknown> {
+    if (!this.configured) throw new CoinGeckoError("COINGECKO_API_KEY is not set on the proxy", 503);
+    const url = this.url(path, params);
     const hit = this.cache.get(url);
     if (hit && Date.now() - hit.at < ttlMs) return hit.body;
     this.opts.onFetch?.();
