@@ -10,6 +10,7 @@ import { scheduleTrancheNotification } from '@/features/desk/notify'
 import { ReplayPanel } from '@/features/desk/replay-view'
 import { signTranche } from '@/features/desk/sign-tranche'
 import { NextSaleCard } from '@/features/desk/next-sale-card'
+import { ShareReceipt } from '@/features/desk/share-card'
 import { Sourced } from '@/features/desk/source-sheet'
 import { Attribution, DeskButton, GuardList, ModeBanner } from '@/features/desk/ui'
 import { WatchCard } from '@/features/desk/trigger-view'
@@ -153,6 +154,7 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
           </Sourced>
           {view === 'run' && fills.data ? <FillAverage averageBps={fills.data.averageBps} scored={fills.data.scored} total={fills.data.fills.length} /> : null}
           {view === 'run' ? <NextSaleCard now={now} run={data} /> : null}
+          {view === 'run' ? <ShareReceipt armed run={data} /> : null}
           <View accessibilityRole="tablist" className="flex-row gap-2">
             {(['run', 'replay', 'log'] as const).map((tab) => (
               <Pressable

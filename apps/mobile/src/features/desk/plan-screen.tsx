@@ -6,6 +6,7 @@ import { bps, tokenAmount, usd, when } from '@/features/desk/format'
 import { rememberAlertWallet } from '@/features/desk/local-store'
 import { ensureNotificationPermission, scheduleTrancheNotification } from '@/features/desk/notify'
 import { TriggerChips } from '@/features/desk/trigger-view'
+import { ShareReceipt } from '@/features/desk/share-card'
 import { Sourced } from '@/features/desk/source-sheet'
 import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
 import { useDesk } from '@/features/desk/use-desk'
@@ -148,6 +149,7 @@ export function PlanScreen({ mint, symbol }: { mint: string; symbol?: string }) 
             ))}
             </>
           )}
+          <ShareReceipt run={draft} />
           {draft.tranches.length > 0 ? <DeskButton disabled={busy} label={draft.mandate.trigger ? 'Arm this trigger' : 'Arm this exit'} onPress={arm} /> : null}
         </View>
       ) : null}
