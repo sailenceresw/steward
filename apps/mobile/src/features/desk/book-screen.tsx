@@ -95,7 +95,7 @@ export function BookScreen() {
         <Text className="text-xs font-bold tracking-wide text-[#5B9BFF]">STEWARD · FOR SEEKER</Text>
         <Text className="text-3xl font-bold text-[#EEF2FA]">What it really sells for</Text>
         <Text className="text-base leading-6 text-[#8D9BB5]">
-          Quoted value is the mark. The exit value is what a sale of this size clears after impact.
+          Wallet says is your balance at the pool price. Cash out is what one swap of each position brings after impact and transfer tax. The gap is the Exit cost.
         </Text>
       </View>
       {book.data ? (
@@ -110,7 +110,7 @@ export function BookScreen() {
         </Text>
       ) : null}
       {desk.account ? (
-        // Once connected, the Book had no wallet control at all, so there was no way
+        // Once connected, Portfolio had no wallet control at all, so there was no way
         // to disconnect or switch to another wallet without clearing app data.
         <DeskButton label="Disconnect wallet" onPress={() => void desk.disconnect().catch(() => undefined)} tone="ghost" />
       ) : null}
@@ -120,7 +120,7 @@ export function BookScreen() {
           note={
             book.data?.note ??
             (desk.mode === 'judge'
-              ? 'Paper book and paper fills. The wallet signature is a real devnet memo. Jupiter has no devnet.'
+              ? 'Paper positions and paper fills. The wallet signature is a real devnet memo. Jupiter has no devnet.'
               : 'Live balances. Each tranche is a Jupiter swap you sign yourself.')
           }
         />

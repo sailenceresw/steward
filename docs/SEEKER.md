@@ -50,7 +50,7 @@ A funded Fake Wallet finishes the devnet path in one tap on the tranche: **Sign 
 
 The in-app **Get devnet SOL for the fee** button asks the Steward API for 0.01 devnet SOL. That pays for about 2,000 memos. The API sends it from a devnet-only wallet set in `DEVNET_FAUCET_SECRET`: one drip per wallet per 24 hours, at most `DRIP_DAILY_CAP` a day for the whole server, and none for a wallet that already holds enough for the fee. The drip exists because public faucets stopped working: on 7 Dec 2026 the official devnet RPC answered HTTP 410 and the other public airdrop endpoints wanted an API key or were down. If the drip is off or empty, the button still tries those endpoints, then shows the wallet address and points at [faucet.solana.com](https://faucet.solana.com), which needs a GitHub login.
 
-Without `COINGECKO_API_KEY` the proxy serves a sample book of three pools, labelled **SAMPLE BOOK · NOT LIVE COINGECKO**. Set the key before recording the demo.
+Without `COINGECKO_API_KEY` the proxy serves a sample portfolio of three pools, labelled **SAMPLE PORTFOLIO · NOT LIVE COINGECKO**. Set the key before recording the demo.
 
 ## Where this tree sits
 

@@ -338,7 +338,7 @@ export function createApp(deps: AppDeps) {
   async function resolveMarket(mint: string, mode: "judge" | "live", positionUsd: number | undefined, balanceTokens: number | undefined): Promise<{ built: Built; source: "coingecko" | "fixture" }> {
     if (!cg.configured) {
       const parts = fixtureCatalog().find((p) => p.mint === mint);
-      if (!parts) throw Object.assign(new Error("Set COINGECKO_API_KEY on the proxy. This sample book only includes CALM, THIN and SLOW."), { status: 503 });
+      if (!parts) throw Object.assign(new Error("Set COINGECKO_API_KEY on the proxy. This sample portfolio only includes CALM, THIN and SLOW."), { status: 503 });
       return { built: { parts, row: assembleRow(parts) }, source: "fixture" };
     }
     let tokens = balanceTokens ?? 0;
@@ -366,7 +366,7 @@ export function createApp(deps: AppDeps) {
       unpriced(
         holding,
         holding.program === "native"
-          ? "Devnet SOL. It pays the memo fee for each tranche and has no market value, so it is not in the exit book."
+          ? "Devnet SOL. It pays the memo fee for each tranche and has no market value, so it is not in the Exit cost totals."
           : "Devnet token. CoinGecko prices mainnet mints, so this balance has no market data.",
       ),
     );
@@ -375,13 +375,13 @@ export function createApp(deps: AppDeps) {
   async function book(wallet: string, mode: "judge" | "live", cluster: string): Promise<Record<string, unknown>> {
     const budget = budgetView(deps.store, wallet, deps.env.dailyBudget, now());
     if (mode === "live" && cluster !== "mainnet") {
-      throw Object.assign(new Error("A live book reads mainnet balances. Jupiter has no devnet. Switch the wallet to mainnet, or stay in judge mode."), { status: 409 });
+      throw Object.assign(new Error("A live portfolio reads mainnet balances. Jupiter has no devnet. Switch the wallet to mainnet, or stay in judge mode."), { status: 409 });
     }
     if (!cg.configured) {
       return {
         mode,
         bookKind: "fixture",
-        label: "SAMPLE BOOK · NOT LIVE COINGECKO",
+        label: "SAMPLE PORTFOLIO · NOT LIVE COINGECKO",
         note: "Sample numbers, not a live CoinGecko response. On devnet the wallet signs a memo, not a swap. Open CALM: its guards pass, then one tap signs and sends that memo. THIN is the guard example and will be blocked.",
         attribution: ATTRIBUTION,
         rows: fixtureRows(),
@@ -408,11 +408,11 @@ export function createApp(deps: AppDeps) {
           errors.push(`${item.symbol}: ${err instanceof Error ? err.message : "failed"}`);
         }
       }
-      if (!built.length) throw Object.assign(new Error(errors.join("; ") || "CoinGecko returned no paper-book tokens"), { status: 502 });
+      if (!built.length) throw Object.assign(new Error(errors.join("; ") || "CoinGecko returned no tokens for the paper portfolio"), { status: 502 });
       return {
         mode,
         bookKind: "paper",
-        label: "JUDGE MODE · DEVNET · PAPER BOOK",
+        label: "JUDGE MODE · DEVNET · PAPER PORTFOLIO",
         note: "Illustrative $2,500 positions against live CoinGecko pools. They are not in the devnet wallet. Fills are paper. The signature is a real devnet memo. Jupiter has no devnet, so impact is estimated from pool reserve.",
         attribution: ATTRIBUTION,
         rows: rankRows(built.map((b) => b.row)),
