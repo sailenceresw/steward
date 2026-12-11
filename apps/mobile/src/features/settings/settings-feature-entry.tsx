@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 
 import { genesisChallenge, genesisVerify } from '@/features/desk/api'
+import { BacktestCard } from '@/features/desk/backtest-card'
 import { setApiUrl, setJudgeMode } from '@/features/desk/prefs'
 import { DeskButton } from '@/features/desk/ui'
 import { useDesk } from '@/features/desk/use-desk'
@@ -78,6 +79,7 @@ export function SettingsFeatureEntry() {
             </Text>
           )}
         </Card>
+        <BacktestCard />
         <Card className="gap-3 p-5">
           <Card.Title className="text-xl font-bold">Proxy</Card.Title>
           <Card.Description className="leading-relaxed">
