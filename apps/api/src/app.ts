@@ -311,8 +311,8 @@ export function createApp(deps: AppDeps) {
       const probe = await loadParts(mint, 1, false);
       const price = probe.row.priceUsd;
       if (!(price > 0)) throw Object.assign(new Error("CoinGecko has no pool price for this mint"), { status: 404 });
-      // In judge mode a paper-book token keeps its paper-book size, so its token page, plan and
-      // sign screen show the same $2,500 as the book and Exit rank (the phone asks for $2,000).
+      // In judge mode a paper portfolio token keeps its paper size, so its token page, plan and
+      // sign screen show the same $2,500 as Portfolio and Exit rank (the phone asks for $2,000).
       const paperUsd = mode === "judge" ? PAPER_BOOK.find((p) => p.mint === mint)?.positionUsd : undefined;
       tokens = (paperUsd ?? (positionUsd && positionUsd > 0 ? positionUsd : 2_000)) / price;
       probe.parts.balanceTokens = tokens;

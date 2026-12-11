@@ -197,7 +197,7 @@ describe("proxy", () => {
     expect(book.budget.perk).toBe(true);
   });
 
-  it("prices a paper-book token at its paper-book size on every screen in judge mode", async () => {
+  it("prices a paper portfolio token at its paper size on every screen in judge mode", async () => {
     const { address } = wallet();
     const bonk = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
     const fetching: FetchLike = async (url) => {
@@ -208,7 +208,7 @@ describe("proxy", () => {
       return { status: 404, body: {} };
     };
     const { app } = appFor({ key: "test-key", fetch: fetching });
-    // The phone asks for $2,000. The book and Exit rank hold $2,500 of BONK.
+    // The phone asks for $2,000. Portfolio and Exit rank hold $2,500 of BONK.
     const token = await app.handle(new Request(`http://pocket.test/v1/tokens/${bonk}?wallet=${address}&mode=judge&positionUsd=2000`));
     expect(token.status).toBe(200);
     expect((await token.json()).row.quotedUsd).toBeCloseTo(2500);
