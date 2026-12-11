@@ -128,6 +128,8 @@ Each figure is what the $10,000 bag was worth at the deadline as a share of its 
 
 How the backtest works: prices come from Coingecko hourly candles and pool trades; impact comes from today's Jupiter quote curve, scaled by past pool depth where Coingecko has liquidity events and assumed constant where it does not. The model charges Naive DCA nothing extra for a slice that is most of a quiet hour's trading, which flatters it in thin hours. The full method is on the Method page and in `packages/core/src/backtest.ts`.
 
+**Every Solana token on CoinGecko.** `pnpm results:all` runs the same backtest on every Solana token CoinGecko lists that has trading volume and 7 days of price history, largest market cap first. It reads GET `/key` first and stops unless the plan is Analyst with enough calls left, stays under 300 CoinGecko calls a minute so the live API keeps headroom, stops cleanly at `--max-calls N` or Ctrl-C, and keeps each token's raw responses in `data/backtest-cache/<mint>.json` (git-ignored) so a stopped run continues without fetching anything twice. It writes `apps/web/data/results-all.json` and `apps/web/data/results-all.csv`, with every skip and its reason. The 14-token table above stays as worked examples.
+
 ## For judges: three minutes
 
 ### On the phone

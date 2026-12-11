@@ -11,3 +11,6 @@ coverage/
 .vercel
 next-env.d.ts
 *.tsbuildinfo
+
+# Raw CoinGecko and Jupiter responses from pnpm results:all, so a stopped run resumes.
+data/backtest-cache/
