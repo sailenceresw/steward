@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { checkTranche, fetchRun, recordTranche } from '@/features/desk/api'
 import { bps, tokenAmount, usd, when } from '@/features/desk/format'
+import { pushHistory } from '@/features/desk/local-store'
 import { scheduleTrancheNotification } from '@/features/desk/notify'
 import { ReplayPanel } from '@/features/desk/replay-view'
 import { signTranche } from '@/features/desk/sign-tranche'
@@ -51,7 +52,16 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
           setNote('Holder alarm. Acknowledge it to run the checks again, or leave the tranche unsigned.')
         } else {
           await scheduleTrancheNotification('Tranche blocked', checked.outcome.reason, new Date().toISOString(), id, false).catch(() => undefined)
-          setNote(checked.outcome.reason)
+          // A tranche is sized for the hour it is planned in. Signed early, the volume check
+          // measures it against the current, often quieter, hour. Say so instead of leaving
+          // a bare block that reads like the plan was wrong.
+          const tranche = run.data?.run.tranches.find((item) => item.index === index)
+          const early = checked.outcome.guard === 'participationCap' && tranche && Date.parse(tranche.at) > Date.now()
+          setNote(
+            early
+              ? `${checked.outcome.reason}. This tranche is sized for ${when(tranche.at)}, the hour it is planned in. Sign it then, or plan over a longer window for smaller tranches.`
+              : checked.outcome.reason,
+          )
         }
         return
       }
@@ -67,6 +77,24 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
         signAndSendTransactions: desk.signAndSendTransactions,
       })
       await recordTranche(desk.apiUrl, id, index, signature)
+      // History lists what this phone signed. Only Sell in chunks wrote to it, so a
+      // planned tranche that finalized on devnet still showed "Nothing signed yet".
+      const planned = run.data?.run
+      const tranche = planned?.tranches.find((item) => item.index === index)
+      pushHistory({
+        at: new Date().toISOString(),
+        chunkIndex: index,
+        chunks: planned?.tranches.length ?? null,
+        gainGbp: null,
+        id: signature,
+        mint: planned?.row.mint ?? '',
+        paper: checked.sign.kind === 'devnet-memo',
+        savedUsd: null,
+        signature,
+        symbol: planned?.row.symbol ?? 'TOKEN',
+        tokens: tranche?.sizeTokens ?? 0,
+        usd: tranche?.paperFillUsd ?? tranche?.expectedOutUsd ?? null,
+      })
       setNote(checked.sign.kind === 'devnet-memo' ? `Paper fill recorded. Devnet signature ${ellipsify(signature, 8)}.` : `Swap submitted. ${ellipsify(signature, 8)}.`)
       setTrail(null)
       await client.invalidateQueries({ queryKey: ['run', desk.apiUrl, id] })
