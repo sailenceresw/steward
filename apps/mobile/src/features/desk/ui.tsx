@@ -70,11 +70,11 @@ export function RowCard({ row, onPress, onPlan }: { row: ExitRow; onPress: () =>
       </View>
       <Text className="text-xs text-[#8D9BB5]">
         {row.realisableUsd === null
-          ? 'Price only. No pool depth, so the exit value is unknown.'
+          ? 'Price only. No pool depth, so Cash out is unknown.'
           : `${row.impactSource === 'jupiter' ? 'Impact from Jupiter' : 'Paper impact from pool reserve'} · Exit cost ${bps(row.haircutBps)}`}
       </Text>
       {row.transferTaxBps ? <Text className="text-xs font-semibold text-[#FBBF24]">Transfer tax {taxPct(row.transferTaxBps)} · already out of Cash out</Text> : null}
-      {row.heldBy && row.heldBy.length > 0 ? <Text className="text-xs font-semibold text-[#FBBF24]">Held by guards: {row.heldBy.join(', ')}. A sale waits until it clears.</Text> : null}
+      {row.heldBy && row.heldBy.length > 0 ? <Text className="text-xs font-semibold text-[#FBBF24]">Held by guards: {row.heldBy.join(', ')}. A sale waits until the check passes.</Text> : null}
       {row.security !== undefined ? <RiskBadges compact security={row.security} /> : null}
       {haircut && onPlan ? <DeskButton compact label={`Plan exit · ${row.symbol}`} onPress={onPlan} /> : null}
     </Pressable>

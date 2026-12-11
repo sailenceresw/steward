@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 
 import { genesisChallenge, genesisVerify } from '@/features/desk/api'
+import { BacktestCard } from '@/features/desk/backtest-card'
 import { setApiUrl, setJudgeMode } from '@/features/desk/prefs'
 import { DeskButton } from '@/features/desk/ui'
 import { useDesk } from '@/features/desk/use-desk'
@@ -57,6 +58,20 @@ export function SettingsFeatureEntry() {
   return (
     <ShellUiPage contentClassName="flex-1 justify-between gap-0">
       <View className="gap-6">
+        <Link asChild href="/settings/how-it-works">
+          <Pressable accessibilityRole="button">
+            <Card className="gap-2 p-5">
+              <View className="flex-row items-center gap-2">
+                <Ionicons color={tintColor} name="book-outline" size={22} />
+                <Card.Title className="flex-1 text-xl font-bold">How it works</Card.Title>
+                <Ionicons color={tintColor} name="chevron-forward" size={18} />
+              </View>
+              <Card.Description className="leading-relaxed">
+                Where the numbers come from, the eight checks before each sale, and why your wallet signs every one.
+              </Card.Description>
+            </Card>
+          </Pressable>
+        </Link>
         <Card className="gap-3 p-5">
           <Card.Title className="text-xl font-bold">Judge mode</Card.Title>
           <Card.Description className="leading-relaxed">
@@ -78,6 +93,7 @@ export function SettingsFeatureEntry() {
             </Text>
           )}
         </Card>
+        <BacktestCard />
         <Card className="gap-3 p-5">
           <Card.Title className="text-xl font-bold">Proxy</Card.Title>
           <Card.Description className="leading-relaxed">

@@ -57,7 +57,7 @@ export function TokenScreen({ mint }: { mint: string }) {
             <Stat label="Cash out" source={row.sources?.cashOut} value={usd(row.realisableUsd)} />
             <Stat label="Exit cost" source={row.sources?.cashOut} value={bps(row.haircutBps)} />
             <Stat label="Days to exit" source={row.sources?.candles} value={days(row.daysToExit)} />
-            <Stat label="Sellable / day" source={row.sources?.candles} value={usd(row.dailyCapacityUsd)} />
+            <Stat label="Can sell / day" source={row.sources?.candles} value={usd(row.dailyCapacityUsd)} />
             <Stat label="Impact, full size" source={row.sources?.cashOut} value={bps(row.impactAtFullBps)} />
             <Stat label="Pool liquidity" source={row.sources?.liquidity} value={usd(row.reserveUsd)} />
             <Stat label="Volume, 1h" source={row.sources?.liquidity} value={usd(row.volumeH1Usd)} />
