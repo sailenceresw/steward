@@ -197,6 +197,34 @@ describe("proxy", () => {
     expect(book.budget.perk).toBe(true);
   });
 
+  it("says where each figure came from, with the pool and the time CoinGecko answered, and never the key", async () => {
+    const { address } = wallet();
+    const bonk = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+    const pool = "Ad4tRzxj6GqWSHk3o4Yx4KmCGXTcFjUBXLYJ3oyjsPDN";
+    const fetching: FetchLike = async (url) => {
+      const u = String(url);
+      if (u.includes("/tokens/" + bonk + "/pools")) {
+        return { status: 200, body: { data: [{ attributes: { address: pool, name: "BONK/SOL", base_token_price_usd: "0.00002", reserve_in_usd: "5000000", volume_usd: { h1: "100000", h24: "2000000" } }, relationships: { base_token: { data: { id: `solana_${bonk}` } }, dex: { data: { id: "raydium" } } } }] } };
+      }
+      if (u.includes("/info")) return { status: 200, body: { data: { attributes: { symbol: "BONK", name: "Bonk", decimals: 5, mint_authority: "no", freeze_authority: "no", is_honeypot: "no" } } } };
+      if (u.includes("ohlcv")) return { status: 200, body: { data: { attributes: { ohlcv_list: [[1_700_000_000, 0.00002, 0.00002, 0.00002, 0.00002, 100000]] } } } };
+      return { status: 404, body: {} };
+    };
+    const { app } = appFor({ key: "test-key", fetch: fetching });
+    const res = await app.handle(new Request(`http://pocket.test/v1/tokens/${bonk}?wallet=${address}&mode=judge`));
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).not.toContain("test-key");
+    const sources = JSON.parse(text).row.sources;
+    expect(sources.price).toMatchObject({ provider: "CoinGecko", endpoint: `GET /onchain/networks/solana/tokens/${bonk}/pools`, pool });
+    expect(Date.parse(sources.price.fetchedAt)).not.toBeNaN();
+    expect(sources.candles.endpoint).toBe(`GET /onchain/networks/solana/pools/${pool}/ohlcv/hour`);
+    expect(sources.security).toMatchObject({ endpoint: `GET /onchain/networks/solana/tokens/${bonk}/info`, pool: null });
+    // CoinGecko had no holders or liquidity events here, so those figures claim no source.
+    expect(sources.holders).toBeUndefined();
+    expect(sources.lp).toBeUndefined();
+  });
+
   it("prices a paper portfolio token at its paper size on every screen in judge mode", async () => {
     const { address } = wallet();
     const bonk = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";

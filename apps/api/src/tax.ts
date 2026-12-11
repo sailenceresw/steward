@@ -65,6 +65,12 @@ export class TransferFees {
     }
   }
 
+  /** When the chain was last read for this mint's transfer fee. Null when it was not. */
+  fetchedAt(mint: string): string | null {
+    const hit = this.cache.get(mint);
+    return hit ? new Date(hit.at).toISOString() : null;
+  }
+
   async read(mint: string): Promise<FeeRead> {
     const hit = this.cache.get(mint);
     if (hit && this.now() - hit.at < (hit.read.known ? FEE_TTL_MS : FEE_RETRY_MS)) return hit.read;
