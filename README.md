@@ -38,7 +38,7 @@ The service is already deployed from `cursor/render-deploy-4914`. `COINGECKO_API
 
 Every CoinGecko call is made by `apps/api`. The key stays on the server. Responses are cached. A shared daily counter stops the proxy when `POCKET_DAILY_BUDGET` is spent. A wallet that has signed the Genesis check and holds a Seeker Genesis Token on mainnet skips that counter for 24 hours.
 
-The figures on the book, ladder, token, plan, and signing screens are on-chain pool data. A mint with a price and no pool address is shown as a price only: the exit value stays blank, because a zero reserve is not a 100% haircut. A mint with no listed coin and no pool returns **No market data** and does not invent a number. HTTP 429 from CoinGecko is shown as "CoinGecko rate limit. Try again in a minute." The proxy gives up after 20 seconds if CoinGecko or an RPC does not answer. Attribution follows the [CoinGecko attribution guide](https://brand.coingecko.com/resources/attribution-guide) and the Long Tail Builder Kit:
+The figures on the Portfolio, ladder, token, plan, and signing screens are on-chain pool data. A mint with a price and no pool address is shown as a price only: the exit value stays blank, because a zero reserve is not a 100% Exit cost. A mint with no listed coin and no pool returns **No market data** and does not invent a number. HTTP 429 from CoinGecko is shown as "CoinGecko rate limit. Try again in a minute." The proxy gives up after 20 seconds if CoinGecko or an RPC does not answer. Attribution follows the [CoinGecko attribution guide](https://brand.coingecko.com/resources/attribution-guide) and the Long Tail Builder Kit:
 
 - **On-chain data provided by** the official GeckoTerminal lockup, linking to `https://www.geckoterminal.com?utm_source=steward&utm_medium=referral`.
 - **Data by Coingecko API**, with the official CoinGecko wordmark linking to `https://www.coingecko.com/en/api?utm_source=steward&utm_medium=referral`.
@@ -117,7 +117,7 @@ How the backtest works: prices come from Coingecko hourly candles and pool trade
 5. On the run page, **Share as a Blink** gives a card that renders in any Blink client. On a live run the same card lets the run's wallet sign the next sale.
 6. Open **Results**: the table above, row by row, with every figure traced to its source. Steward's edge is refusing to dump, not a better price.
 
-Other entries in this track measure the haircut. Steward works it down: it plans the exit, guards every sale and records each one in an append-only log.
+Steward shows your Exit cost, plans the exit in safe tranches, and buzzes your phone when each one is due to sign. It guards every sale and records each one in an append-only log.
 
 ![Replay: a real paper exit of ZEC playing from its event log, stage by stage](docs/screenshots/replay.gif)
 
