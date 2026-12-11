@@ -7,6 +7,7 @@ import { pushHistory } from '@/features/desk/local-store'
 import { scheduleTrancheNotification } from '@/features/desk/notify'
 import { ReplayPanel } from '@/features/desk/replay-view'
 import { signTranche } from '@/features/desk/sign-tranche'
+import { NextSaleCard } from '@/features/desk/next-sale-card'
 import { Sourced } from '@/features/desk/source-sheet'
 import { Attribution, DeskButton, GuardList, ModeBanner } from '@/features/desk/ui'
 import { WatchCard } from '@/features/desk/trigger-view'
@@ -15,7 +16,7 @@ import type { GuardOutcome } from '@/features/desk/types'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 
-export function RunScreen({ id, autosign = false }: { id: string; autosign?: boolean }) {
+export function RunScreen({ id, autosign = false, tranche: wanted }: { id: string; autosign?: boolean; tranche?: number }) {
   const desk = useDesk()
   const client = useQueryClient()
   const run = useQuery({
@@ -107,12 +108,15 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
   const started = useRef(false)
   useEffect(() => {
     if (!autosign || started.current || !desk.account || !run.data) return
-    const next = run.data.run.tranches.find((tranche) => tranche.status === 'pending' && Date.parse(tranche.at) <= Date.now())
+    const due = (tranche: { status: string; at: string }) => tranche.status === 'pending' && Date.parse(tranche.at) <= Date.now()
+    // Sign exit on a tranche's notification opens that tranche. A server alert names no tranche, so it takes the earliest due.
+    const named = wanted !== undefined ? run.data.run.tranches.find((tranche) => tranche.index === wanted && due(tranche)) : undefined
+    const next = named ?? run.data.run.tranches.find(due)
     if (!next) return
     started.current = true
     // Start the signing after the effect, not inside it.
     void Promise.resolve().then(() => sign(next.index))
-  }, [autosign, desk.account, run.data])
+  }, [autosign, desk.account, run.data, wanted])
 
   const data = run.data?.run
 
@@ -137,6 +141,7 @@ export function RunScreen({ id, autosign = false }: { id: string; autosign?: boo
               {data.watch && !data.watch.firedAt ? 'Watch ends' : 'Deadline'} {when(data.deadline)}.
             </Text>
           </Sourced>
+          {view === 'run' ? <NextSaleCard now={now} run={data} /> : null}
           <View accessibilityRole="tablist" className="flex-row gap-2">
             {(['run', 'replay'] as const).map((tab) => (
               <Pressable

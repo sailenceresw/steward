@@ -33,12 +33,24 @@ export async function ensureNotificationPermission(): Promise<boolean> {
   return asked.granted
 }
 
-/** Local notification for a tranche. Sign exit opens that tranche and starts the wallet prompt. */
-export async function scheduleTrancheNotification(title: string, body: string, at: string, runId?: string, autosign = true) {
+/** Whether this phone lets Steward post notifications, without asking. */
+export async function notificationsAllowed(): Promise<boolean> {
+  try {
+    return (await Notifications.getPermissionsAsync()).granted
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Local notification for a tranche. Sign exit opens that tranche and starts the wallet prompt. With a
+ * tranche index the tap opens that tranche; without one, the earliest tranche that is due.
+ */
+export async function scheduleTrancheNotification(title: string, body: string, at: string, runId?: string, autosign = true, trancheIndex?: number) {
   const content = {
     body,
     categoryIdentifier: EXIT_CATEGORY,
-    data: runId ? { autosign, runId } : {},
+    data: runId ? { autosign, runId, ...(trancheIndex !== undefined ? { trancheIndex } : {}) } : {},
     sound: 'default' as const,
     title,
   }
