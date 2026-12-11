@@ -13,7 +13,7 @@ Steward is the exit desk for Solana long-tail tokens. It shows your Exit cost, p
 - **Demo video:** <link coming>
 - Built for the Long Tail hackathon (Coingecko x Superteam). The judged phone entry is the Seeker Mobile Apps track. Submission text: [docs/SUBMISSION.md](docs/SUBMISSION.md) · video script: [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md) · speaking script: [docs/DEMO.md](docs/DEMO.md)
 
-**Seeker APK:** [v0.1.3 arm64 release](https://github.com/sailenceresw/steward/releases/tag/v0.1.3) · [download app-release.apk](https://github.com/sailenceresw/steward/releases/download/v0.1.3/app-release.apk) (53 MB, arm64-v8a, debug-signed so a judge can install it). Devnet signs a memo per sale. Mainnet signs a Jupiter swap. The phone needs this API running, with `COINGECKO_API_KEY` set on the server.
+**Seeker APK:** [v0.1.5 arm64 release](https://github.com/sailenceresw/steward/releases/tag/v0.1.5) · [download app-release.apk](https://github.com/sailenceresw/steward/releases/download/v0.1.5/app-release.apk) (53 MB, arm64-v8a, debug-signed so a judge can install it). Devnet signs a memo per sale. Mainnet signs a Jupiter swap. The phone needs this API running, with `COINGECKO_API_KEY` set on the server.
 
 **On the phone.** Five tabs: Portfolio, Markets, Watchlist, Alerts and History, with Settings behind the gear. The loop:
 
