@@ -11,7 +11,7 @@ Tested on a Redmi Note 10 Pro, a standard Android phone. Seeker testing comes as
 
 **The judged product is this native Android app.** It was built for the Seeker Mobile Apps track of the Long Tail hackathon (CoinGecko API and Superteam Earn, sponsored by Solana Mobile). Steward is entered in this track only.
 
-Steward was built during the hackathon from 2 Dec 2026. The native Seeker app was built from 7 Dec 2026. The Next.js site is the companion dashboard in the same project: the same exit desk, for a browser. Judges install the APK.
+Steward was built during the hackathon from 2 Dec 2026. The native Seeker app was built from 7 Dec 2026. The Next.js site is the companion dashboard in the same project: the same exit desk, for a browser. Judges install the APK: [v0.1.5](https://github.com/sailenceresw/steward/releases/tag/v0.1.5), [download app-release.apk](https://github.com/sailenceresw/steward/releases/download/v0.1.5/app-release.apk).
 
 Submission target: 12 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 

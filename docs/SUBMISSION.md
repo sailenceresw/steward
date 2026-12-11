@@ -2,7 +2,7 @@
 
 Long Tail hackathon (Coingecko x Superteam), Seeker Mobile Apps track. The judged product is the native Android app in `apps/mobile`. The web desk below is its companion dashboard. Phone setup is in [SEEKER.md](SEEKER.md).
 
-- Seeker APK: https://github.com/sailenceresw/steward/releases/tag/v0.1.3 (arm64, debug-signed so a judge can install it)
+- Seeker APK: https://github.com/sailenceresw/steward/releases/tag/v0.1.5 (arm64, debug-signed so a judge can install it)
 - Live demo: https://steward-sigma-lemon.vercel.app (paper mode)
 - Code: https://github.com/sailenceresw/steward
 - Demo video: link added once recorded
