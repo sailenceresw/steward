@@ -1,0 +1,54 @@
+name: Publish APK release
+
+# Publishes the APK that an "Android APK" run on main already built, so the release
+# carries the exact file CI checked. No rebuild.
+# gh workflow run "Publish APK release" -f run_id=<Android APK run id> -f tag=v0.1.6
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Id of a successful "Android APK" run on main
+        required: true
+      tag:
+        description: Release tag, e.g. v0.1.6
+        required: true
+      notes:
+        description: Release notes (Markdown)
+        required: false
+        default: Arm64 release APK for Android, built by CI from main.
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the run is a successful Android APK build on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -r name branch conclusion sha < <(gh api "repos/${{ github.repository }}/actions/runs/${{ inputs.run_id }}" \
+            --jq '[.name, .head_branch, .conclusion, .head_sha] | @tsv')
+          echo "run: $name on $branch, $conclusion, $sha"
+          [ "$name" = "Android APK" ] && [ "$branch" = "main" ] && [ "$conclusion" = "success" ] || { echo "Not a successful Android APK run on main"; exit 1; }
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: dist
+          merge-multiple: true
+      - name: Create the release with app-release.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          test -f dist/app-release.apk
+          ls -la dist
+          printf '%s\n' "$NOTES" > notes.md
+          gh release create "${{ inputs.tag }}" dist/app-release.apk \
+            --repo "${{ github.repository }}" --target "$SHA" \
+            --title "${{ inputs.tag }}" --notes-file notes.md
