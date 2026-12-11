@@ -225,6 +225,20 @@ export function mapWalletBalances(json: any): WalletHolding[] {
  * Who traded the pool and when, for the volume concentration check. The page is complete when
  * CoinGecko returned no next cursor, as the website's adapter reads it.
  */
+/** The largest single trade, in USD, at or after `sinceSec`. Null when none in the window carries a USD value. */
+export function largestTradeUsd(json: any, sinceSec: number): number | null {
+  let largest: number | null = null;
+  for (const t of json?.data ?? []) {
+    const a = t.attributes ?? {};
+    const ts = Math.floor(Date.parse(a.block_timestamp) / 1000);
+    const usd = num(a.volume_in_usd);
+    // GeckoTerminal marks wash and mispriced trades `is_anomalous`; they are not evidence of a dump.
+    if (a.is_anomalous === true || !Number.isFinite(ts) || ts < sinceSec || !Number.isFinite(usd) || usd <= 0) continue;
+    if (largest === null || usd > largest) largest = usd;
+  }
+  return largest;
+}
+
 export function mapTraderTrades(json: any): PoolTrades {
   const trades: PoolTrades["trades"] = [];
   for (const t of json?.data ?? []) {

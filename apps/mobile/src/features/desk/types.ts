@@ -147,6 +147,8 @@ export type TokenResponse = {
   security?: { mintAuthority: string | null; freezeAuthority: string | null; honeypot: string | null }
   /** Bonding curve or graduated, read from the pool DEX ids CoinGecko returned. */
   launch?: LaunchView | null
+  /** Largest single trade in the main pool over the last hour, in USD. */
+  largestTradeUsd?: number | null
 }
 
 /** Launch stage. A StonkFun coin carries its graduation time, which the launch cooldown reads. */
