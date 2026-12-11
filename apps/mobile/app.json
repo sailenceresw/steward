@@ -11,7 +11,7 @@
       "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
       "package": "com.steward.app",
       "predictiveBackGestureEnabled": false,
-      "versionCode": 3
+      "versionCode": 4
     },
     "experiments": {
       "reactCompiler": true,
@@ -63,7 +63,7 @@
     "scheme": "steward",
     "slug": "steward",
     "userInterfaceStyle": "dark",
-    "version": "0.1.5",
+    "version": "0.1.6",
     "web": {
       "favicon": "./assets/images/favicon.png",
       "output": "static"
