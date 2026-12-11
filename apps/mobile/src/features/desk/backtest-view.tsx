@@ -24,7 +24,12 @@ const BUCKETS: { key: string; label: string; test: (v: number) => boolean }[] = 
 
 const usd0 = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`
 const count = (v: number) => v.toLocaleString('en-US')
-const loss = (v: number | null, dp = 1) => (v === null ? 'sold nothing' : `-${v.toFixed(dp)}%`)
+/** A cost that rounds to zero is still a cost, so it reads as below the last digit shown. */
+const loss = (v: number | null, dp = 1) => {
+  if (v === null) return 'sold nothing'
+  if (v.toFixed(dp) === (0).toFixed(dp)) return `<${(10 ** -dp).toFixed(dp)}%`
+  return `-${v.toFixed(dp)}%`
+}
 
 function runDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -45,7 +50,9 @@ function BandRow({ band, head }: { band?: Band; head?: boolean }) {
   const cell = head ? 'text-xs font-bold text-[#8D9BB5]' : 'text-sm text-[#EEF2FA]'
   return (
     <View className="flex-row items-center gap-2">
-      <Text className={`flex-[1.3] ${cell}`}>{head ? 'Market cap' : band!.band}</Text>
+      <Text className={`flex-[1.6] ${cell}`} numberOfLines={1}>
+        {head ? 'Market cap' : band!.band}
+      </Text>
       <Text className={`flex-1 text-right ${cell}`}>{head ? 'Tokens' : count(band!.tested)}</Text>
       <Text className={`flex-1 text-right ${head ? cell : `text-sm ${lossColor(band!.medianOneSwapPct ?? 0)}`}`}>
         {head ? 'One swap' : loss(band!.medianOneSwapPct)}
@@ -77,7 +84,7 @@ function TokenRow({ row, onOpen }: { row: Row; onOpen: (mint: string) => void })
           {quoted ? '' : '*'}
         </Text>
         <Text className="text-xs text-[#8D9BB5]">
-          Plan {loss(plan, 2)} · sold {sold}%
+          {plan === null ? 'Plan sold nothing' : `Plan ${loss(plan, 2)} · sold ${sold === 0 ? '<1' : sold}%`}
         </Text>
       </View>
     </Pressable>
