@@ -31,6 +31,7 @@
   "main": "./index.js",
   "version": "0.0.0",
   "dependencies": {
+    "@expo-google-fonts/anton": "^0.4.2",
     "@expo/metro-runtime": "~58.0.15",
     "@expo/vector-icons": "^15.0.2",
     "@nanostores/react": "^1.1.0",
