@@ -36,7 +36,7 @@ export function ExitCostHeadline({ rows, onPlan }: { rows: ExitRow[]; onPlan?: (
       <Text className="text-base font-semibold leading-6 text-[#EEF2FA]">Know what you can really sell. Then sell it safely.</Text>
       {total.leftOut > 0 ? (
         <Text className="text-xs leading-5 text-[#8D9BB5]">
-          {total.leftOut === 1 ? '1 token has' : `${total.leftOut} tokens have`} no exit value, so {total.leftOut === 1 ? 'it is' : 'they are'} left out of these totals.
+          {total.leftOut === 1 ? '1 token has' : `${total.leftOut} tokens have`} no Cash out figure, so {total.leftOut === 1 ? 'it is' : 'they are'} left out of these totals.
         </Text>
       ) : null}
       {onPlan && worst ? <DeskButton label={`Plan exit · ${worst.symbol}`} onPress={() => onPlan(worst)} /> : null}
