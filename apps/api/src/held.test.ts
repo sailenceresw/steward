@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixtureRows, guardHolds } from "./market";
+import { fixtureRows, guardHolds, securityOf } from "./market";
 
 const now = Date.parse("2026-12-11T12:00:00Z");
 const race = { shareNowPct: 40, shareThenPct: 50, deltaPp: -10, sellers: 4, considered: 10, flagged: true };
@@ -29,5 +29,15 @@ describe("guardHolds", () => {
 
   it("is sent on every row", () => {
     for (const row of fixtureRows()) expect(Array.isArray(row.heldBy)).toBe(true);
+  });
+});
+
+describe("row security", () => {
+  it("copies the token info values as they are, so the phone decides what null means", () => {
+    expect(securityOf({ mintAuthority: "no", freezeAuthority: null, honeypot: "unknown" })).toEqual({ mintAuthority: "no", freezeAuthority: null, honeypot: "unknown" });
+  });
+
+  it("is sent on every row", () => {
+    for (const row of fixtureRows()) expect(row.security).toBeDefined();
   });
 });

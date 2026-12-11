@@ -182,7 +182,7 @@ export function BookScreen() {
         </View>
       ) : null}
       {shownRows.map((row) => (
-        <RowCard key={row.mint} onPress={() => router.push({ pathname: '/token/[mint]', params: { mint: row.mint } })} row={row} />
+        <RowCard key={row.mint} onPlan={() => router.push({ pathname: '/plan', params: { mint: row.mint, symbol: row.symbol } })} onPress={() => router.push({ pathname: '/token/[mint]', params: { mint: row.mint } })} row={row} />
       ))}
       {cause ? null : book.data?.unpriced?.map((row) => (
         <UnpricedCard key={`${row.program}-${row.mint}`} onPress={() => router.push({ pathname: '/token/[mint]', params: { mint: row.mint } })} row={row} />

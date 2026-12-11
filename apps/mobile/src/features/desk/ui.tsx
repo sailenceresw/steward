@@ -1,5 +1,6 @@
 import { Image, Linking, Pressable, Text, View } from 'react-native'
 import { bps, days, price, shortMint, taxPct, usd } from '@/features/desk/format'
+import { RiskBadges } from '@/features/desk/risk-badges'
 import { ATTRIBUTION, type ExitRow, type GuardTrailEntry } from '@/features/desk/types'
 
 const GECKOTERMINAL = 'https://www.geckoterminal.com?utm_source=steward&utm_medium=referral'
@@ -41,7 +42,11 @@ export function ModeBanner({ label, note }: { label: string; note?: string }) {
   )
 }
 
-export function RowCard({ row, onPress }: { row: ExitRow; onPress: () => void }) {
+/**
+ * One token: Wallet says, Cash out and days out. A losing row (Cash out in red) gets a Plan exit button
+ * when onPlan is given. The read-only wallet lookup leaves it out: it cannot plan someone else's sale.
+ */
+export function RowCard({ row, onPress, onPlan }: { row: ExitRow; onPress: () => void; onPlan?: () => void }) {
   const haircut = row.haircutBps !== null && row.haircutBps > 50
   return (
     <Pressable accessibilityRole="button" className="gap-3 rounded-2xl bg-[#131C2E] px-4 py-4" onPress={onPress}>
@@ -68,6 +73,8 @@ export function RowCard({ row, onPress }: { row: ExitRow; onPress: () => void })
       </Text>
       {row.transferTaxBps ? <Text className="text-xs font-semibold text-[#FBBF24]">Transfer tax {taxPct(row.transferTaxBps)} · already out of Cash out</Text> : null}
       {row.heldBy && row.heldBy.length > 0 ? <Text className="text-xs font-semibold text-[#FBBF24]">Held by guards: {row.heldBy.join(', ')}. A sale waits until it clears.</Text> : null}
+      {row.security !== undefined ? <RiskBadges compact security={row.security} /> : null}
+      {haircut && onPlan ? <DeskButton compact label={`Plan exit · ${row.symbol}`} onPress={onPlan} /> : null}
     </Pressable>
   )
 }

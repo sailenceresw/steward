@@ -34,6 +34,8 @@ export type ExitRow = {
   transferTaxUsd?: number | null
   /** Guards that would hold a sale right now: "LP pull", "Holder race", "Cooldown". Missing from an older proxy. */
   heldBy?: string[]
+  /** Mint authority, freeze authority and honeypot flag. Missing from an older proxy. */
+  security?: { mintAuthority: string | null; freezeAuthority: string | null; honeypot: string | null } | null
   quoteRank: number
   exitRank: number
   harderThanQuote: boolean

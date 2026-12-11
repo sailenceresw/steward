@@ -29,7 +29,7 @@ export function LadderScreen() {
       {book.isLoading ? <ActivityIndicator color="#5B9BFF" /> : null}
       {book.error ? <Text className="text-sm text-[#F87171]">{book.error.message}</Text> : null}
       {rows.map((row) => (
-        <RowCard key={row.mint} onPress={() => router.push({ pathname: '/token/[mint]', params: { mint: row.mint } })} row={row} />
+        <RowCard key={row.mint} onPlan={() => router.push({ pathname: '/plan', params: { mint: row.mint, symbol: row.symbol } })} onPress={() => router.push({ pathname: '/token/[mint]', params: { mint: row.mint } })} row={row} />
       ))}
       <Attribution />
     </ShellUiPage>
