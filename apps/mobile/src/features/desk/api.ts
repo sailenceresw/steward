@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { BookResponse, GuardOutcome, ReplayView, RunView, SignRequest, TokenResponse, TrendingRow } from '@/features/desk/types'
+import type { BookResponse, FillSummaryView, GuardOutcome, ReplayView, RunView, SignRequest, TokenResponse, TrendingRow } from '@/features/desk/types'
 
 export class ApiError extends Error {
   constructor(
@@ -99,6 +99,11 @@ export function createRun(apiUrl: string, body: Record<string, unknown>) {
 
 export function fetchRun(apiUrl: string, id: string) {
   return request<{ run: RunView }>(`${apiUrl}/v1/runs/${id}`)
+}
+
+/** Each signed tranche's fill against the market, and the run's average. */
+export function fetchFills(apiUrl: string, id: string) {
+  return request<FillSummaryView>(`${apiUrl}/v1/runs/${id}/fills`)
 }
 
 /** The run's log read as the stages of an exit. */

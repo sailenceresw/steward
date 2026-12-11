@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
-import { checkTranche, fetchRun, recordTranche } from '@/features/desk/api'
+import { checkTranche, fetchFills, fetchRun, recordTranche } from '@/features/desk/api'
+import { FillAverage, FillScoreRow } from '@/features/desk/fill-score'
 import { bps, tokenAmount, usd, when } from '@/features/desk/format'
 import { pushHistory } from '@/features/desk/local-store'
 import { scheduleTrancheNotification } from '@/features/desk/notify'
@@ -27,6 +28,12 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
       const watch = query.state.data?.run.watch
       return watch && !watch.firedAt && !watch.endedAt ? 30_000 : false
     },
+  })
+  const signedKey = run.data?.run.tranches.map((t) => t.status).join(',') ?? ''
+  const fills = useQuery({
+    enabled: signedKey.includes('signed'),
+    queryFn: () => fetchFills(desk.apiUrl, id),
+    queryKey: ['fills', desk.apiUrl, id, signedKey],
   })
   const [busyIndex, setBusyIndex] = useState<number | null>(null)
   const [trail, setTrail] = useState<GuardOutcome | null>(null)
@@ -141,6 +148,7 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
               {data.watch && !data.watch.firedAt ? 'Watch ends' : 'Deadline'} {when(data.deadline)}.
             </Text>
           </Sourced>
+          {view === 'run' && fills.data ? <FillAverage averageBps={fills.data.averageBps} scored={fills.data.scored} total={fills.data.fills.length} /> : null}
           {view === 'run' ? <NextSaleCard now={now} run={data} /> : null}
           <View accessibilityRole="tablist" className="flex-row gap-2">
             {(['run', 'replay'] as const).map((tab) => (
@@ -177,6 +185,10 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
                 <Text className="text-sm text-[#5B9BFF]">Paper fill {usd(tranche.paperFillUsd)}. Not a swap.</Text>
               ) : null}
               {tranche.signature ? <Text className="text-xs text-[#34D399]">Signature {ellipsify(tranche.signature, 10)}</Text> : null}
+              {(() => {
+                const fill = fills.data?.fills.find((item) => item.trancheIndex === tranche.index)
+                return tranche.status === 'signed' && fill ? <FillScoreRow fill={fill} /> : null
+              })()}
               {tranche.blockReason && tranche.status !== 'signed' ? <Text className="text-sm text-[#F87171]">{tranche.blockReason}</Text> : null}
               {tranche.status !== 'signed' ? (
                 <DeskButton

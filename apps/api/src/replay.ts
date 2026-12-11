@@ -100,3 +100,64 @@ export function phoneReplay(run: RunRecord): { stages: typeof REPLAY_STAGES; ste
   });
   return { stages: REPLAY_STAGES, steps };
 }
+
+/** One signed tranche's fill against the pool, as the phone shows it. */
+export type FillScoreView = {
+  trancheIndex: number;
+  at: string;
+  paper: boolean;
+  usdReceived: number;
+  fillPriceUsd: number;
+  /** Volume-weighted pool price over the window before the fill. Null when the fill has no score. */
+  marketPriceUsd: number | null;
+  /** Fill against that price, in bps. Negative is worse than the market. Includes any transfer tax. */
+  bps: number | null;
+  /** The same with the transfer tax added back: what the execution itself cost or gained. */
+  exTaxBps: number | null;
+  tradeCount: number;
+  windowSeconds: number | null;
+  /** Why there is no score, when there is none. */
+  note: string | null;
+  signature: string | null;
+};
+
+export type FillSummary = {
+  fills: FillScoreView[];
+  /** Dollar-weighted average of the scored fills, ex tax. Null when none could be scored. */
+  averageBps: number | null;
+  scored: number;
+};
+
+/**
+ * Every fill this run recorded, with the score saved at the time (core's fillBenchmarkBps against
+ * the pool's trades), in tranche order, and the run's dollar-weighted average.
+ */
+export function runFills(run: RunRecord): FillSummary {
+  const events = (run.events ?? []) as StewardEvent[];
+  const fills: FillScoreView[] = events
+    .filter((e) => e.type === "fill_recorded")
+    .map((e) => {
+      const p = e.payload ?? {};
+      const b = (p.benchmark ?? null) as (FillBenchmark & { windowSeconds?: number }) | null;
+      const usdReceived = Number(p.usdReceived) || 0;
+      return {
+        trancheIndex: Number(p.trancheIndex) || 0,
+        at: e.created_at,
+        paper: p.mode === "paper",
+        usdReceived,
+        fillPriceUsd: b?.fillPriceUsd ?? (Number(p.fillPriceUsd) || 0),
+        marketPriceUsd: b?.vwapUsd ?? null,
+        bps: b ? b.bps : null,
+        exTaxBps: b ? (b.exTaxBps ?? b.bps) : null,
+        tradeCount: b?.tradeCount ?? 0,
+        windowSeconds: b?.windowSeconds ?? null,
+        note: b ? null : ((p.scoreNote as string | null | undefined) ?? "This fill has no score"),
+        signature: typeof p.signature === "string" ? p.signature : null,
+      };
+    })
+    .sort((a, b) => a.trancheIndex - b.trancheIndex);
+  const scored = fills.filter((f) => f.exTaxBps !== null && f.usdReceived > 0);
+  const weight = scored.reduce((a, f) => a + f.usdReceived, 0);
+  const averageBps = weight > 0 ? scored.reduce((a, f) => a + f.exTaxBps! * f.usdReceived, 0) / weight : null;
+  return { fills, averageBps, scored: scored.length };
+}
