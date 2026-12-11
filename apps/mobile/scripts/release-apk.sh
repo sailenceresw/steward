@@ -8,6 +8,8 @@ cd "$(dirname "$0")/.."
 # Release bundles bake this in. Local `expo start` does not run this script, so dev stays on
 # http://10.0.2.2:8787 unless EXPO_PUBLIC_STEWARD_API_URL is already set. Settings can still override.
 export EXPO_PUBLIC_STEWARD_API_URL="${EXPO_PUBLIC_STEWARD_API_URL:-https://steward-api-avmj.onrender.com}"
+# Copy the backtest headline from the web's results file, so the Settings card matches it.
+node scripts/backtest-summary.cjs
 if [[ ! -d android ]]; then
   npx expo prebuild -p android --no-install
 fi
