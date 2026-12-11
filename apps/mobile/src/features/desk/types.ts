@@ -217,6 +217,8 @@ export type ReplayView = {
   symbol: string
   stages: Array<{ id: ReplayStageId; name: string; does: string }>
   steps: ReplayStep[]
+  /** What the run applies when it sells. Missing from an older proxy. */
+  execution?: { slippageBps: number | null; slippageCeilingBps: number; scheduleMoved: boolean }
 }
 
 /** One signed tranche's fill against the pool. Negative bps is worse than the market. */

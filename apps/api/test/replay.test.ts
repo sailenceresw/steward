@@ -55,6 +55,8 @@ describe("run events and the replay", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.attribution).toBe("Data by Coingecko API");
+    // A devnet run signs a memo: no slippage applies, and phone runs never move their schedule.
+    expect(body.execution).toEqual({ slippageBps: null, slippageCeilingBps: 100, scheduleMoved: false });
     expect(body.stages.map((x: { id: string }) => x.id)).toEqual(["rule", "mandate", "plan", "checks", "fill", "score", "receipt"]);
     const stages = body.steps.map((x: { stage: string }) => x.stage);
     expect(stages).toEqual(["rule", "mandate", "plan", "checks", "fill", "score", "rule", "checks"]);
