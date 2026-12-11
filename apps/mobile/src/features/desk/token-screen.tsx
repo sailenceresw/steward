@@ -53,7 +53,7 @@ export function TokenScreen({ mint }: { mint: string }) {
           <View className="flex-row flex-wrap gap-2">
             <Stat label="Quoted" value={usd(row.quotedUsd)} />
             <Stat label="Would clear" value={usd(row.realisableUsd)} />
-            <Stat label="Haircut" value={bps(row.haircutBps)} />
+            <Stat label="Exit cost" value={bps(row.haircutBps)} />
             <Stat label="Days to exit" value={days(row.daysToExit)} />
             <Stat label="Sellable / day" value={usd(row.dailyCapacityUsd)} />
             <Stat label="Impact, full size" value={bps(row.impactAtFullBps)} />
