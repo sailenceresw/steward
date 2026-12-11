@@ -13,8 +13,9 @@ export function TokenScreen({ mint }: { mint: string }) {
   const desk = useDesk()
   const router = useRouter()
   const token = useQuery({
-    enabled: !!desk.account && !!mint,
-    queryFn: () => fetchToken(desk.apiUrl, mint, desk.account!.address, desk.mode),
+    // Token data needs no wallet, so a scanned or looked-up mint opens before connect. Plan and Sell still need one.
+    enabled: !!mint,
+    queryFn: () => fetchToken(desk.apiUrl, mint, desk.account?.address ?? '', desk.mode),
     queryKey: ['token', desk.apiUrl, mint, desk.account?.address, desk.mode],
   })
   const row = token.data?.row
@@ -22,7 +23,7 @@ export function TokenScreen({ mint }: { mint: string }) {
   return (
     <ShellUiPage contentContainerClassName="pb-8">
       {!desk.account ? (
-        <Text className="text-base leading-6 text-[#EEF2FA]">Connect a wallet on the Portfolio tab, then open this mint again.</Text>
+        <Text className="text-sm leading-5 text-[#8D9BB5]">Read-only. Connect a wallet on the Portfolio tab to plan or sign a sale.</Text>
       ) : null}
       {token.isLoading ? <ActivityIndicator color="#5B9BFF" /> : null}
       {token.error ? <Text className="text-sm leading-5 text-[#F87171]">{token.error.message}</Text> : null}
