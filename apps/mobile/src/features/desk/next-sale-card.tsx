@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 import { tokenAmount, usd, when } from '@/features/desk/format'
-import { ensureNotificationPermission, notificationsAllowed } from '@/features/desk/notify'
+import { allowExactAlarms, ensureNotificationPermission, exactAlarmsAllowed, notificationsAllowed, rescheduleRun } from '@/features/desk/notify'
 import type { RunView } from '@/features/desk/types'
 import { DeskButton } from '@/features/desk/ui'
 
@@ -21,10 +21,14 @@ function untilText(ms: number): string {
  */
 export function NextSaleCard({ run, now }: { run: RunView; now: number }) {
   const [allowed, setAllowed] = useState<boolean | null>(null)
+  const [exact, setExact] = useState<boolean | null>(null)
   useEffect(() => {
     let live = true
     void notificationsAllowed().then((value) => {
       if (live) setAllowed(value)
+    })
+    void exactAlarmsAllowed().then((value) => {
+      if (live) setExact(value)
     })
     return () => {
       live = false
@@ -71,6 +75,26 @@ export function NextSaleCard({ run, now }: { run: RunView; now: number }) {
           <DeskButton
             label="Turn on notifications"
             onPress={() => void ensureNotificationPermission().then(setAllowed).catch(() => setAllowed(false))}
+            tone="ghost"
+          />
+        </View>
+      ) : null}
+      {allowed !== false && exact === false && !due ? (
+        <View className="gap-2">
+          <Text className="text-sm font-semibold leading-5 text-[#FBBF24]">
+            Android may hold this buzz back by up to an hour. Allow alarms and reminders for Steward so it comes on time.
+          </Text>
+          <DeskButton
+            label="Allow on-time buzz"
+            onPress={() =>
+              void allowExactAlarms()
+                .then(async (granted) => {
+                  setExact(granted)
+                  // Alarms set before the switch keep their old timing. Set this run's again.
+                  if (granted) await rescheduleRun(run)
+                })
+                .catch(() => undefined)
+            }
             tone="ghost"
           />
         </View>

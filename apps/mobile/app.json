@@ -8,6 +8,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
+      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
       "package": "com.steward.app",
       "predictiveBackGestureEnabled": false,
       "versionCode": 2

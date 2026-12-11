@@ -33,6 +33,51 @@ export async function ensureNotificationPermission(): Promise<boolean> {
   return asked.granted
 }
 
+/**
+ * Whether a scheduled tranche buzzes on the minute. Without exact alarms Android batches the alarm and
+ * the buzz can come up to an hour late. Before Android 12 every alarm is exact.
+ */
+export async function exactAlarmsAllowed(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true
+  try {
+    return (await Notifications.getExactAlarmPermissionsAsync()).granted
+  } catch {
+    return true
+  }
+}
+
+/** Opens Android's "Alarms and reminders" page for Steward and resolves when the user comes back. */
+export async function allowExactAlarms(): Promise<boolean> {
+  try {
+    return (await Notifications.requestExactAlarmPermissionsAsync()).granted
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Schedules a run's pending tranche buzzes again, for example after exact alarms were allowed: alarms
+ * set before keep the old, inexact timing. Removes this run's earlier tranche buzzes first.
+ */
+export async function rescheduleRun(run: { id: string; mode: 'judge' | 'live'; row: { symbol: string }; tranches: { index: number; at: string; status: string }[] }) {
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync()
+  for (const item of scheduled) {
+    const data = item.content.data as { runId?: string } | undefined
+    if (data?.runId === run.id) await Notifications.cancelScheduledNotificationAsync(item.identifier)
+  }
+  for (const tranche of run.tranches) {
+    if (tranche.status !== 'pending' || Date.parse(tranche.at) <= Date.now()) continue
+    await scheduleTrancheNotification(
+      `${run.row.symbol} tranche ${tranche.index + 1}`,
+      run.mode === 'judge' ? 'Paper tranche is due. Tap Sign exit. The wallet signs a devnet memo.' : 'Tranche is due. Tap Sign exit to sign the swap.',
+      tranche.at,
+      run.id,
+      true,
+      tranche.index,
+    )
+  }
+}
+
 /** Whether this phone lets Steward post notifications, without asking. */
 export async function notificationsAllowed(): Promise<boolean> {
   try {
