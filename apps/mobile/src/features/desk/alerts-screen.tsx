@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, Text, View } from 'react-native'
 import { fetchAlerts, registerDevice } from '@/features/desk/api'
 import { checkWatchAlerts, notifyServerAlerts, type WatchNotice } from '@/features/desk/background-watch'
-import { when } from '@/features/desk/format'
+import { price, when } from '@/features/desk/format'
 import { readAlerts, rememberAlertWallet } from '@/features/desk/local-store'
 import { ensureNotificationPermission, pushToken } from '@/features/desk/notify'
 import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
@@ -73,27 +73,27 @@ export function AlertsScreen() {
   return (
     <ShellUiPage contentContainerClassName="pb-8">
       <View className="gap-2">
-        <Text className="text-3xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">Alerts</Text>
-        <Text className="text-base leading-6 text-[#6F6558] dark:text-[#A39888]">The proxy polls for a due or blocked tranche. CoinGecko webhooks are a paid add-on, so they are not used. A due alert has a Sign exit action: one tap opens that tranche and asks the wallet to sign.</Text>
+        <Text className="text-3xl font-bold text-[#EEF2FA]">Alerts</Text>
+        <Text className="text-base leading-6 text-[#8D9BB5]">The proxy polls for a due or blocked tranche. CoinGecko webhooks are a paid add-on, so they are not used. A due alert has a Sign exit action: one tap opens that tranche and asks the wallet to sign.</Text>
       </View>
       <ModeBanner label="BACKEND POLL · NO COINGECKO WEBHOOK" note="Price and liquidity rules live on this phone. A draining pool is explained in the notification, and again here." />
       <DeskButton disabled={checking || rules.length === 0} label={checking ? 'Checking…' : 'Check watch alerts now'} onPress={() => void checkNow()} />
-      {checkNote ? <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">{checkNote}</Text> : null}
+      {checkNote ? <Text className="text-sm leading-5 text-[#EEF2FA]">{checkNote}</Text> : null}
       {fired.map((notice) => (
-        <View key={`${notice.mint}-fired`} className="gap-2 rounded-2xl bg-[#1C1916] px-4 py-3">
-          <Text className="text-xs font-bold text-[#E8A54B]">WHY</Text>
-          <Text className="text-base font-semibold text-[#F4EFE6]">{notice.title}</Text>
-          <Text className="text-sm leading-5 text-[#F4EFE6]">{notice.body}</Text>
+        <View key={`${notice.mint}-fired`} className="gap-2 rounded-2xl bg-[#131C2E] px-4 py-3">
+          <Text className="text-xs font-bold text-[#5B9BFF]">WHY</Text>
+          <Text className="text-base font-semibold text-[#EEF2FA]">{notice.title}</Text>
+          <Text className="text-sm leading-5 text-[#EEF2FA]">{notice.body}</Text>
         </View>
       ))}
       {rules.map((rule) => (
-        <View key={rule.mint} className="gap-2 rounded-2xl bg-[#1C1916] px-4 py-3">
-          <Text className="text-xs font-bold text-[#E8A54B]">ON THIS PHONE</Text>
-          <Text className="text-base font-semibold text-[#F4EFE6]">{rule.symbol}</Text>
-          <Text className="text-sm leading-5 text-[#F4EFE6]">
+        <View key={rule.mint} className="gap-2 rounded-2xl bg-[#131C2E] px-4 py-3">
+          <Text className="text-xs font-bold text-[#5B9BFF]">ON THIS PHONE</Text>
+          <Text className="text-base font-semibold text-[#EEF2FA]">{rule.symbol}</Text>
+          <Text className="text-sm leading-5 text-[#EEF2FA]">
             {[
-              rule.aboveUsd ? `above $${rule.aboveUsd}` : null,
-              rule.belowUsd ? `below $${rule.belowUsd}` : null,
+              rule.aboveUsd ? `above ${price(rule.aboveUsd)}` : null,
+              rule.belowUsd ? `below ${price(rule.belowUsd)}` : null,
               rule.liquidityDropPct ? `pool drain ${rule.liquidityDropPct}%` : null,
             ].filter(Boolean).join(' · ') || 'No threshold'}
           </Text>
@@ -105,16 +105,16 @@ export function AlertsScreen() {
           />
         </View>
       ))}
-      {!desk.account ? <Text className="text-base text-[#1C1916] dark:text-[#F4EFE6]">Connect a wallet to see exit alerts from the proxy. Phone rules above do not need one.</Text> : null}
-      {alerts.isLoading ? <ActivityIndicator color="#E8A54B" /> : null}
-      {alerts.error ? <Text className="text-sm text-[#E07A5F]">{alerts.error.message}</Text> : null}
-      {alerts.data?.alerts.length === 0 ? <Text className="text-base text-[#6F6558] dark:text-[#A39888]">Nothing due or blocked yet.</Text> : null}
+      {!desk.account ? <Text className="text-base text-[#EEF2FA]">Connect a wallet to see exit alerts from the proxy. Phone rules above do not need one.</Text> : null}
+      {alerts.isLoading ? <ActivityIndicator color="#5B9BFF" /> : null}
+      {alerts.error ? <Text className="text-sm text-[#F87171]">{alerts.error.message}</Text> : null}
+      {alerts.data?.alerts.length === 0 ? <Text className="text-base text-[#8D9BB5]">Nothing due or blocked yet.</Text> : null}
       {alerts.data?.alerts.map((alert) => (
-        <View key={alert.id} className="gap-1 rounded-2xl bg-[#1C1916] px-4 py-3">
-          <Text className="text-xs font-bold text-[#E8A54B]">{alert.kind === 'blocked' ? 'BLOCKED' : alert.kind === 'fired' ? 'FIRED' : 'DUE'}</Text>
-          <Text className="text-base font-semibold text-[#F4EFE6]">{alert.title}</Text>
-          <Text className="text-sm leading-5 text-[#F4EFE6]">{alert.body}</Text>
-          <Text className="text-xs text-[#A39888]">{when(alert.createdAt)}</Text>
+        <View key={alert.id} className="gap-1 rounded-2xl bg-[#131C2E] px-4 py-3">
+          <Text className="text-xs font-bold text-[#5B9BFF]">{alert.kind === 'blocked' ? 'BLOCKED' : alert.kind === 'fired' ? 'FIRED' : 'DUE'}</Text>
+          <Text className="text-base font-semibold text-[#EEF2FA]">{alert.title}</Text>
+          <Text className="text-sm leading-5 text-[#EEF2FA]">{alert.body}</Text>
+          <Text className="text-xs text-[#8D9BB5]">{when(alert.createdAt)}</Text>
         </View>
       ))}
       <Attribution />

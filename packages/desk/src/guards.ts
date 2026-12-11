@@ -1,4 +1,5 @@
 import type { GuardName, GuardOutcome, GuardTrailEntry, Mandate } from "./types";
+import { usdText } from "./text";
 
 export const PRICE_GAP_LIMIT_BPS = 200;
 export const LP_PULL_LIMIT_PCT = 15;
@@ -73,7 +74,7 @@ const steps: Step[] = [
     explain: (c) => {
       const gap = priceGapBps(c.probePriceUsd, c.marketPriceUsd);
       if (gap === null) return "no price to compare: Jupiter or CoinGecko price missing";
-      return `Jupiter ${c.probePriceUsd} is ${gap.toFixed(0)} bps from CoinGecko ${c.marketPriceUsd}, limit ${PRICE_GAP_LIMIT_BPS} bps`;
+      return `Jupiter ${usdText(c.probePriceUsd)} is ${gap.toFixed(0)} bps from CoinGecko ${usdText(c.marketPriceUsd)}, limit ${PRICE_GAP_LIMIT_BPS} bps`;
     },
     note: (c) =>
       c.paperPriceGap
@@ -87,7 +88,7 @@ const steps: Step[] = [
     name: "minPrice",
     action: "block",
     ok: (c) => c.mandate.minPriceUsd === undefined || (c.marketPriceUsd ?? 0) >= c.mandate.minPriceUsd,
-    explain: (c) => `price ${c.marketPriceUsd} is under the floor ${c.mandate.minPriceUsd}`,
+    explain: (c) => `price ${usdText(c.marketPriceUsd)} is under the floor ${usdText(c.mandate.minPriceUsd)}`,
   },
   {
     name: "impactCap",
@@ -104,7 +105,7 @@ const steps: Step[] = [
     ok: (c) => c.lastHourVolumeUsd !== null && c.trancheUsd <= (c.mandate.maxParticipationPct / 100) * c.lastHourVolumeUsd,
     explain: (c) => {
       if (c.lastHourVolumeUsd === null) return "no volume data for the last hour";
-      return `tranche $${c.trancheUsd.toFixed(2)} is more than ${c.mandate.maxParticipationPct}% of last hour volume $${c.lastHourVolumeUsd.toFixed(0)}`;
+      return `tranche ${usdText(c.trancheUsd)} is more than ${c.mandate.maxParticipationPct}% of last hour volume ${usdText(c.lastHourVolumeUsd)}`;
     },
   },
   {

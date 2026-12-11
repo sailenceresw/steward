@@ -1,4 +1,5 @@
 import { ImpactCurve } from "./impact";
+import { usdText } from "./text";
 
 /** Higher means a harder exit. Built only from numbers the desk already has. */
 export function riskScore(input: {
@@ -37,17 +38,17 @@ export function evaluateAlert(
 ): AlertHit[] {
   const hits: AlertHit[] = []
   if (now.priceUsd !== null && now.priceUsd > 0 && rule.aboveUsd && now.priceUsd >= rule.aboveUsd) {
-    hits.push({ kind: "above", detail: `Price ${now.priceUsd} is at or above ${rule.aboveUsd}` })
+    hits.push({ kind: "above", detail: `Price ${usdText(now.priceUsd)} is at or above ${usdText(rule.aboveUsd)}` })
   }
   if (now.priceUsd !== null && now.priceUsd > 0 && rule.belowUsd && now.priceUsd <= rule.belowUsd) {
-    hits.push({ kind: "below", detail: `Price ${now.priceUsd} is at or below ${rule.belowUsd}` })
+    hits.push({ kind: "below", detail: `Price ${usdText(now.priceUsd)} is at or below ${usdText(rule.belowUsd)}` })
   }
   if (rule.liquidityDropPct && rule.liquidityDropPct > 0) {
     const bits: string[] = []
     if (rule.baselineReserveUsd && rule.baselineReserveUsd > 0 && now.reserveUsd !== null && now.reserveUsd >= 0) {
       const drop = (100 * (rule.baselineReserveUsd - now.reserveUsd)) / rule.baselineReserveUsd
       if (drop >= rule.liquidityDropPct) {
-        bits.push(`Pool reserve fell ${drop.toFixed(1)}% from ${rule.baselineReserveUsd} to ${now.reserveUsd}`)
+        bits.push(`Pool reserve fell ${drop.toFixed(1)}% from ${usdText(rule.baselineReserveUsd)} to ${usdText(now.reserveUsd)}`)
       }
     }
     if (now.lpRemovedPct !== null && now.lpRemovedPct !== undefined && now.lpRemovedPct >= rule.liquidityDropPct) {

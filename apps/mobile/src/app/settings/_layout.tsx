@@ -1,10 +1,14 @@
+import Ionicons from '@expo/vector-icons/Ionicons'
+import { useRouter } from 'expo-router'
 import { Stack } from 'expo-router/stack'
+import { Pressable } from 'react-native'
 
 import { useTheme } from '@/features/shell/data-access/use-theme'
 import { ShellUiHeaderTitle } from '@/features/shell/ui/shell-ui-page-header'
 
 export default function SettingsLayout() {
   const { foregroundColor, navigationHeaderOptions, tintColor } = useTheme()
+  const router = useRouter()
 
   return (
     <Stack
@@ -16,6 +20,18 @@ export default function SettingsLayout() {
       <Stack.Screen
         name="index"
         options={{
+          // Settings opens from the gear on any tab, so its first page needs a way back.
+          headerLeft: () => (
+            <Pressable
+              accessibilityLabel="Back"
+              accessibilityRole="button"
+              hitSlop={12}
+              onPress={() => router.back()}
+              style={{ marginRight: 16 }}
+            >
+              <Ionicons color={tintColor} name="arrow-back" size={24} />
+            </Pressable>
+          ),
           headerTitle: () => (
             <ShellUiHeaderTitle
               foregroundColor={foregroundColor}

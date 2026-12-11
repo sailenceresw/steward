@@ -150,8 +150,15 @@ export function launchStage(pools: PoolSnap[]): LaunchStage | null {
   };
 }
 
+/**
+ * Reserve that trading backs up. One quiet hour should not erase a pool that trades all day:
+ * on 9 Dec BOME's $8.4M pool had an hour with no trades and lost to a $252 pool. So the hourly
+ * figure is floored at a tenth of the day's average hour. A spoofed pool with a huge reserve and
+ * thin daily volume still scores far below a real one.
+ */
 export function credibleDepthUsd(p: Pick<PoolSnap, "reserveUsd" | "volumeH1Usd" | "volumeH24Usd">): number {
-  return Math.min(p.reserveUsd, 50 * p.volumeH24Usd, 500 * p.volumeH1Usd);
+  const hourlyUsd = Math.max(p.volumeH1Usd, p.volumeH24Usd / 240);
+  return Math.min(p.reserveUsd, 50 * p.volumeH24Usd, 500 * hourlyUsd);
 }
 
 export function mapOhlcv(json: any): Candle[] {

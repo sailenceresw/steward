@@ -29,8 +29,8 @@ export function ScanScreen() {
   return (
     <ShellUiPage contentContainerClassName="pb-8">
       <View className="gap-2">
-        <Text className="text-3xl font-bold text-[#1C1916] dark:text-[#F4EFE6]">Scan a mint</Text>
-        <Text className="text-base leading-6 text-[#6F6558] dark:text-[#A39888]">Point the camera at a token QR, or paste the mint. Steward reads liquidity, days to exit and the holder race before you plan a sale.</Text>
+        <Text className="text-3xl font-bold text-[#EEF2FA]">Scan a mint</Text>
+        <Text className="text-base leading-6 text-[#8D9BB5]">Point the camera at a token QR, or paste the mint. Steward reads liquidity, days to exit and the holder race before you plan a sale.</Text>
       </View>
       {!permission?.granted ? (
         <DeskButton label="Allow the camera" onPress={() => void request()} />
@@ -47,14 +47,14 @@ export function ScanScreen() {
       <TextInput
         autoCapitalize="none"
         autoCorrect={false}
-        className="rounded-2xl bg-[#1C1916] px-4 py-3 text-base text-[#F4EFE6]"
+        className="rounded-2xl bg-[#131C2E] px-4 py-3 text-base text-[#EEF2FA]"
         onChangeText={setManual}
         placeholder="Paste a mint address"
-        placeholderTextColor="#6F6558"
+        placeholderTextColor="#64748B"
         value={manual}
       />
       <DeskButton label="Open this mint" onPress={() => openMint(manual)} />
-      {error ? <Text className="text-sm text-[#E07A5F]">{error}</Text> : null}
+      {error ? <Text className="text-sm text-[#F87171]">{error}</Text> : null}
       <Attribution />
     </ShellUiPage>
   )

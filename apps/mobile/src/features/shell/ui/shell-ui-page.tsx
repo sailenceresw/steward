@@ -23,7 +23,7 @@ export function ShellUiPage({
   const waking = useApiWaking()
   return (
     <ScrollView
-      className="flex-1 bg-white dark:bg-black"
+      className="flex-1 bg-[#0B1120]"
       contentContainerStyle={{ flexGrow: 1 }}
       contentContainerClassName={cn(
         'gap-6 px-4 py-2',
@@ -38,13 +38,13 @@ export function ShellUiPage({
       keyboardShouldPersistTaps="handled"
       refreshControl={
         onRefresh ? (
-          <RefreshControl onRefresh={onRefresh} refreshing={refreshing} tintColor="#E8A54B" colors={['#E8A54B']} />
+          <RefreshControl onRefresh={onRefresh} refreshing={refreshing} tintColor="#5B9BFF" colors={['#5B9BFF']} />
         ) : undefined
       }
     >
       <View className={cn('gap-6', contentClassName)}>
         {waking ? (
-          <Text className="text-sm leading-5 text-[#1C1916] dark:text-[#F4EFE6]">Waking up the server…</Text>
+          <Text className="text-sm leading-5 text-[#EEF2FA]">Waking up the server…</Text>
         ) : null}
         {children}
       </View>

@@ -16,15 +16,15 @@ export function Attribution() {
   return (
     <View className="gap-3">
       <Pressable accessibilityRole="link" className="flex-row flex-wrap items-center gap-2" onPress={() => void Linking.openURL(GECKOTERMINAL)}>
-        <Text className="text-xs text-[#6F6558] dark:text-[#A39888]">On-chain data provided by</Text>
+        <Text className="text-xs text-[#8D9BB5]">On-chain data provided by</Text>
         {/* Official lockup is white on transparent. A dark chip keeps it readable on a light page. */}
-        <View className="rounded-md bg-[#12100E] px-2 py-1">
+        <View className="rounded-md bg-[#0B1120] px-2 py-1">
           <Image accessibilityIgnoresInvertColors resizeMode="contain" source={require('@/assets/attribution/geckoterminal.png')} style={{ height: 22, width: 132 }} />
         </View>
       </Pressable>
       <Pressable accessibilityRole="link" className="flex-row flex-wrap items-center gap-2" onPress={() => void Linking.openURL(COINGECKO_API)}>
-        <Text className="text-xs text-[#6F6558] dark:text-[#A39888]">{ATTRIBUTION}</Text>
-        <View className="rounded-md bg-[#12100E] px-2 py-1">
+        <Text className="text-xs text-[#8D9BB5]">{ATTRIBUTION}</Text>
+        <View className="rounded-md bg-[#0B1120] px-2 py-1">
           <Image accessibilityIgnoresInvertColors resizeMode="contain" source={require('@/assets/attribution/coingecko.png')} style={{ height: 18, width: 108 }} />
         </View>
       </Pressable>
@@ -34,9 +34,9 @@ export function Attribution() {
 
 export function ModeBanner({ label, note }: { label: string; note?: string }) {
   return (
-    <View className="gap-1 rounded-2xl border border-[#E8A54B] bg-[#2A2118] px-4 py-3">
-      <Text className="text-xs font-bold tracking-wide text-[#E8A54B]">{label}</Text>
-      {note ? <Text className="text-sm leading-5 text-[#F4EFE6]">{note}</Text> : null}
+    <View className="gap-1 rounded-2xl border border-[#2563EB] bg-[#0F1D3A] px-4 py-3">
+      <Text className="text-xs font-bold tracking-wide text-[#5B9BFF]">{label}</Text>
+      {note ? <Text className="text-sm leading-5 text-[#EEF2FA]">{note}</Text> : null}
     </View>
   )
 }
@@ -44,15 +44,15 @@ export function ModeBanner({ label, note }: { label: string; note?: string }) {
 export function RowCard({ row, onPress }: { row: ExitRow; onPress: () => void }) {
   const haircut = row.haircutBps !== null && row.haircutBps > 50
   return (
-    <Pressable accessibilityRole="button" className="gap-3 rounded-2xl bg-[#1C1916] px-4 py-4" onPress={onPress}>
+    <Pressable accessibilityRole="button" className="gap-3 rounded-2xl bg-[#131C2E] px-4 py-4" onPress={onPress}>
       <View className="flex-row items-center justify-between gap-3">
         <View className="flex-1">
-          <Text className="text-lg font-bold text-[#F4EFE6]">
+          <Text className="text-lg font-bold text-[#EEF2FA]">
             {row.symbol} {row.harderThanQuote ? '▼' : ''}
           </Text>
-          <Text className="text-xs text-[#A39888]">{shortMint(row.mint)}</Text>
+          <Text className="text-xs text-[#8D9BB5]">{shortMint(row.mint)}</Text>
         </View>
-        <Text className="text-xs text-[#A39888]">
+        <Text className="text-xs text-[#8D9BB5]">
           quote #{row.quoteRank} · exit #{row.exitRank}
         </Text>
       </View>
@@ -61,21 +61,21 @@ export function RowCard({ row, onPress }: { row: ExitRow; onPress: () => void })
         <Money label="Would clear" value={usd(row.realisableUsd)} tone={haircut ? 'bad' : 'ok'} />
         <Money label="Days out" value={days(row.daysToExit)} />
       </View>
-      <Text className="text-xs text-[#A39888]">
+      <Text className="text-xs text-[#8D9BB5]">
         {row.realisableUsd === null
           ? 'Price only. No pool depth, so the exit value is unknown.'
           : `${row.impactSource === 'jupiter' ? 'Impact from Jupiter' : 'Paper impact from pool reserve'} · haircut ${bps(row.haircutBps)}`}
       </Text>
-      {row.transferTaxBps ? <Text className="text-xs font-semibold text-[#E8A54B]">Transfer tax {taxPct(row.transferTaxBps)} · already out of would clear</Text> : null}
+      {row.transferTaxBps ? <Text className="text-xs font-semibold text-[#FBBF24]">Transfer tax {taxPct(row.transferTaxBps)} · already out of would clear</Text> : null}
     </Pressable>
   )
 }
 
 function Money({ label, value, tone = 'plain' }: { label: string; value: string; tone?: 'plain' | 'ok' | 'bad' }) {
-  const color = tone === 'bad' ? 'text-[#E07A5F]' : tone === 'ok' ? 'text-[#8FBF9F]' : 'text-[#F4EFE6]'
+  const color = tone === 'bad' ? 'text-[#F87171]' : tone === 'ok' ? 'text-[#34D399]' : 'text-[#EEF2FA]'
   return (
     <View className="gap-1">
-      <Text className="text-xs text-[#A39888]">{label}</Text>
+      <Text className="text-xs text-[#8D9BB5]">{label}</Text>
       <Text className={`text-base font-semibold ${color}`}>{value}</Text>
     </View>
   )
@@ -83,18 +83,18 @@ function Money({ label, value, tone = 'plain' }: { label: string; value: string;
 
 export function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <View className="min-w-[30%] flex-1 gap-1 rounded-xl bg-[#1C1916] px-3 py-3">
-      <Text className="text-xs text-[#A39888]">{label}</Text>
-      <Text className="text-base font-semibold text-[#F4EFE6]">{value}</Text>
+    <View className="min-w-[30%] flex-1 gap-1 rounded-xl bg-[#131C2E] px-3 py-3">
+      <Text className="text-xs text-[#8D9BB5]">{label}</Text>
+      <Text className="text-base font-semibold text-[#EEF2FA]">{value}</Text>
     </View>
   )
 }
 
 const LAMP = {
-  pass: { label: 'Pass', dot: 'bg-[#8FBF9F]', text: 'text-[#8FBF9F]' },
-  stop: { label: 'Stop', dot: 'bg-[#E07A5F]', text: 'text-[#E07A5F]' },
+  pass: { label: 'Pass', dot: 'bg-[#34D399]', text: 'text-[#34D399]' },
+  stop: { label: 'Stop', dot: 'bg-[#F87171]', text: 'text-[#F87171]' },
   // A check that could not run is grey, never green: it did not pass.
-  unavailable: { label: 'Could not check', dot: 'bg-[#A39888]', text: 'text-[#A39888]' },
+  unavailable: { label: 'Could not check', dot: 'bg-[#8D9BB5]', text: 'text-[#8D9BB5]' },
 } as const
 
 export function GuardList({ trail }: { trail: GuardTrailEntry[] }) {
@@ -106,7 +106,7 @@ export function GuardList({ trail }: { trail: GuardTrailEntry[] }) {
           <View
             accessible
             accessibilityLabel={`${lamp.label}, ${entry.guard}. ${entry.detail}`}
-            className="flex-row gap-3 rounded-xl bg-[#1C1916] px-3 py-2"
+            className="flex-row gap-3 rounded-xl bg-[#131C2E] px-3 py-2"
             key={entry.guard}
           >
             <View className={`mt-1.5 h-2.5 w-2.5 rounded-full ${lamp.dot}`} />
@@ -114,7 +114,7 @@ export function GuardList({ trail }: { trail: GuardTrailEntry[] }) {
               <Text className={`text-sm font-semibold ${lamp.text}`}>
                 {lamp.label} · {entry.guard}
               </Text>
-              <Text className="text-sm leading-5 text-[#F4EFE6]">{entry.detail}</Text>
+              <Text className="text-sm leading-5 text-[#EEF2FA]">{entry.detail}</Text>
             </View>
           </View>
         )
@@ -128,22 +128,26 @@ export function DeskButton({
   onPress,
   disabled,
   tone = 'primary',
+  compact = false,
 }: {
   label: string
   onPress: () => void
   disabled?: boolean
   tone?: 'primary' | 'ghost' | 'onDark'
+  /** A smaller button that shares a row with others. */
+  compact?: boolean
 }) {
   const filled = tone === 'primary'
-  const labelColor = tone === 'onDark' ? 'text-[#F4EFE6]' : filled ? 'text-[#1C1916]' : 'text-[#1C1916] dark:text-[#F4EFE6]'
+  const labelColor = filled ? 'text-white' : 'text-[#EEF2FA]'
+  const size = compact ? 'min-h-11 flex-1 justify-center rounded-xl px-3 py-2' : 'rounded-2xl px-4 py-4'
   return (
     <Pressable
       accessibilityRole="button"
-      className={`items-center rounded-2xl px-4 py-4 ${filled ? 'bg-[#E8A54B]' : 'border border-[#3A332C] bg-transparent'} ${disabled ? 'opacity-50' : ''}`}
+      className={`items-center ${size} ${filled ? 'bg-[#2563EB]' : 'border border-[#2A3852] bg-transparent'} ${disabled ? 'opacity-50' : ''}`}
       disabled={disabled}
       onPress={onPress}
     >
-      <Text className={`text-base font-bold ${labelColor}`}>{label}</Text>
+      <Text className={`${compact ? 'text-sm' : 'text-base'} font-bold ${labelColor}`}>{label}</Text>
     </Pressable>
   )
 }
