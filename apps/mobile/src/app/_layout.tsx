@@ -1,16 +1,28 @@
 import '../global.css'
 
 import Ionicons from '@expo/vector-icons/Ionicons'
-import type { ComponentProps } from 'react'
+import { type ComponentProps, useState } from 'react'
 import { Tabs } from 'expo-router/js-tabs'
 import type { ColorValue } from 'react-native'
 import { AppProviders } from '@/features/core/data-access/app-providers'
+import { markWelcomeSeen, readWelcomeSeen } from '@/features/desk/local-store'
+import { WelcomeScreen } from '@/features/desk/welcome-screen'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 
 export default function Layout() {
+  // The welcome covers the tabs on first launch only. Later launches go straight to Portfolio.
+  const [welcome, setWelcome] = useState(() => !readWelcomeSeen())
   return (
     <AppProviders>
       <AppTabs />
+      {welcome ? (
+        <WelcomeScreen
+          onDone={() => {
+            markWelcomeSeen()
+            setWelcome(false)
+          }}
+        />
+      ) : null}
     </AppProviders>
   )
 }
