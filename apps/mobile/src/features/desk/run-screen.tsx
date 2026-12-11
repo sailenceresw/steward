@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { checkTranche, fetchFills, fetchRun, recordTranche } from '@/features/desk/api'
+import { DeskLog } from '@/features/desk/desk-log'
 import { FillAverage, FillScoreRow } from '@/features/desk/fill-score'
 import { bps, tokenAmount, usd, when } from '@/features/desk/format'
 import { pushHistory } from '@/features/desk/local-store'
@@ -38,7 +39,7 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
   const [busyIndex, setBusyIndex] = useState<number | null>(null)
   const [trail, setTrail] = useState<GuardOutcome | null>(null)
   const [note, setNote] = useState<string | null>(null)
-  const [view, setView] = useState<'run' | 'replay'>('run')
+  const [view, setView] = useState<'run' | 'replay' | 'log'>('run')
   // A tranche can be signed from its planned time. Re-read the clock so the button turns on when it comes.
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -126,6 +127,8 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
   }, [autosign, desk.account, run.data, wanted])
 
   const data = run.data?.run
+  // Changes when the run does, so the replay and the log are read again.
+  const version = data ? `${data.tranches.map((t) => t.status).join(',')}|${data.killed}|${data.watch?.firedAt ?? ''}|${data.watch?.checkedAt ?? ''}` : ''
 
   return (
     <ShellUiPage contentContainerClassName="pb-8">
@@ -151,7 +154,7 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
           {view === 'run' && fills.data ? <FillAverage averageBps={fills.data.averageBps} scored={fills.data.scored} total={fills.data.fills.length} /> : null}
           {view === 'run' ? <NextSaleCard now={now} run={data} /> : null}
           <View accessibilityRole="tablist" className="flex-row gap-2">
-            {(['run', 'replay'] as const).map((tab) => (
+            {(['run', 'replay', 'log'] as const).map((tab) => (
               <Pressable
                 accessibilityRole="tab"
                 accessibilityState={{ selected: view === tab }}
@@ -159,17 +162,12 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
                 key={tab}
                 onPress={() => setView(tab)}
               >
-                <Text className={`text-sm font-bold ${view === tab ? 'text-white' : 'text-[#EEF2FA]'}`}>{tab === 'run' ? 'Run' : 'Replay'}</Text>
+                <Text className={`text-sm font-bold ${view === tab ? 'text-white' : 'text-[#EEF2FA]'}`}>{tab === 'run' ? 'Run' : tab === 'replay' ? 'Replay' : 'Desk log'}</Text>
               </Pressable>
             ))}
           </View>
-          {view === 'replay' ? (
-            <ReplayPanel
-              apiUrl={desk.apiUrl}
-              id={id}
-              version={`${data.tranches.map((t) => t.status).join(',')}|${data.killed}|${data.watch?.firedAt ?? ''}|${data.watch?.checkedAt ?? ''}`}
-            />
-          ) : null}
+          {view === 'replay' ? <ReplayPanel apiUrl={desk.apiUrl} id={id} version={version} /> : null}
+          {view === 'log' ? <DeskLog apiUrl={desk.apiUrl} fills={fills.data?.fills ?? []} run={data} version={version} /> : null}
           {view === 'run' && data.mandate.trigger && data.watch ? <WatchCard trigger={data.mandate.trigger} watch={data.watch} /> : null}
           {view === 'run' && data.tranches.map((tranche) => (
             <View key={tranche.index} className="gap-3 rounded-2xl bg-[#131C2E] px-4 py-4">
