@@ -76,8 +76,8 @@ export function SettingsFeatureEntry() {
           <Card.Title className="text-xl font-bold">Judge mode</Card.Title>
           <Card.Description className="leading-relaxed">
             {desk.mode === 'judge'
-              ? 'On. Fills are paper and the signature is a devnet memo. Jupiter has no devnet, so a real swap stays mainnet-only.'
-              : 'Off. This mainnet wallet can sign a Jupiter swap after the guards pass.'}
+              ? 'On. Sales are paper: you sign a harmless devnet note instead of a swap, so you can try the whole app safely.'
+              : 'Off. Once the safety checks pass, your wallet signs real Jupiter swaps on mainnet.'}
           </Card.Description>
           {desk.cluster === 'mainnet' ? (
             <DeskButton
@@ -88,39 +88,22 @@ export function SettingsFeatureEntry() {
           ) : (
             // On devnet the mode is always judge (see use-desk.ts), so a toggle here
             // did nothing and its label contradicted the "On." status above.
-            <Text className="text-sm text-[#F87171]">
-              Devnet always uses judge mode. Switch the cluster to mainnet for live swaps.
-            </Text>
+            <Text className="text-sm leading-5 text-[#8D9BB5]">Always on while you are on devnet. Real swaps need mainnet.</Text>
           )}
         </Card>
         <BacktestCard />
         <Card className="gap-3 p-5">
-          <Card.Title className="text-xl font-bold">Proxy</Card.Title>
-          <Card.Description className="leading-relaxed">
-            CoinGecko key stays on this server. A saved URL here overrides the build-time EXPO_PUBLIC_STEWARD_API_URL.
-            The fallback is http://10.0.2.2:8787 on an emulator.
-          </Card.Description>
-          <TextInput
-            autoCapitalize="none"
-            autoCorrect={false}
-            className="rounded-xl border border-[#2A3852] bg-[#0B1120] px-3 py-3 text-base text-[#EEF2FA]"
-            onChangeText={setUrl}
-            value={url}
-          />
-          <DeskButton label="Save proxy URL" onPress={() => setApiUrl(url)} tone="ghost" />
-        </Card>
-        <Card className="gap-3 p-5">
           <Card.Title className="text-xl font-bold">Seeker Genesis Token</Card.Title>
           <Card.Description className="leading-relaxed">
-            Holders skip the shared daily CoinGecko budget. The check uses @solana-mobile/skr-genesis-token on mainnet,
-            after you sign a message. A devnet Fake Wallet will not hold one. That is a normal result, not a crash.
+            Seeker owners skip the daily data limit that everyone else shares. Sign a message to show this wallet holds the
+            token. It moves nothing and costs nothing.
           </Card.Description>
           {desk.account ? (
             <Text className="text-sm leading-5 text-[#EEF2FA]">
               {onDevice.isLoading
                 ? 'Checking mainnet…'
                 : onDevice.data?.error
-                  ? `On-device check unavailable: ${onDevice.data.error}`
+                  ? `Could not check: ${onDevice.data.error}`
                   : onDevice.data?.holds
                     ? 'This wallet holds a Seeker Genesis Token on mainnet.'
                     : 'No Seeker Genesis Token in this wallet on mainnet.'}
@@ -142,14 +125,28 @@ export function SettingsFeatureEntry() {
           <Pressable accessibilityRole="button">
             <Card className="gap-2 p-5">
               <View className="flex-row items-center gap-2">
-                <Ionicons color={tintColor} name="server-outline" size={22} />
-                <Card.Title className="flex-1 text-xl font-bold">Cluster</Card.Title>
+                <Ionicons color={tintColor} name="globe-outline" size={22} />
+                <Card.Title className="flex-1 text-xl font-bold">Network</Card.Title>
                 <Ionicons color={tintColor} name="chevron-forward" size={18} />
               </View>
-              <Card.Description className="leading-relaxed">RPC and wallet authorization target.</Card.Description>
+              <Card.Description className="leading-relaxed">Devnet for paper sales, mainnet for real ones.</Card.Description>
             </Card>
           </Pressable>
         </Link>
+        <Card className="gap-3 p-5">
+          <Card.Title className="text-xl font-bold">Steward server</Card.Title>
+          <Card.Description className="leading-relaxed">
+            Prices and plans come from this server. Change it only if you run your own.
+          </Card.Description>
+          <TextInput
+            autoCapitalize="none"
+            autoCorrect={false}
+            className="rounded-xl border border-[#2A3852] bg-[#0B1120] px-3 py-3 text-base text-[#EEF2FA]"
+            onChangeText={setUrl}
+            value={url}
+          />
+          <DeskButton label="Save server" onPress={() => setApiUrl(url)} tone="ghost" />
+        </Card>
       </View>
       <Text className="w-full py-3 text-center text-muted">{`${appName} v${appVersion}`}</Text>
     </ShellUiPage>

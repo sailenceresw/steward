@@ -15,6 +15,18 @@ export type TrancheState = Tranche & {
   blockReason?: string;
   alertedDue?: boolean;
   alertedBlock?: string;
+  /** What the sale would bring at the last check that passed. The fill is recorded at this. Missing until then. */
+  checkedOutUsd?: number;
+};
+
+/** The market as read for the checks before a sale. The plan's own figures stay on the run. */
+export type RunMarket = {
+  at: string;
+  row: Pick<ExitRow, "priceUsd" | "volumeH1Usd" | "holder" | "impactSource">;
+  quotes: Quote[];
+  liquidity: LiquidityHour;
+  volume: VolumeHour | null;
+  tax: TaxOnSale | null;
 };
 
 export type RunRecord = {
@@ -47,6 +59,8 @@ export type RunRecord = {
   acknowledgedHolder: boolean;
   killed: boolean;
   lastRefreshAt: string;
+  /** Read again before each check. Missing until the first check after planning. */
+  market?: RunMarket;
   volumeAssumed: boolean;
   /** What happened to the run, in core's StewardEvent shape, oldest first. The replay reads it. Missing on older runs. */
   events?: StewardEvent[];

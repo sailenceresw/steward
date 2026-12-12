@@ -1,4 +1,4 @@
-import { Image, Linking, Pressable, Text, View } from 'react-native'
+import { Image, Linking, Pressable, Text, TextInput, View } from 'react-native'
 import { bps, days, price, shortMint, taxPct, usd } from '@/features/desk/format'
 import { RiskBadges } from '@/features/desk/risk-badges'
 import { Sourced, walletSaysSource } from '@/features/desk/source-sheet'
@@ -54,24 +54,27 @@ export function RowCard({ row, onPress, onPlan }: { row: ExitRow; onPress: () =>
     <Pressable accessibilityRole="button" className="gap-3 rounded-2xl bg-[#131C2E] px-4 py-4" onPress={onPress}>
       <View className="flex-row items-center justify-between gap-3">
         <View className="flex-1">
-          <Text className="text-lg font-bold text-[#EEF2FA]">
-            {row.symbol} {row.harderThanQuote ? '▼' : ''}
+          <Text className="text-lg font-bold text-[#EEF2FA]" numberOfLines={1}>
+            {row.symbol}
           </Text>
           <Text className="text-xs text-[#8D9BB5]">{shortMint(row.mint)}</Text>
         </View>
-        <Text className="text-xs text-[#8D9BB5]">
-          quote #{row.quoteRank} · exit #{row.exitRank}
-        </Text>
+        <View className="items-end">
+          <Text className={`text-lg font-bold ${haircut ? 'text-[#F87171]' : 'text-[#EEF2FA]'}`}>{bps(row.haircutBps)}</Text>
+          <Text className="text-xs text-[#8D9BB5]">Exit cost</Text>
+        </View>
       </View>
       <View className="flex-row justify-between">
         <Money label="Wallet says" onPress={onPress} source={walletSaysSource(row.sources?.price)} value={usd(row.quotedUsd)} />
         <Money label="Cash out" onPress={onPress} source={row.sources?.cashOut} tone={haircut ? 'bad' : 'ok'} value={usd(row.realisableUsd)} />
-        <Money label="Days out" onPress={onPress} source={row.sources?.candles} value={days(row.daysToExit)} />
+        <Money label="Time to exit" onPress={onPress} source={row.sources?.candles} value={days(row.daysToExit)} />
       </View>
       <Text className="text-xs text-[#8D9BB5]">
         {row.realisableUsd === null
           ? 'Price only. No pool depth, so Cash out is unknown.'
-          : `${row.impactSource === 'jupiter' ? 'Impact from Jupiter' : 'Paper impact from pool reserve'} · Exit cost ${bps(row.haircutBps)}`}
+          : row.impactSource === 'jupiter'
+            ? 'Cash out from a live Jupiter quote'
+            : 'Cash out estimated from the size of the pool'}
       </Text>
       {row.transferTaxBps ? <Text className="text-xs font-semibold text-[#FBBF24]">Transfer tax {taxPct(row.transferTaxBps)} · already out of Cash out</Text> : null}
       {row.heldBy && row.heldBy.length > 0 ? <Text className="text-xs font-semibold text-[#FBBF24]">Held by guards: {row.heldBy.join(', ')}. A sale waits until the check passes.</Text> : null}
@@ -171,6 +174,41 @@ export function DeskButton({
     >
       <Text className={`${compact ? 'text-sm' : 'text-base'} font-bold ${labelColor}`}>{label}</Text>
     </Pressable>
+  )
+}
+
+/** A number or text box with its name above it, so the name stays once something is typed. */
+export function Field({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  keyboardType = 'decimal-pad',
+  className = '',
+  onDark = false,
+}: {
+  label: string
+  value: string
+  onChangeText: (value: string) => void
+  placeholder?: string
+  keyboardType?: 'decimal-pad' | 'number-pad' | 'default'
+  className?: string
+  /** Set on a card, where the usual fill would not show. */
+  onDark?: boolean
+}) {
+  return (
+    <View className={`gap-1 ${className}`}>
+      <Text className="text-sm text-[#8D9BB5]">{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        className={`rounded-xl px-4 py-3 text-base text-[#EEF2FA] ${onDark ? 'bg-[#0B1120]' : 'bg-[#131C2E]'}`}
+        keyboardType={keyboardType}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor="#64748B"
+        value={value}
+      />
+    </View>
   )
 }
 

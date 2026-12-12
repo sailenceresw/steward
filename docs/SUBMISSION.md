@@ -2,10 +2,27 @@
 
 Long Tail hackathon (Coingecko x Superteam), Seeker Mobile Apps track. The judged product is the native Android app in `apps/mobile`. The web desk below is its companion dashboard. Phone setup is in [SEEKER.md](SEEKER.md).
 
-- Seeker APK: https://github.com/sailenceresw/steward/releases/tag/v0.1.3 (arm64, debug-signed so a judge can install it)
+- Seeker APK: https://github.com/sailenceresw/steward/releases/tag/v0.1.5 (arm64, debug-signed so a judge can install it)
 - Live demo: https://steward-sigma-lemon.vercel.app (paper mode)
 - Code: https://github.com/sailenceresw/steward
 - Demo video: link added once recorded
+
+**Know when to get out.**
+Know what you can really sell. Then sell it safely.
+
+Steward is the exit desk for Solana long-tail tokens. It shows your Exit cost, plans the exit in safe tranches, and buzzes your phone when each one is due to sign.
+
+## The phone
+
+Five tabs: Portfolio, Markets, Watchlist, Alerts and History, with Settings behind the gear.
+
+1. **Portfolio**: Wallet says, Cash out and Exit cost for the whole wallet, the Exit cost split by cause (price impact, transfer tax, no route, held by guards), risk chips on every row, and **Plan exit** on any row whose Exit cost is over 0.5%. Long-press a figure for the request it came from.
+2. **Plan exit**: a sentence becomes tranches sized to the pool. **Share** sends the receipt as an image.
+3. **The buzz**: a notification when each tranche is due, with a **Sign exit** action.
+4. **Sign**: the eight checks run first, then Mobile Wallet Adapter asks the wallet to sign. On devnet the wallet signs a memo and the fill is paper; on mainnet it signs a Jupiter swap.
+5. **The run screen**: the next sale, each fill against the market, a Replay of the run and a Desk log of every check.
+
+Seeker features: Mobile Wallet Adapter for every connect and signature (on a Seeker the wallet keeps its keys in Seed Vault), the Seeker Genesis Token perk, the wallet's `.skr` name, local notifications on the minute when Android allows exact alarms, and a camera QR scan. Markets has a Backtest tab with every token we replayed, and Settings has a plain-words How it works screen.
 
 ## The problem
 
@@ -13,9 +30,9 @@ A long-tail Solana token's chart price is not what you can sell it for. The char
 
 ## What Steward does
 
-Steward is an exit desk for long-tail Solana tokens.
+The same desk runs behind the phone and the web dashboard.
 
-1. **Exit report.** For every token in a wallet: marked value next to what it really sells for (live Jupiter quotes at several sizes), days to a clean exit at your impact limit, whether the top ten holders cut their share in the last seven days, security flags, Token-2022 transfer tax, PnL, and the token's creator wallet. Every figure shows its source and fetch time on hover.
+1. **Exit report.** For every token in a wallet: Wallet says next to Cash out (live Jupiter quotes at several sizes), days to a clean exit at your impact limit, whether the top ten holders cut their share in the last seven days, security flags, Token-2022 transfer tax, PnL, and the token's creator wallet. Every figure shows its source and fetch time: on hover on the web, on a long-press on the phone.
 2. **Exit plan.** A rule in plain English ("get out of WIF within 3 days, never lose more than 2% to impact", "sell half when it doubles", "trailing stop 20%", "exit if the dev sells") becomes a mandate you confirm. The planner sizes each sale as the smaller of the impact cap and a share of that hour's usual volume, placed in the pool's busiest hours. Triggers can wait for a stop-loss, a take-profit, a trailing stop, the holders leaving or the creator selling; a take-profit ladder sells in steps.
 3. **Guarded execution.** Every sale passes eight checks: kill switch, deadline, a Jupiter against Coingecko price check, your price floor, a fresh-quote impact limit, share of last hour's volume, an LP pull alarm (more than 15% of pool depth removed in the last hour, net of adds), and the holder alarm. The volume share check also flags volume that looks concentrated in few wallets (last hour volume over 3x the day's median hour while unique traders stay under 1.2x theirs) and then measures the sale against the median hour instead. The slippage asked of Jupiter comes from the fresh quote and is refused above 1%. Each sale moves 7 to 12 minutes from its planned hour and varies in size by up to 10%, so watchers cannot predict it; this does not stop sandwich attacks, and the docs say so. Paper mode fills at the live quote; live mode asks Phantom to sign every sale. Each fill is scored in basis points against the same-minute volume-weighted pool price.
 4. **Trade replay.** A run's event log plays stage by stage: rule, mandate, plan, eight checks, fill, score, receipt. Every step is one real event, and each stage is a button that opens its Desk log entry.
@@ -24,6 +41,8 @@ Steward is an exit desk for long-tail Solana tokens.
 ## The result
 
 Across the 14 tokens, Steward came out ahead of Naive DCA in 6, Naive DCA in 4, and 4 landed within 1%. In the five pools where the plan sold the whole bag, the two landed between Naive DCA 2.0% ahead and Steward 0.3% ahead. All six Steward wins came from tokens its caps held back while the price ended higher. The README shows the table row by row.
+
+We then ran the same test on 2,018 Solana tokens, every one above about $13,500 in market cap that CoinGecko lists with trading volume, a pool and 7 days of history. One swap lost more than half of the $10,000 in 629 of them. The phone shows every one under Markets, Backtest.
 
 Steward doesn't promise a better price. It stops you selling into a pool that can't take the size, and tells you so before you try.
 

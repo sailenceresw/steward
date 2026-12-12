@@ -19,9 +19,8 @@ export function LadderScreen() {
   return (
     <ShellUiPage contentContainerClassName="pb-8">
       <View className="gap-2">
-        <Text className="text-3xl font-bold text-[#EEF2FA]">Exit ladder</Text>
         <Text className="text-base leading-6 text-[#8D9BB5]">
-          Rank #1 is the hardest bag to sell. Quote rank is price impact alone. Exit rank also counts days to a clean sale and whether the biggest holders are already selling. ▼ means the bag is harder to exit than the quote says.
+          Rank #1 is the hardest bag to sell. The rank counts price impact, how long a clean sale takes, and whether the biggest holders are already selling.
         </Text>
       </View>
       {book.data ? <ModeBanner label={book.data.label} /> : null}
@@ -29,7 +28,13 @@ export function LadderScreen() {
       {book.isLoading ? <ActivityIndicator color="#5B9BFF" /> : null}
       {book.error ? <Text className="text-sm text-[#F87171]">{book.error.message}</Text> : null}
       {rows.map((row) => (
-        <RowCard key={row.mint} onPlan={() => router.push({ pathname: '/plan', params: { mint: row.mint, symbol: row.symbol } })} onPress={() => router.push({ pathname: '/token/[mint]', params: { mint: row.mint } })} row={row} />
+        <View className="gap-2" key={row.mint}>
+          <Text className="text-sm text-[#8D9BB5]">
+            <Text className="font-bold text-[#EEF2FA]">#{row.exitRank}</Text> to exit · #{row.quoteRank} by price impact alone
+            {row.harderThanQuote ? <Text className="text-[#FBBF24]"> · harder than the quote says</Text> : null}
+          </Text>
+          <RowCard onPlan={() => router.push({ pathname: '/plan', params: { mint: row.mint, symbol: row.symbol } })} onPress={() => router.push({ pathname: '/token/[mint]', params: { mint: row.mint } })} row={row} />
+        </View>
       ))}
       <Attribution />
     </ShellUiPage>

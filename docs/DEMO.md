@@ -1,23 +1,27 @@
 # Three-minute demo
 
-**Demo video:** placeholder — the link is not recorded yet. Put the URL here when the cut exists: `DEMO_VIDEO_URL`.
+**Demo video:** placeholder. The link is not recorded yet. Put the URL here when the cut exists: `DEMO_VIDEO_URL`.
 
-Record this on an Android phone or an emulator with the Solana Mobile Fake Wallet (`com.solana.mobilewalletadapter.fakewallet`), on devnet. Start the proxy first (`npm start` in `apps/api`) and leave the app proxy at `http://10.0.2.2:8787` on an emulator, or `http://<your LAN IP>:8787` on a phone. With `COINGECKO_API_KEY` the book is live. Without a key, say that the three tokens are a labelled sample, not live CoinGecko.
+Record on an Android phone with the release APK, a Mobile Wallet Adapter wallet (Phantom, Solflare, or the Solana Mobile Fake Wallet) and the cluster on devnet. The APK talks to the hosted API, which has the CoinGecko key. In judge mode the Portfolio holds illustrative $2,500 positions against live CoinGecko pools; say so on camera. The signature is a real devnet memo and the fill is paper.
 
-The story is one memecoin whose pool is draining.
+Before recording: open the app once so the free Render instance is awake, arm one exit a few minutes before the hour so its first tranche buzzes during the take, and in Settings allow the on-time buzz.
 
-0:00 A thin pool is already losing depth. Open Steward, connect the Fake Wallet, leave the cluster on devnet. The banner says judge mode: paper fills, a real devnet signature. If the wallet has no SOL, tap **Get devnet SOL for the fee**. The Steward API sends 0.01 devnet SOL, because the public faucets answered HTTP 410 on 7 Dec 2026. A missing `.skr` name is a line of text, not a crash.
+0:00 **Know when to get out.** Open Steward on the welcome screen: "KNOW WHEN TO GET OUT.", then "The exit desk for Solana long-tail tokens". Say the second line: know what you can really sell, then sell it safely.
 
-0:25 Book. Quoted value next to what a sale of that size clears. On the sample book, THIN is quoted at $10,000 and would clear about $2,857. SLOW carries a ▼: harder to sell than the quote. Point at **On-chain data provided by** and the GeckoTerminal lockup, and **Data by Coingecko API**.
+0:15 **Scan a wallet.** On Portfolio, tap **Scan** and point the camera at a wallet's Receive QR. Its portfolio opens read-only, without connecting, with Wallet says, Cash out and Exit cost. Go back to your connected devnet wallet.
 
-0:50 The phone buzzes. Pin THIN. Its row already says how much depth the liquidity events removed. Set a liquidity-drop alert at 15% and a size to prefill. The notification is **THIN alert**: "The top pool is being drained," with the percent under it. The same sentence is on the Alerts tab. Nothing is signed.
+0:40 **Exit cost.** The headline card: Wallet says, Cash out, and the gap between them, the Exit cost, in dollars and percent. Long-press a figure: the sheet names the CoinGecko endpoint, the pool and when it was fetched. Point at **On-chain data provided by** with the GeckoTerminal lockup, and **Data by Coingecko API**.
 
-1:20 Tap the notification. It opens Sell for that mint with the size filled in. It does not open the wallet.
+1:00 **Where it comes from.** Under the headline, the Exit cost splits by cause: price impact, transfer tax, no route, held by guards. Tap **Price impact** to show only the tokens behind it. Scroll to a row: its risk chips, and **Plan exit** on the row whose Exit cost is over 0.5%.
 
-1:40 Tax preview. Enter the Section 104 pool (tokens and cost in pounds) and pounds per dollar. The chunk line shows the gain, the estimate of tax, and what is left of the £3,000 allowance. It says **estimate, not tax advice**. Same-day and 30-day matching are warnings.
+1:20 **Plan exit.** Keep "sell all within 2 hours, never lose more than 2% to impact" and tap **Preview the plan**. The plan comes back as tranches on the hour, each under the impact cap and 10% of the hour's volume, and names what does not fit before the deadline. Tap **Arm this exit**. The run screen leads with the next sale and "Steward will buzz you then."
 
-2:05 Ladder sell. Three chunks against one sale. The saving is an upper bound, because each chunk is priced as if it were the only sale. Tap **Sign this memo** once. The Fake Wallet asks you to approve a devnet memo, `Steward|judge|THIN|c0|<size>|paper`. The token balance does not move. Stop after one chunk if you want.
+1:45 **The buzz.** The phone buzzes when the tranche is due. Show the notification and its **Sign exit** action.
 
-2:35 Dust. Open **Clean up**. Tap **Create one demo dust account**. Refresh, select the new account, and **Burn and close selected**. The rent comes back to the wallet. This also needs devnet SOL for the fee. Token-2022 accounts with extensions stay closed-off, with a reason.
+2:00 **Sign.** Tap **Sign exit**. It opens that tranche and runs the eight checks first. If a check stops it, the screen says which one and why, and the wallet does not open. If they pass, the wallet asks you to sign a devnet memo. Approve it. Open the **Desk log** tab: every check with its note, the slippage line and the fill.
 
-Keep it under three minutes. CALM is the clean signature if you want a guard that passes. THIN is the pool that is draining, and it is also the guard example: an exit plan on THIN stops on the LP-pull check before the wallet opens.
+2:30 **Share.** Tap **Share** on the run screen. The receipt puts the Exit cost of one swap next to the Exit cost of the plan, with the tranche count and when the last one is due. Tap **Share image** to show the Android share sheet.
+
+2:45 **Genesis perk.** Open Settings and show the Seeker Genesis Token card: a holder signs a one-time message and skips the shared daily CoinGecko budget. A devnet wallet holds no Genesis Token, and the card says so. End on **How it works**, one tap from the top of Settings.
+
+Keep it under three minutes. Steward does not promise a better price. It stops you selling into a pool that cannot take the size, and tells you so before you try.

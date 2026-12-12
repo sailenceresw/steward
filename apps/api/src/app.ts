@@ -1,5 +1,5 @@
 import { ImpactCurve, parseRule, TAKE_PROFIT_QUESTION, type ExitRow, type FigureSource, type RowSources, type GuardOutcome, type HoldingRef, type Mandate } from "@steward-pocket/desk";
-import { describeTrigger, launchCooldown, STOP_LOSS_KINDS, watchesPrice, type DevSale, type EventType, type GuardContext } from "@steward/core";
+import { describeTrigger, launchCooldown, quoteNetFactor, STOP_LOSS_KINDS, watchesPrice, type DevSale, type EventType, type GuardContext } from "@steward/core";
 import { armWatch, checkDue, closesSince, creatorSales, decide, developerOf, isWatching, mapWalletTrades, PROBE_USD } from "./trigger";
 import { chargeCall, budgetView } from "./budget";
 import { asCoreLiquidity, coreMandate, planWithCore, runChecks, volumeHour, type LaunchCheck, type LiquidityHour } from "./checks";
@@ -11,7 +11,7 @@ import { addressFromText, resolveAddress } from "./resolve";
 import { appendEvent, executionView, mapPoolTrades, phoneReplay, planPayload, runFills, scoreFill, type Score } from "./replay";
 import { StonkFun, withStonkLaunch } from "./stonkfun";
 import { TransferFees } from "./tax";
-import { type RunRecord, type Store, type TrancheState } from "./store";
+import { type RunMarket, type RunRecord, type Store, type TrancheState } from "./store";
 import { verifyWalletMessage } from "./verify";
 import type { GenesisResult } from "./genesis";
 import { DRIP_LAMPORTS, ENOUGH_LAMPORTS, type Dripper } from "./drip";
@@ -113,6 +113,17 @@ export function launchCheckFor(run: RunRecord): LaunchCheck | null {
   return { graduatedAt: l.graduatedAt, stopLossFired, unavailable: false };
 }
 
+/** A check before a sale reads the market again when the last read is older than this. */
+const CHECK_MAX_AGE_MS = 60_000;
+
+/**
+ * How old the market may be when the server looks at due sales by itself. A sale that just came due needs a
+ * recent read. One that was already announced or held is read again now and then, to spare the shared budget.
+ */
+function dueMaxAgeMs(t: TrancheState): number {
+  return t.alertedDue ? 60 * 60_000 : t.alertedBlock ? 20 * 60_000 : 5 * 60_000;
+}
+
 /** Alerts for one cooldown hold go out once, though its reason counts the minutes. */
 const COOLDOWN_ALERT_KEY = "launch cooldown";
 
@@ -125,12 +136,34 @@ function impactNow(run: RunRecord, size: number): { probe: number | null; impact
   }
 }
 
+/** The run with the last market read in place of the planning figures. The checks read this, never the plan's old market. */
+function atMarket(run: RunRecord): RunRecord {
+  const m = run.market;
+  return m ? { ...run, row: { ...run.row, ...m.row }, quotes: m.quotes, liquidity: m.liquidity, volume: m.volume, tax: m.tax } : run;
+}
+
+/** When the market behind a run was last read: at planning, or at a later check. */
+function marketAgeMs(run: RunRecord, nowMs: number): number {
+  return nowMs - Date.parse(run.market?.at ?? run.lastRefreshAt);
+}
+
+/** USD for this sale at the last market read, after any transfer tax. Null when the pool cannot be priced. */
+function paperOutUsd(run: RunRecord, size: number): number | null {
+  try {
+    return new ImpactCurve(run.quotes, run.row.impactSource).proceedsUsd(size) * quoteNetFactor(size, run.tax);
+  } catch {
+    return null;
+  }
+}
+
 export function createApp(deps: AppDeps) {
   const now = deps.now ?? Date.now;
   const billed = { wallet: "" };
   // In memory on purpose: the free instance restarts often, and a restart only
   // resets limits on devnet SOL, which has no value.
   const drips = new Map<string, number>();
+  /** When the server may try again after a failed market read, by run. */
+  const marketRetry = new Map<string, number>();
   const dripDay = { day: "", sent: 0, checks: 0 };
   const coins = new SolanaCoinIndex();
   // Transfer fees are a mainnet mint setting; judge mode prices mainnet mints too.
@@ -142,6 +175,7 @@ export function createApp(deps: AppDeps) {
     keyHeader: deps.env.keyHeader,
     fetch: deps.fetch,
     onFetch: () => chargeCall(deps.store, billed.wallet, deps.env.dailyBudget, now()),
+    now,
   });
 
   async function softGet(path: string, params: Record<string, string | number | undefined>, ttl: number) {
@@ -358,6 +392,33 @@ export function createApp(deps: AppDeps) {
       return { built: probe, source: "coingecko" };
     }
     return { built: await loadParts(mint, tokens, mode === "live"), source: "coingecko" };
+  }
+
+  /**
+   * Reads the market again when the last read is older than maxAgeMs, and keeps it on the run. Returns the run
+   * as the checks should see it. Throws when CoinGecko does not answer; the caller decides what that means.
+   */
+  async function refreshMarket(run: RunRecord, maxAgeMs: number): Promise<RunRecord> {
+    if (marketAgeMs(run, now()) <= maxAgeMs) return atMarket(run);
+    billed.wallet = run.wallet;
+    const { built } = await resolveMarket(run.mandate.tokenMint, run.mode, undefined, run.row.balanceTokens);
+    if (!(built.row.priceUsd > 0)) throw Object.assign(new Error("CoinGecko has no price for this token right now."), { status: 503 });
+    const { priceUsd, volumeH1Usd, holder, impactSource } = built.row;
+    const market: RunMarket = {
+      at: new Date(now()).toISOString(),
+      row: { priceUsd, volumeH1Usd, holder, impactSource },
+      quotes: quotesFor(built.parts),
+      liquidity: liquidityOf(built.parts),
+      volume: built.parts.pool
+        ? volumeHour({ volumeH1Usd: built.parts.pool.volumeH1Usd, candles: built.parts.candles, trades: built.parts.trades ?? null, nowMs: now() })
+        : null,
+      tax: saleTax(built.parts),
+    };
+    deps.store.update((db) => {
+      const r = db.runs.find((x) => x.id === run.id);
+      if (r) r.market = market;
+    });
+    return atMarket({ ...run, market });
   }
 
   async function devnetHoldings(wallet: string): Promise<UnpricedHolding[]> {
@@ -713,7 +774,18 @@ export function createApp(deps: AppDeps) {
             if (r) r.acknowledgedHolder = true;
           });
         }
-        const current = deps.store.read().runs.find((r) => r.id === id)!;
+        const stored = deps.store.read().runs.find((r) => r.id === id)!;
+        let current = atMarket(stored);
+        if (action === "check" && !stored.killed) {
+          try {
+            current = await refreshMarket(stored, CHECK_MAX_AGE_MS);
+          } catch (err) {
+            // A real sale needs a market that was just read. A paper one goes on with the last read, which costs nothing.
+            if (stored.mode === "live") {
+              return fail(503, `Steward could not read the market just now, so this sale was not checked or sent. Try again in a minute. (${err instanceof Error ? err.message : "read failed"})`);
+            }
+          }
+        }
         const currentTranche = current.tranches.find((t) => t.index === index)!;
         if (action === "check") {
           let fresh = impactNow(current, currentTranche.sizeTokens);
@@ -755,6 +827,8 @@ export function createApp(deps: AppDeps) {
             });
             return json({ attribution: ATTRIBUTION, outcome, sign: null });
           }
+          const paperOut = current.mode === "judge" ? paperOutUsd(current, currentTranche.sizeTokens) : null;
+          if (paperOut !== null) keepOut(id, index, paperOut);
           logEvent(id, "tranche_sent", { trancheIndex: index, sizeTokens: currentTranche.sizeTokens, expectedImpactBps: currentTranche.expectedImpactBps, guardTrail: outcome.trail });
           // A pending tranche that passes now (a cooldown that ran out, an acknowledged alarm) drops its old reason.
           if (currentTranche.status === "pending" && currentTranche.blockReason) {
@@ -782,6 +856,7 @@ export function createApp(deps: AppDeps) {
             fetch: deps.fetch,
           });
           if (!swap) return fail(502, "Jupiter did not build a swap. Live swaps are mainnet-only.");
+          keepOut(id, index, swap.outUsd);
           return json({ attribution: ATTRIBUTION, outcome, sign: { kind: "jupiter-swap", cluster: "mainnet", transaction: swap.transaction, outUsd: swap.outUsd } });
         }
         const signature = String(body.signature ?? "");
@@ -790,7 +865,7 @@ export function createApp(deps: AppDeps) {
         const outcome = runChecks(guardContext(current, currentTranche, new Date(now()).toISOString(), fresh), current.mode === "judge", launchCheckFor(current));
         if (!outcome.pass) return json({ attribution: ATTRIBUTION, outcome, recorded: false }, 409);
         const filledAt = now();
-        const fill = { tokensSold: currentTranche.sizeTokens, usdReceived: currentTranche.expectedOutUsd };
+        const fill = { tokensSold: currentTranche.sizeTokens, usdReceived: currentTranche.checkedOutUsd ?? currentTranche.expectedOutUsd };
         const score = currentTranche.status === "signed" ? null : await scoreRun(current, fill, filledAt);
         deps.store.update((db) => {
           const r = db.runs.find((x) => x.id === id);
@@ -817,7 +892,7 @@ export function createApp(deps: AppDeps) {
               const signed = r.tranches.filter((x) => x.index !== index && x.status === "signed");
               appendEvent(r, "run_finished", {
                 soldTokens: signed.reduce((a, x) => a + x.sizeTokens, fill.tokensSold),
-                proceedsUsd: signed.reduce((a, x) => a + x.expectedOutUsd, fill.usdReceived),
+                proceedsUsd: signed.reduce((a, x) => a + (x.checkedOutUsd ?? x.expectedOutUsd), fill.usdReceived),
                 reason: current.mode === "judge" ? "every planned sale was signed, filled on paper" : "every planned sale was signed",
               }, iso);
             }
@@ -825,7 +900,7 @@ export function createApp(deps: AppDeps) {
           t.status = "signed";
           t.signature = signature;
           t.paper = current.mode === "judge";
-          if (current.mode === "judge") t.paperFillUsd = currentTranche.expectedOutUsd;
+          if (current.mode === "judge") t.paperFillUsd = fill.usdReceived;
         });
         const saved = deps.store.read().runs.find((r) => r.id === id)!;
         return json({ attribution: ATTRIBUTION, outcome, recorded: true, run: publicRun(saved) });
@@ -1088,6 +1163,15 @@ export function createApp(deps: AppDeps) {
     await send(run.wallet, title, body, { runId: run.id, autosign: dueNow });
   }
 
+  /** Keeps what a checked sale would bring, so the fill is recorded at the price it was signed at. */
+  function keepOut(id: string, index: number, usd: number) {
+    if (!(usd > 0)) return;
+    deps.store.update((db) => {
+      const t = db.runs.find((r) => r.id === id)?.tranches.find((x) => x.index === index);
+      if (t && t.status !== "signed") t.checkedOutUsd = usd;
+    });
+  }
+
   /** Adds one event to a stored run's log. */
   function logEvent(id: string, type: EventType, payload: Record<string, unknown>, at = new Date(now()).toISOString()) {
     deps.store.update((db) => {
@@ -1121,8 +1205,19 @@ export function createApp(deps: AppDeps) {
       if (run.killed || !run.mandate.trigger || !isWatching(run.watch) || !checkDue(run.watch, at)) continue;
       await watchTrigger(run, at).catch((err) => console.error(`Trigger check for ${run.id} failed: ${err instanceof Error ? err.message : err}`));
     }
-    const runs = deps.store.read().runs;
-    for (const run of runs) {
+    for (const stored of deps.store.read().runs) {
+      const waiting = stored.tranches.filter((t) => t.status === "pending" && Date.parse(t.at) <= at);
+      if (!waiting.length) continue;
+      let run = atMarket(stored);
+      const over = stored.killed || at > Date.parse(stored.deadline);
+      if (!over && at >= (marketRetry.get(stored.id) ?? 0)) {
+        run = await refreshMarket(stored, Math.min(...waiting.map(dueMaxAgeMs))).catch((err) => {
+          // These checks only decide what to announce. Signing runs them again.
+          marketRetry.set(stored.id, at + 5 * 60_000);
+          console.error(`Market read for ${stored.id} failed: ${err instanceof Error ? err.message : err}`);
+          return run;
+        });
+      }
       for (const tranche of run.tranches) {
         if (tranche.status !== "pending") continue;
         if (Date.parse(tranche.at) > at) continue;

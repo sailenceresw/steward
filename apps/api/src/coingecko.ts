@@ -278,8 +278,14 @@ export class CoinGecko {
       ttlMs?: number;
       /** Called only when the response is not already cached. Throw to stop the call. */
       onFetch?: () => void;
+      /** The clock the cache ages by. */
+      now?: () => number;
     },
   ) {}
+
+  private now(): number {
+    return (this.opts.now ?? Date.now)();
+  }
 
   get configured(): boolean {
     return this.opts.apiKey.length > 0;
@@ -302,13 +308,13 @@ export class CoinGecko {
     if (!this.configured) throw new CoinGeckoError("COINGECKO_API_KEY is not set on the proxy", 503);
     const url = this.url(path, params);
     const hit = this.cache.get(url);
-    if (hit && Date.now() - hit.at < ttlMs) return hit.body;
+    if (hit && this.now() - hit.at < ttlMs) return hit.body;
     this.opts.onFetch?.();
     const res = await this.opts.fetch(url, { headers: { [this.opts.keyHeader]: this.opts.apiKey, accept: "application/json" } });
     if (res.status === 404) throw new CoinGeckoError(`CoinGecko has no data for ${path}`, 404);
     if (res.status === 429) throw new CoinGeckoError("CoinGecko rate limit. Try again in a minute.", 429);
     if (res.status >= 400) throw new CoinGeckoError(`CoinGecko ${res.status} on ${path}`, res.status);
-    this.cache.set(url, { at: Date.now(), body: res.body });
+    this.cache.set(url, { at: this.now(), body: res.body });
     return res.body;
   }
 }
