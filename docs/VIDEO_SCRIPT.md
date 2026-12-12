@@ -37,7 +37,7 @@ Before recording:
 
 ## 5. Plan the exit (1:20 to 1:45)
 
-**Screen:** Plan exit, the example rule, Read the rule, the tranches, Arm this exit, the next sale card.
+**Screen:** Plan exit, the example rule, Preview the plan, the tranches, Arm this exit, the next sale card.
 
 **Say:** "Say what you want in plain words. Sell all within two hours, never lose more than two percent to impact. Steward sizes each sale to the pool: under your impact cap and a tenth of the hour's trading. If the pool can't take it, it says so."
 

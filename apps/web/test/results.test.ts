@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import data from "../data/results.json";
 import { resultsTable, type ResultsData } from "../lib/results-table";
 
-// The README's headline paragraph quotes results.json. If the file is regenerated, this fails
-// until the README says what the new file says.
-const readme = readFileSync(new URL("../../../README.md", import.meta.url), "utf8");
+// The headline paragraph in docs/WEB.md quotes results.json. If the file is regenerated, this fails
+// until the page says what the new file says.
+const readme = readFileSync(new URL("../../../docs/WEB.md", import.meta.url), "utf8");
 const kept = (usd: number) => (100 * usd) / data.params.positionUsd;
 const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b);
@@ -13,7 +13,7 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-describe("README headline matches results.json", () => {
+describe("docs/WEB.md headline matches results.json", () => {
   const crushed = data.rows.filter((r) => kept(r.sellAll.totalUsd) < 50);
   const losses = crushed.map((r) => 100 - kept(r.sellAll.totalUsd));
 
@@ -31,7 +31,7 @@ describe("README headline matches results.json", () => {
   });
 });
 
-describe("README backtest table matches results.json", () => {
+describe("docs/WEB.md backtest table matches results.json", () => {
   it("is the table pnpm results:table writes", () => {
     expect(readme).toContain(resultsTable(data as unknown as ResultsData));
   });
