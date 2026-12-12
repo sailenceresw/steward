@@ -18,7 +18,7 @@ Before recording: open the app once so the free Render instance is awake, arm on
 
 1:45 **The buzz.** The phone buzzes when the tranche is due. Show the notification and its **Sign exit** action.
 
-2:00 **Sign.** Tap **Sign exit**. It opens that tranche and runs the eight checks first. If a check stops it, the screen says which one and why, and the wallet does not open. If they pass, the wallet asks you to sign a devnet memo. Approve it. Open the **Desk log** tab: every check with its note, the slippage line and the fill.
+2:00 **Sign.** Tap **Sign exit**. It opens that tranche and runs the eight checks first. If a check stops it, the screen says which one and why, and the wallet does not open. If the hour is only too quiet for the whole sale, tap **Sign the part that fits**. If they pass, the wallet asks you to sign a devnet memo. Approve it. Open the **Desk log** tab: every check with its note, the slippage line and the fill.
 
 2:30 **Share.** Tap **Share** on the run screen. The receipt puts the Exit cost of one swap next to the Exit cost of the plan, with the tranche count and when the last one is due. Tap **Share image** to show the Android share sheet.
 

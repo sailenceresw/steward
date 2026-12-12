@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 import { tokenAmount, usd, when } from '@/features/desk/format'
 import { allowExactAlarms, ensureNotificationPermission, exactAlarmsAllowed, notificationsAllowed, rescheduleRun } from '@/features/desk/notify'
-import type { AdviceView, RunView } from '@/features/desk/types'
+import type { AdviceView, FitView, RunView } from '@/features/desk/types'
 import { DeskButton } from '@/features/desk/ui'
 
 const ADVICE: Record<AdviceView['action'], { label: string; color: string }> = {
@@ -11,6 +11,22 @@ const ADVICE: Record<AdviceView['action'], { label: string; color: string }> = {
   pause: { color: 'text-[#FBBF24]', label: 'Hold for now' },
   slow: { color: 'text-[#FBBF24]', label: 'Consider waiting' },
   speed_up: { color: 'text-[#FBBF24]', label: 'Behind the plan' },
+}
+
+/**
+ * Signs less than planned when the hour is too quiet for the whole sale. The new size is on the button, and
+ * nothing happens until the wallet approves that size.
+ */
+export function FitButton({ busy, fit, onPress, symbol }: { busy: boolean; fit: FitView; onPress: () => void; symbol: string }) {
+  return (
+    <View className="gap-2">
+      <DeskButton disabled={busy} label={`Sign the part that fits: about ${usd(fit.usd)}`} onPress={onPress} />
+      <Text className="text-xs leading-5 text-[#8D9BB5]">
+        {tokenAmount(fit.sizeTokens)} of the planned {tokenAmount(fit.plannedTokens)} {symbol}. The rest waits at least an hour, or stays in your wallet if the
+        deadline comes first.
+      </Text>
+    </View>
+  )
 }
 
 function untilText(ms: number): string {
@@ -27,7 +43,19 @@ function untilText(ms: number): string {
  * will buzz then. Sign exit on that buzz opens this tranche and the wallet asks before anything is sent.
  * If notifications are off, it says so and offers to turn them on, because then nothing buzzes.
  */
-export function NextSaleCard({ advice, now, run }: { advice?: AdviceView | null; now: number; run: RunView }) {
+export function NextSaleCard({
+  advice,
+  busy = false,
+  now,
+  onSignPart,
+  run,
+}: {
+  advice?: AdviceView | null
+  busy?: boolean
+  now: number
+  onSignPart?: (index: number, fit: FitView) => void
+  run: RunView
+}) {
   const [allowed, setAllowed] = useState<boolean | null>(null)
   const [exact, setExact] = useState<boolean | null>(null)
   useEffect(() => {
@@ -83,6 +111,9 @@ export function NextSaleCard({ advice, now, run }: { advice?: AdviceView | null;
           <Text className="text-sm leading-5 text-[#EEF2FA]">{advice.reason}</Text>
           <Text className="text-xs leading-5 text-[#8D9BB5]">Steward&apos;s advice, checked {when(advice.at)}. It never changes the sale. You decide.</Text>
         </View>
+      ) : null}
+      {due && onSignPart && advice?.fit && advice.trancheIndex === next.index ? (
+        <FitButton busy={busy} fit={advice.fit} onPress={() => onSignPart(next.index, advice.fit!)} symbol={run.row.symbol} />
       ) : null}
       {allowed === false ? (
         <View className="gap-2">

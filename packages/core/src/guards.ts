@@ -52,6 +52,11 @@ function volumeBudget(c: GuardContext, lastHourVolumeUsd: number): number {
   return volumeBudgetUsd(lastHourVolumeUsd, c.volume ? volumeConcentration(c.volume) : null);
 }
 
+/** The most USD one sale may take of the last hour's volume, or null without volume data. */
+export function participationRoomUsd(c: GuardContext): number | null {
+  return c.lastHourVolumeUsd === null ? null : (c.effectiveMaxParticipationPct / 100) * volumeBudget(c, c.lastHourVolumeUsd);
+}
+
 export function priceGapBps(ctx: Pick<GuardContext, "probePriceUsd" | "marketPriceUsd">): number | null {
   if (!ctx.probePriceUsd || !ctx.marketPriceUsd) return null;
   return Math.abs(ctx.probePriceUsd / ctx.marketPriceUsd - 1) * 10_000;
@@ -115,7 +120,10 @@ export const guards = {
     action: "block",
     spec: spec<GuardContext>(
       "participationCap",
-      (c) => c.lastHourVolumeUsd !== null && c.trancheUsd <= (c.effectiveMaxParticipationPct / 100) * volumeBudget(c, c.lastHourVolumeUsd),
+      (c) => {
+        const room = participationRoomUsd(c);
+        return room !== null && c.trancheUsd <= room;
+      },
       (c) => {
         if (c.lastHourVolumeUsd === null) return "no volume data for the last hour";
         const check = c.volume ? volumeConcentration(c.volume) : null;
