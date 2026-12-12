@@ -5,6 +5,8 @@ import {
   SKIP_NO_VOLUME,
   SKIP_NOT_IN_MARKETS,
   SKIP_SHORT_HISTORY,
+  SKIP_NO_ANSWER,
+  isTransient,
   keyBasis,
   keyCheck,
   marketBand,
@@ -141,5 +143,14 @@ describe("toCsv", () => {
     expect(line).toContain('"A,""B"""');
     expect(line).toContain(",12.35,");
     expect(line.split(",").length).toBeGreaterThan(10);
+  });
+});
+
+describe("isTransient", () => {
+  it("retries timeouts, rate limits and server errors", () => {
+    for (const r of [SKIP_NO_ANSWER, "This operation was aborted", "HTTP 408 from https://x: timed out", "HTTP 429 from https://x", "HTTP 503 from https://x", "fetch failed"]) expect(isTransient(r)).toBe(true);
+  });
+  it("keeps skips that are about the token", () => {
+    for (const r of [SKIP_NO_VOLUME, SKIP_SHORT_HISTORY, "No pool for this token on Coingecko", "HTTP 404 from https://x"]) expect(isTransient(r)).toBe(false);
   });
 });

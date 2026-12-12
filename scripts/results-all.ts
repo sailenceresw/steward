@@ -2,7 +2,7 @@
 // and parameters as `pnpm results`, and writes apps/web/data/results-all.json and a CSV.
 // results.json and the web Results page are not touched.
 //
-// Usage: pnpm results:all [--max-calls 30000] [--rpm 300] [--concurrency 4] [--limit N] [--usd 10000] [--days 7]
+// Usage: pnpm results:all [--max-calls 30000] [--rpm 300] [--jupiter-rpm 28] [--concurrency 4] [--limit N] [--usd 10000] [--days 7]
 //                         [--hours 72] [--screen-only] [--key-expires 2026-12-31]
 //
 // Step 1 lists Solana mints from /coins/list?include_platform=true and reads /coins/markets for
@@ -22,6 +22,8 @@ import { getAdapters, RateLimiter } from "@steward/adapters";
 import {
   BudgetSpent,
   CallBudget,
+  isTransient,
+  SKIP_NO_ANSWER,
   keyBasis,
   keyCheck,
   planExitCostPct,
@@ -63,6 +65,11 @@ const cg = a.coingecko;
 const budget = new CallBudget(maxCalls);
 // The gateway allows 450 a minute for the live app. This run takes at most 300 of the plan's 500.
 Object.assign(cg, { limiter: new RateLimiter(rpm, 60_000) });
+// A tested token needs 5 quotes, so Jupiter sets the pace. It allows 30 a minute without a key and 60
+// with a free one (developers.jup.ag/docs/portal/rate-limits). The run stays just under either.
+const jupiterMax = process.env.JUPITER_API_KEY ? 55 : 28;
+const jupiterRpm = Math.min(Number(val("--jupiter-rpm")) || jupiterMax, jupiterMax);
+Object.assign(a.jupiter, { limiter: new RateLimiter(jupiterRpm, 60_000) });
 
 const realGet = cg.get.bind(cg);
 /** The cache of the token whose backtest made the call. Several tokens run at once. */
@@ -105,7 +112,7 @@ function loadToken(mint: string): TokenCache {
   return { raw: {}, jup: {} };
 }
 function saveToken(mint: string, t: TokenCache) {
-  writeFileSync(cacheFile(mint), JSON.stringify(t));
+  writeRetry(cacheFile(mint), JSON.stringify(t));
 }
 
 async function checkKey() {
@@ -172,6 +179,18 @@ function toRow(t: Target, r: Awaited<ReturnType<typeof runBacktest>>): AllRow {
   };
 }
 
+/** A file can be locked for a moment by a sync client or an open editor, so try again before giving up. */
+function writeRetry(file: string, text: string) {
+  for (let left = 10; ; left--) {
+    try {
+      return writeFileSync(file, text);
+    } catch (e) {
+      if (left === 0) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+    }
+  }
+}
+
 function write(listed: number, rows: AllRow[], skipped: AllSkip[], notRun: number, generatedAt: string) {
   const summary = summariseAll(listed, rows, skipped, notRun);
   const out = {
@@ -183,8 +202,8 @@ function write(listed: number, rows: AllRow[], skipped: AllSkip[], notRun: numbe
     rows,
     skipped,
   };
-  writeFileSync(OUT_JSON, JSON.stringify(out, null, 1) + "\n");
-  writeFileSync(OUT_CSV, toCsv(rows));
+  writeRetry(OUT_JSON, JSON.stringify(out, null, 1) + "\n");
+  writeRetry(OUT_CSV, toCsv(rows));
 }
 
 mkdirSync(CACHE, { recursive: true });
@@ -192,13 +211,15 @@ await checkKey();
 const generatedAt = new Date().toISOString();
 const { listed, targets, skipped } = await screen();
 const queue = targets.slice(0, limit);
-console.log(`Screen: ${listed} listed, ${targets.length} pass, ${skipped.length} skipped. Backtesting ${queue.length}, ${concurrency} at a time, at most ${rpm} CoinGecko calls a minute, stop at ${maxCalls} calls.`);
+console.log(`Screen: ${listed} listed, ${targets.length} pass, ${skipped.length} skipped. Backtesting ${queue.length}, ${concurrency} at a time, at most ${rpm} CoinGecko calls and ${jupiterRpm} Jupiter quotes a minute, stop at ${maxCalls} calls.`);
 if (screenOnly) process.exit(0);
 
 // Kept by queue position, so the output order does not depend on which token finished first.
 const results: Array<{ row?: AllRow; skip?: AllSkip } | undefined> = new Array(queue.length);
 let next = 0;
 let done = 0;
+/** Tokens run in this session, not read back from the cache. */
+let fresh = 0;
 let budgetReached = false;
 
 function flush() {
@@ -215,7 +236,11 @@ async function worker() {
     if (i >= queue.length) return;
     const t = queue[i];
     const cached = loadToken(t.mint);
+    let ran = false;
+    if (cached.skip && isTransient(cached.skip.reason)) delete cached.skip;
+    let noAnswer: AllSkip | undefined;
     if (!cached.row && !cached.skip) {
+      ran = true;
       try {
         const r = await tokenStore.run(cached, () => runBacktest({ mint: t.mint, positionUsd: usd, startDaysAgo: days, deadlineHours: hours }));
         cached.row = toRow(t, r);
@@ -228,14 +253,18 @@ async function worker() {
           budgetReached = true;
           return;
         }
-        cached.skip = { mint: t.mint, symbol: t.symbol, band: t.band, step: "backtest", reason: (e as Error).message };
-        console.log(`${t.symbol.padEnd(12)} skipped: ${cached.skip.reason}`);
+        const reason = (e as Error).message;
+        const skip: AllSkip = { mint: t.mint, symbol: t.symbol, band: t.band, step: "backtest", reason: isTransient(reason) ? SKIP_NO_ANSWER : reason };
+        // Not saved when the provider failed, so the next run tries the token again.
+        if (skip.reason === SKIP_NO_ANSWER) noAnswer = skip;
+        else cached.skip = skip;
+        console.log(`${t.symbol.padEnd(12)} skipped: ${skip.reason}`);
       }
       saveToken(t.mint, cached);
     }
-    results[i] = { row: cached.row, skip: cached.skip };
+    results[i] = { row: cached.row, skip: cached.skip ?? noAnswer };
     done++;
-    if (done % 25 === 0) flush();
+    if (ran && ++fresh % 25 === 0) flush();
   }
 }
 

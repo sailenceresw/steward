@@ -27,6 +27,13 @@ export const SKIP_NOT_IN_MARKETS = "CoinGecko returned no market data for this c
 export const SKIP_NO_VOLUME = "No trading volume in the last 24 hours, so no pool to sell into";
 export const SKIP_SHORT_HISTORY = "Less than 7 days of price history on CoinGecko";
 
+export const SKIP_NO_ANSWER = "A data provider did not answer in time";
+
+/** A timeout, rate limit or server error says nothing about the token, so it is tried again on the next run. */
+export function isTransient(reason: string): boolean {
+  return reason === SKIP_NO_ANSWER || /aborted|timed? ?out|fetch failed|ECONNRESET|HTTP (408|429|5\d\d)\b/i.test(reason);
+}
+
 export type Screened = { pass: true; band: Band; marketCapUsd: number | null } | { pass: false; reason: string };
 
 /**

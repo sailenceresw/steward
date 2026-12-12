@@ -22,6 +22,9 @@ const BUCKETS: { key: string; label: string; test: (v: number) => boolean }[] = 
   { key: 'gt50', label: 'Over 50%', test: (v) => v > 50 },
 ]
 
+/** Rounded up to the next $500, so "above about" stays true. */
+const capReached = Math.ceil(data.smallestCapUsd / 500) * 500
+
 const usd0 = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`
 const count = (v: number) => v.toLocaleString('en-US')
 /** A cost that rounds to zero is still a cost, so it reads as below the last digit shown. */
@@ -127,8 +130,9 @@ export function BacktestView({ onOpen }: { onOpen: (mint: string) => void }) {
       <View className="gap-2">
         <Text className="text-2xl font-bold text-[#EEF2FA]">Backtest</Text>
         <Text className="text-sm leading-5 text-[#8D9BB5]">
-          A {usd0(params.positionUsd)} exit replayed from {params.startDaysAgo} days ago on every Solana token CoinGecko
-          lists with trading volume and a week of price history. One swap sells it all at the start. The plan follows
+          A {usd0(params.positionUsd)} exit replayed from {params.startDaysAgo} days ago on {count(counts.tested)} Solana
+          tokens{counts.notRun > 0 ? `, every one above about ${usd0(capReached)} in market cap that CoinGecko lists with` : ', every one CoinGecko lists with'}{' '}
+          trading volume, a pool and a week of price history. One swap sells it all at the start. The plan follows
           Steward&apos;s rules: under {params.maxImpactBps / 100}% impact and {params.maxParticipationPct}% of each
           hour&apos;s volume, for {params.deadlineHours} hours.
         </Text>
@@ -155,8 +159,8 @@ export function BacktestView({ onOpen }: { onOpen: (mint: string) => void }) {
           </View>
         </View>
         <Text className="text-sm leading-5 text-[#8D9BB5]">
-          The plan&apos;s cost is on what it sold. By the deadline it had sold a median {overall.medianPlanSoldPct}% of the
-          bag. In a thin pool it holds the rest rather than sell at a loss, so a small token can take days to leave.
+          The plan&apos;s cost is only on what it sold. By the deadline it had sold a median {overall.medianPlanSoldPct}% of the
+          bag. In a thin pool it holds the rest rather than sell at a loss, so leaving a small token can take far longer than {params.deadlineHours} hours.
         </Text>
       </Box>
 
@@ -257,8 +261,9 @@ export function BacktestView({ onOpen }: { onOpen: (mint: string) => void }) {
         <Text className="text-base font-semibold text-[#EEF2FA]">What was left out</Text>
         <Text className="text-sm leading-5 text-[#8D9BB5]">
           {count(counts.listed)} Solana tokens listed. {count(counts.screenedOut)} had no trading volume or under a week of
-          price history. {count(counts.backtestSkipped)} had no usable pool or Jupiter route. {count(counts.tested)} were
-          tested.{counts.notRun > 0 ? ` ${count(counts.notRun)} were not reached in this run.` : ''}
+          price history. {count(counts.backtestSkipped)} had no pool, too little pool history or no
+          Jupiter route. {count(counts.tested)} were
+          tested.{counts.notRun > 0 ? ` ${count(counts.notRun)} smaller tokens, or ones with no market cap on CoinGecko, are not tested yet.` : ''}
         </Text>
         {data.skippedByReason.map(([reason, n]) => (
           <Text className="text-xs leading-5 text-[#8D9BB5]" key={String(reason)}>
