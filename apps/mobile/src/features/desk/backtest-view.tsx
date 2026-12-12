@@ -31,7 +31,7 @@ const count = (v: number) => v.toLocaleString('en-US')
 const loss = (v: number | null, dp = 1) => {
   if (v === null) return 'sold nothing'
   if (v.toFixed(dp) === (0).toFixed(dp)) return `<${(10 ** -dp).toFixed(dp)}%`
-  return `-${v.toFixed(dp)}%`
+  return `${v.toFixed(dp)}%`
 }
 
 function runDate(iso: string) {

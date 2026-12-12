@@ -61,6 +61,21 @@ export function when(iso: string): string {
 }
 
 /**
+ * A line from the recorded log, in the phone's own units: "34 bps" is "0.34%" and "12-12 04:33 UTC" is
+ * the local time, as on every other screen. The log has no year, so it comes from the step's own time.
+ */
+export function logLine(text: string, at: string): string {
+  return text
+    .replace(/(-?\d[\d,]*(?:\.\d+)?) bps/g, (_, n: string) => `${Number((Number(n.replace(/,/g, '')) / 100).toFixed(2))}%`)
+    .replace(/(\d\d)-(\d\d) (\d\d:\d\d) UTC/g, (_, month: string, day: string, time: string) => {
+      const iso = (year: number) => `${year}-${month}-${day}T${time}:00.000Z`
+      const year = new Date(at).getUTCFullYear()
+      // A plan made in December can end in January.
+      return when(iso(Date.parse(iso(year)) < Date.parse(at) - 180 * 86_400_000 ? year + 1 : year))
+    })
+}
+
+/**
  * A token amount people can read at a glance: 333,300, then 683.32M and 1.25B,
  * the same as the replay. Never an exponent such as 3.333e+5.
  */
