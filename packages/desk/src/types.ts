@@ -117,6 +117,19 @@ export type GuardName =
   /** Only on a StonkFun coin: holds scheduled sales for 20 minutes after it graduates. */
   | "launchCooldown";
 
+/** The name of each check as people read it. The same names as the Replay and the Desk log. */
+export const GUARD_LABELS: Record<GuardName, string> = {
+  killSwitch: "Kill switch",
+  deadline: "Deadline",
+  priceGap: "Price check",
+  minPrice: "Price floor",
+  impactCap: "Impact limit",
+  participationCap: "Volume share",
+  lpPull: "LP pull alarm",
+  holderAlarm: "Holder alarm",
+  launchCooldown: "Launch cooldown",
+};
+
 export type GuardTrailEntry = {
   guard: GuardName;
   pass: boolean;

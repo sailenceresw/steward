@@ -13,7 +13,7 @@ Tested on a Redmi Note 10 Pro, a standard Android phone. Seeker testing comes as
 
 Steward was built during the hackathon from 2 Dec 2026. The native Seeker app was built from 7 Dec 2026. The Next.js site is the companion dashboard in the same project: the same exit desk, for a browser. Judges install the APK: [latest release](https://github.com/sailenceresw/steward/releases/latest), [download app-release.apk](https://github.com/sailenceresw/steward/releases/latest/download/app-release.apk).
 
-Submission target: 12 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
+Submission target: 14 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 
 ## What the phone does
 
@@ -30,6 +30,7 @@ Submission target: 12 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 - Advice on the next sale. The card for the next sale says on track, wait or hold, with one reason from a fresh market read: the holders and the price, and once the sale is due the volume of the last hour. Fixed rules, no AI model. It never changes the sale.
 - Sign the part that fits. When only the hour's volume stops a due sale, the phone offers a smaller one with its size on the button. It is never larger than planned, the same checks run again at that size, and the wallet signs it. What the exit sold in the last hour counts, so the limit cannot be beaten by signing twice. The rest becomes a sale at least an hour later with its own buzz, or stays in the wallet when the deadline comes first.
 - Finish what you signed. If the connection drops or the app closes after the wallet signs, the phone keeps that sale, records it when the exit is opened again, and will not ask for it a second time. A mainnet swap counts as sold only once Solana confirms it. One that Solana rejects is not added to History and can be signed again.
+- When an exit ends with sales left unsigned, the run screen says how many tokens stayed in the wallet and offers to plan it again. It shows no Sign button, because the checks refuse every sale after the deadline.
 - Replay. The run screen has a Replay tab. It walks the run through seven stages, one tap each: rule, mandate, plan, checks, fill, score and receipt. The checks stage lights the eight guard lamps in order. Each step comes from an event the proxy recorded for that run. A fill is scored against the pool's other trades in the 2 minutes before it, or 15 if there were none. With Remove animations on, the lamps show at once.
 - Fill score. Under each signed tranche the run screen shows the fill price, the market price (the pool's volume-weighted price over the 2 minutes before the fill, or 15 if 2 had no trades) and the difference in bps. The run's average sits at the top. A fill with no other trades nearby says so instead of showing a number.
 - Desk log. A third tab on the run screen, beside Run and Replay. For each tranche: the planned time, every check with its value, limit and lamp (pass, stop, could not check, not reached), the slippage that applies, and the fill with its score. It reads the same recorded events as the Replay. A mainnet swap asks Jupiter for 50 bps, under the 100 bps ceiling; a devnet run swaps nothing. Phone runs keep their planned times.
@@ -231,6 +232,7 @@ Redmi Note 10 Pro, Android 13, the arm64 release APK that CI builds for each cha
 | Guards | A tranche of $579.96 against $3,061.76 of hourly volume stopped on the volume share check before the wallet opened. Another tranche passed the checks, and the wallet prompt was declined without signing. The Desk log then listed all eight checks with their notes. |
 | Share | The receipt rendered on the plan and run screens and went to the Android share sheet as a PNG. |
 | Backtest card and How it works | Both open from Settings. Their links open the web Results and Method pages. |
+| Part that fits | 12 Dec 2026, 09:00 UTC, live Bonk data: a $693 sale was due with $2,142 traded in the last hour. The phone offered **Sign the part that fits: about $207.73**. The checks passed at that size and Android asked which wallet to open. It was cancelled there, and the tranche stayed unsigned. |
 | Not yet done | A signed devnet memo with a wallet approval on this phone, so the fill score rows have not been seen with a real signature. A small live mainnet sale. A Seeker. |
 
 ## What was verified on 7 Dec 2026
