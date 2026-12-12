@@ -1,5 +1,6 @@
 import { ImpactCurve, parseRule, TAKE_PROFIT_QUESTION, type ExitRow, type FigureSource, type RowSources, type GuardOutcome, type HoldingRef, type Mandate } from "@steward-pocket/desk";
 import { describeTrigger, launchCooldown, quoteNetFactor, STOP_LOSS_KINDS, watchesPrice, type DevSale, type EventType, type GuardContext } from "@steward/core";
+import { adviceFor } from "./advice";
 import { armWatch, checkDue, closesSince, creatorSales, decide, developerOf, isWatching, mapWalletTrades, PROBE_USD } from "./trigger";
 import { chargeCall, budgetView } from "./budget";
 import { asCoreLiquidity, coreMandate, planWithCore, runChecks, volumeHour, type LaunchCheck, type LiquidityHour } from "./checks";
@@ -78,7 +79,7 @@ function liquidityOf(parts: MarketParts): LiquidityHour {
   };
 }
 
-/** Core's guard context for one tranche. The phone has no supervisor, so the limits are the mandate's. */
+/** Core's guard context for one tranche. On the phone the supervisor rules only advise, so the limits are the mandate's. */
 function guardContext(run: RunRecord, tranche: TrancheState, nowIso: string, fresh: { probe: number | null; impact: number | null }): GuardContext {
   return {
     mandate: coreMandate(run.mandate),
@@ -914,6 +915,17 @@ export function createApp(deps: AppDeps) {
         const run = deps.store.read().runs.find((r) => r.id === fillsPath[1]);
         if (!run) return fail(404, "No exit with that id");
         return json({ attribution: ATTRIBUTION, runId: run.id, symbol: run.row.symbol, ...runFills(run) });
+      }
+      const advicePath = url.pathname.match(/^\/v1\/runs\/([^/]+)\/advice$/);
+      if (req.method === "GET" && advicePath) {
+        const run = deps.store.read().runs.find((r) => r.id === advicePath[1]);
+        if (!run) return fail(404, "No exit with that id");
+        // Nothing waiting to be signed needs no market read.
+        if (!adviceFor(run, run.row, now())) return json({ attribution: ATTRIBUTION, advice: null });
+        billed.wallet = run.wallet;
+        // Judge mode here only skips the Jupiter quote, which the rules do not use.
+        const { built, source } = await resolveMarket(run.mandate.tokenMint, "judge", undefined, run.row.balanceTokens);
+        return json({ attribution: ATTRIBUTION, source, advice: adviceFor(run, built.row, now()) });
       }
       const replay = url.pathname.match(/^\/v1\/runs\/([^/]+)\/replay$/);
       if (req.method === "GET" && replay) {

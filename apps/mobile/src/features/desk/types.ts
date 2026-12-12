@@ -84,6 +84,14 @@ export type RunView = {
   launch?: LaunchView | null
 }
 
+/** What Steward's fixed rules say about the next sale. Advice only: it never changes the sale. */
+export type AdviceView = {
+  trancheIndex: number
+  action: 'continue' | 'slow' | 'speed_up' | 'pause' | 'abort'
+  reason: string
+  at: string
+}
+
 /** Start condition of an armed exit. Any one condition fires it. */
 export type TriggerView = {
   priceBelowUsd?: number
