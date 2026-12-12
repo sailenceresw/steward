@@ -79,7 +79,30 @@ export function readHistory(): HistoryEntry[] {
 }
 
 export function pushHistory(entry: HistoryEntry) {
-  writeJson('history', [entry, ...readHistory()].slice(0, 100))
+  writeJson('history', [entry, ...readHistory().filter((item) => item.id !== entry.id)].slice(0, 100))
+}
+
+/**
+ * A sale of an exit the wallet has signed and the server has not recorded yet. Kept until it is, so a lost
+ * connection or a closed app cannot make a signed sale look unsigned. landed is true once there is nothing
+ * left to confirm on the network.
+ */
+export type SignedSale = { runId: string; index: number; landed: boolean; entry: HistoryEntry }
+
+export function readSignedSales(runId: string): SignedSale[] {
+  return readJson<SignedSale[]>('signedSales', []).filter((sale) => sale.runId === runId)
+}
+
+export function saveSignedSale(sale: SignedSale) {
+  const others = readJson<SignedSale[]>('signedSales', []).filter((item) => item.entry.signature !== sale.entry.signature)
+  writeJson('signedSales', [sale, ...others])
+}
+
+export function dropSignedSale(signature: string) {
+  writeJson(
+    'signedSales',
+    readJson<SignedSale[]>('signedSales', []).filter((item) => item.entry.signature !== signature),
+  )
 }
 
 export function readPool(mint: string): CostPoolRecord | null {

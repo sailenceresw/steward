@@ -84,8 +84,16 @@ export type RunView = {
   launch?: LaunchView | null
 }
 
+/** The part of a sale that passes every check in a quiet hour. The server works it out and checks it again before signing. */
+export type FitView = { sizeTokens: number; usd: number; plannedTokens: number }
+
+/** Where the rest of a part-signed sale went. No time means no hour was left before the deadline. */
+export type RestView = { sizeTokens: number; at: string | null; index: number | null }
+
 /** What Steward's fixed rules say about the next sale. Advice only: it never changes the sale. */
 export type AdviceView = {
+  /** Set when the sale is due and only a smaller one fits this hour. Missing from an older server. */
+  fit?: FitView | null
   trancheIndex: number
   action: 'continue' | 'slow' | 'speed_up' | 'pause' | 'abort'
   reason: string

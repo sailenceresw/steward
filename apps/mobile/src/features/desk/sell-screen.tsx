@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native'
 import { fetchPriceOn, fetchToken, sellChunk } from '@/features/desk/api'
 import { bps, price as priceText, tokenAmount, usd } from '@/features/desk/format'
 import { pushHistory, readGbpPerUsd, readGainsThisYear, readHistory, readPool, writeGbpPerUsd, writePool } from '@/features/desk/local-store'
+import { awaitSwap } from '@/features/desk/settle-sale'
 import { signTranche } from '@/features/desk/sign-tranche'
 import { Attribution, DeskButton, Field, ModeBanner } from '@/features/desk/ui'
 import { useDesk } from '@/features/desk/use-desk'
@@ -129,6 +130,20 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
         sign: prepared.sign,
         signAndSendTransactions: desk.signAndSendTransactions,
       })
+      const short = ellipsify(signature, 8)
+      let confirmed = true
+      // Signed is signed: the button goes at once, and comes back only if the swap did not go through.
+      setSigned((current) => ({ ...current, [index]: signature }))
+      if (prepared.sign.kind === 'jupiter-swap') {
+        setNote('Signed. Waiting for Solana to confirm the swap.')
+        const verdict = await awaitSwap(desk.client.rpc, signature, new Date().toISOString())
+        if (verdict === 'failed' || verdict === 'dropped') {
+          setSigned((current) => Object.fromEntries(Object.entries(current).filter(([key]) => Number(key) !== index)))
+          setNote(`Solana rejected the swap, so nothing was sold. ${short}. You can sign it again.`)
+          return
+        }
+        confirmed = verdict === 'landed'
+      }
       const outUsd = prepared.sign.kind === 'jupiter-swap' ? prepared.sign.outUsd : chunk.outUsd
       let gain: number | null = null
       if (gbpPerUsd > 0 && pool.tokens > 0) {
@@ -152,8 +167,13 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
         tokens: chunk.tokens,
         usd: outUsd,
       })
-      setSigned((current) => ({ ...current, [index]: signature }))
-      setNote(prepared.sign.kind === 'devnet-memo' ? `Paper memo signed. ${ellipsify(signature, 8)}. The next chunk waits for you.` : `Swap submitted. ${ellipsify(signature, 8)}.`)
+      setNote(
+        prepared.sign.kind === 'devnet-memo'
+          ? `Paper memo signed. ${short}. The next chunk waits for you.`
+          : confirmed
+            ? `Swap confirmed. ${short}.`
+            : `Swap sent. Solana has not confirmed it yet. ${short}. Check your wallet before you sign more.`,
+      )
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'The chunk was not signed')
     } finally {

@@ -14,7 +14,7 @@ Steward is the exit desk for Solana long-tail tokens. It shows your Exit cost, p
 
 1. **Portfolio** shows Wallet says, Cash out and Exit cost for the whole wallet, and splits the Exit cost by cause: price impact, transfer tax, no route, and sales the guards would hold right now. Each row carries risk chips (mint authority, freeze authority, honeypot), and a row whose Exit cost is over 0.5% gets its own **Plan exit**. Long-press any figure to see the CoinGecko, Jupiter or Solana RPC request it came from.
 2. **Plan exit** turns a sentence such as "sell all within 2 hours, never lose more than 2% to impact" into tranches sized to the pool.
-3. The phone **buzzes** when a tranche is due. **Sign exit** on the notification opens that tranche, runs the eight checks, and asks the wallet to sign. Nothing sells without your signature.
+3. The phone **buzzes** when a tranche is due. **Sign exit** on the notification opens that tranche, runs the eight checks, and asks the wallet to sign. If the hour is too quiet for the whole sale, it offers the part that fits. Nothing sells without your signature.
 4. The **run screen** shows the next sale with a line of advice (on track, wait or hold, and why), each fill against the market, a **Replay** of the run and a **Desk log** of every check. **Share** sends the plan as an image: the Exit cost of one swap next to the Exit cost of the plan.
 
 **Seeker features.** Mobile Wallet Adapter for every connect and signature, so on a Seeker the wallet keeps its keys in Seed Vault and Steward never sees one. The Seeker Genesis Token perk: holders skip the shared daily CoinGecko budget after a signed check. The wallet's `.skr` name on Portfolio. Local notifications with a **Sign exit** action, on the minute when Android allows exact alarms. A camera QR scan for a wallet or a mint.
@@ -41,7 +41,7 @@ Tested on a Redmi Note 10 Pro, a standard Android phone. Seeker testing comes as
 1. Install the APK, connect a wallet with Mobile Wallet Adapter on devnet, and leave judge mode on. The welcome screen opens on "Know when to get out."
 2. Portfolio: read Wallet says, Cash out and Exit cost, then tap a cause in the breakdown to see the tokens behind it.
 3. Press **Plan exit**, keep the example rule, press **Preview the plan**, then **Share** to see the receipt and **Arm this exit**.
-4. When the phone buzzes, tap **Sign exit**. The checks run first; on devnet the wallet signs a memo and the fill is paper. Open the **Desk log** tab to see every check.
+4. When the phone buzzes, tap **Sign exit**. The checks run first. If the hour is too quiet for the whole sale, tap **Sign the part that fits**. On devnet the wallet signs a memo and the fill is paper. Open the **Desk log** tab to see every check.
 5. Open **Markets**, then **Backtest**: every token we replayed, with charts by loss and by market cap. Tap a bar to list the tokens behind it.
 6. Settings has **How it works** and the Seeker Genesis perk.
 

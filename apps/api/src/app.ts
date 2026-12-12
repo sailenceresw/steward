@@ -1,6 +1,7 @@
 import { ImpactCurve, parseRule, TAKE_PROFIT_QUESTION, type ExitRow, type FigureSource, type RowSources, type GuardOutcome, type HoldingRef, type Mandate } from "@steward-pocket/desk";
 import { describeTrigger, launchCooldown, quoteNetFactor, STOP_LOSS_KINDS, watchesPrice, type DevSale, type EventType, type GuardContext } from "@steward/core";
 import { adviceFor } from "./advice";
+import { MIN_USD, partThatFits, slotForRest, soldLastHourUsd, type Fit } from "./fit";
 import { armWatch, checkDue, closesSince, creatorSales, decide, developerOf, isWatching, mapWalletTrades, PROBE_USD } from "./trigger";
 import { chargeCall, budgetView } from "./budget";
 import { asCoreLiquidity, coreMandate, planWithCore, runChecks, volumeHour, type LaunchCheck, type LiquidityHour } from "./checks";
@@ -165,6 +166,13 @@ function paperOutUsd(run: RunRecord, size: number): number | null {
   } catch {
     return null;
   }
+}
+
+/** The part of a due sale that passes now, when only the hour's volume stops the whole of it. `run` carries the market to check against. */
+function fitFor(run: RunRecord, tranche: TrancheState, nowMs: number): Fit | null {
+  const iso = new Date(nowMs).toISOString();
+  const paper = run.mode === "judge" || run.row.impactSource !== "jupiter";
+  return partThatFits(run, tranche, nowMs, (t) => guardContext(run, t, iso, impactNow(run, t.sizeTokens)), (ctx) => runChecks(ctx, paper, launchCheckFor(run)));
 }
 
 export function createApp(deps: AppDeps) {
@@ -774,6 +782,8 @@ export function createApp(deps: AppDeps) {
         if (!run) return fail(404, "No exit with that id");
         const item = run.tranches.find((t) => t.index === index);
         if (!item) return fail(404, "No tranche with that index");
+        // A signed sale is over. Checking it again would hand the wallet the same sale twice.
+        if (action === "check" && item.status === "signed") return fail(409, "This sale is already signed");
         // The plan put this sale in a later hour on purpose. It can be checked and signed from that time, not before.
         if (action === "check" && Date.parse(item.at) > now()) {
           return fail(409, `Tranche ${index + 1} is planned for ${item.at.slice(0, 10)} ${item.at.slice(11, 16)} UTC. It can be signed from then.`);
@@ -797,8 +807,22 @@ export function createApp(deps: AppDeps) {
             }
           }
         }
-        const currentTranche = current.tranches.find((t) => t.index === index)!;
+        const planned = current.tranches.find((t) => t.index === index)!;
+        let currentTranche = planned;
         if (action === "check") {
+          // The user may sign less than planned, never more. The size was on the button, and every check runs at it.
+          const asked = body.sizeTokens === undefined ? null : Number(body.sizeTokens);
+          const part = asked !== null && asked !== planned.sizeTokens;
+          if (part) {
+            if (!(asked > 0) || asked > planned.sizeTokens) return fail(400, "A sale can be made smaller than planned, not larger");
+            const impact = impactNow(current, asked).impact;
+            currentTranche = {
+              ...planned,
+              sizeTokens: asked,
+              expectedOutUsd: paperOutUsd(current, asked) ?? planned.expectedOutUsd * (asked / planned.sizeTokens),
+              expectedImpactBps: impact ?? planned.expectedImpactBps,
+            };
+          }
           let fresh = impactNow(current, currentTranche.sizeTokens);
           let paper = current.mode === "judge" || current.row.impactSource !== "jupiter";
           if (current.mode === "live") {
@@ -825,22 +849,28 @@ export function createApp(deps: AppDeps) {
               paper = false;
             }
           }
-          const outcome = runChecks(guardContext(current, currentTranche, new Date(now()).toISOString(), fresh), paper, launchCheckFor(current));
+          const context = guardContext(current, currentTranche, new Date(now()).toISOString(), fresh);
+          // A smaller sale shares the hour with what this exit already sold in it.
+          if (part) context.trancheUsd += soldLastHourUsd(current, now());
+          const outcome = runChecks(context, paper, launchCheckFor(current));
           if (!outcome.pass) {
+            const fit = fitFor(current, planned, now());
             deps.store.update((db) => {
               const r = db.runs.find((x) => x.id === id);
               const t = r?.tranches.find((x) => x.index === index);
+              if (t) delete t.cleared;
               if (r) appendEvent(r, "guard_blocked", blockedPayload(index, outcome), new Date(now()).toISOString());
               if (t && t.status === "pending") {
                 t.status = endsSale(outcome.reason) ? "blocked" : "pending";
                 t.blockReason = outcome.reason;
               }
             });
-            return json({ attribution: ATTRIBUTION, outcome, sign: null });
+            return json({ attribution: ATTRIBUTION, outcome, sign: null, fit });
           }
           const paperOut = current.mode === "judge" ? paperOutUsd(current, currentTranche.sizeTokens) : null;
           if (paperOut !== null) keepOut(id, index, paperOut);
-          logEvent(id, "tranche_sent", { trancheIndex: index, sizeTokens: currentTranche.sizeTokens, expectedImpactBps: currentTranche.expectedImpactBps, guardTrail: outcome.trail });
+          logEvent(id, "tranche_sent", { trancheIndex: index, sizeTokens: currentTranche.sizeTokens, expectedImpactBps: currentTranche.expectedImpactBps, guardTrail: outcome.trail, ...(part ? { plannedTokens: planned.sizeTokens } : {}) });
+          const cleared = { sizeTokens: currentTranche.sizeTokens, expectedOutUsd: currentTranche.expectedOutUsd, expectedImpactBps: currentTranche.expectedImpactBps };
           // A pending tranche that passes now (a cooldown that ran out, an acknowledged alarm) drops its old reason.
           if (currentTranche.status === "pending" && currentTranche.blockReason) {
             deps.store.update((db) => {
@@ -849,6 +879,7 @@ export function createApp(deps: AppDeps) {
             });
           }
           if (current.mode === "judge") {
+            keepCleared(id, index, cleared);
             const memo = `Steward|judge|${current.row.symbol}|t${index}|${currentTranche.sizeTokens.toFixed(4)}|paper`;
             return json({
               attribution: ATTRIBUTION,
@@ -868,16 +899,28 @@ export function createApp(deps: AppDeps) {
           });
           if (!swap) return fail(502, "Jupiter did not build a swap. Live swaps are mainnet-only.");
           keepOut(id, index, swap.outUsd);
+          keepCleared(id, index, cleared);
           return json({ attribution: ATTRIBUTION, outcome, sign: { kind: "jupiter-swap", cluster: "mainnet", transaction: swap.transaction, outUsd: swap.outUsd } });
         }
         const signature = String(body.signature ?? "");
         if (!/^[1-9A-HJ-NP-Za-km-z]{32,128}$/.test(signature)) return fail(400, "Missing devnet or mainnet signature");
+        // The phone asks again when the first answer was lost on the way. That sale is already in the log.
+        if (planned.status === "signed" && planned.signature === signature) {
+          return json({ attribution: ATTRIBUTION, outcome: { pass: true, trail: [] }, recorded: true, rest: null, run: publicRun(stored) });
+        }
+        // The wallet signed the sale that passed its checks. It is recorded as that sale even if the market moved since:
+        // refusing would leave a sale that happened as pending, and it could be signed again.
+        const passed = planned.status === "signed" ? null : (planned.cleared ?? null);
+        if (passed) currentTranche = { ...planned, ...passed };
         const fresh = impactNow(current, currentTranche.sizeTokens);
-        const outcome = runChecks(guardContext(current, currentTranche, new Date(now()).toISOString(), fresh), current.mode === "judge", launchCheckFor(current));
+        const outcome: GuardOutcome = passed
+          ? { pass: true, trail: [] }
+          : runChecks(guardContext(current, currentTranche, new Date(now()).toISOString(), fresh), current.mode === "judge", launchCheckFor(current));
         if (!outcome.pass) return json({ attribution: ATTRIBUTION, outcome, recorded: false }, 409);
         const filledAt = now();
         const fill = { tokensSold: currentTranche.sizeTokens, usdReceived: currentTranche.checkedOutUsd ?? currentTranche.expectedOutUsd };
         const score = currentTranche.status === "signed" ? null : await scoreRun(current, fill, filledAt);
+        let rest: { sizeTokens: number; at: string | null; index: number | null } | null = null;
         deps.store.update((db) => {
           const r = db.runs.find((x) => x.id === id);
           const t = r?.tranches.find((x) => x.index === index);
@@ -885,6 +928,23 @@ export function createApp(deps: AppDeps) {
           // A tranche fills once. A repeated record changes the signature, not the log.
           if (t.status !== "signed" && score) {
             const iso = new Date(filledAt).toISOString();
+            const left = t.sizeTokens - currentTranche.sizeTokens;
+            if (left > 0) {
+              // Only the part that fits was signed. The rest waits for an hour of its own, or stays in the wallet.
+              const share = left / t.sizeTokens;
+              const at = t.expectedOutUsd * share >= MIN_USD ? slotForRest(r, index, filledAt) : null;
+              rest = { sizeTokens: left, at, index: at ? Math.max(...r.tranches.map((x) => x.index)) + 1 : null };
+              if (at) {
+                r.tranches.push({ index: rest.index!, at, sizeTokens: left, expectedImpactBps: Math.round(t.expectedImpactBps * share), expectedOutUsd: t.expectedOutUsd * share, poolAddress: t.poolAddress, status: "pending", paper: t.paper });
+              } else {
+                r.shortfallTokens = (r.shortfallTokens ?? 0) + left;
+              }
+              t.sizeTokens = currentTranche.sizeTokens;
+              t.expectedOutUsd = currentTranche.expectedOutUsd;
+              t.expectedImpactBps = currentTranche.expectedImpactBps;
+            }
+            delete t.blockReason;
+            delete t.cleared;
             appendEvent(r, "fill_recorded", {
               trancheIndex: index,
               mode: current.mode === "judge" ? "paper" : "live",
@@ -897,6 +957,7 @@ export function createApp(deps: AppDeps) {
               scoreNote: score.note,
               signature,
               values: [],
+              ...(rest ? { rest } : {}),
             }, iso);
             const done = r.tranches.every((x) => x.index === index || x.status === "signed");
             if (done) {
@@ -914,7 +975,7 @@ export function createApp(deps: AppDeps) {
           if (current.mode === "judge") t.paperFillUsd = fill.usdReceived;
         });
         const saved = deps.store.read().runs.find((r) => r.id === id)!;
-        return json({ attribution: ATTRIBUTION, outcome, recorded: true, run: publicRun(saved) });
+        return json({ attribution: ATTRIBUTION, outcome, recorded: true, rest, run: publicRun(saved) });
       }
       if (req.method === "GET" && url.pathname === "/v1/runs") {
         const wallet = requireWallet(billed.wallet);
@@ -935,7 +996,12 @@ export function createApp(deps: AppDeps) {
         billed.wallet = run.wallet;
         // Judge mode here only skips the Jupiter quote, which the rules do not use.
         const { built, source } = await resolveMarket(run.mandate.tokenMint, "judge", undefined, run.row.balanceTokens);
-        return json({ attribution: ATTRIBUTION, source, advice: adviceFor(run, built.row, now()) });
+        const advice = adviceFor(run, built.row, now());
+        const next = run.tranches.find((t) => t.index === advice?.trancheIndex);
+        const view = atMarket(run);
+        const { priceUsd, volumeH1Usd, holder } = built.row;
+        const fit = next && Date.parse(next.at) <= now() ? fitFor({ ...view, row: { ...view.row, priceUsd, volumeH1Usd, holder } }, next, now()) : null;
+        return json({ attribution: ATTRIBUTION, source, advice: advice && fit ? { ...advice, fit } : advice });
       }
       const replay = url.pathname.match(/^\/v1\/runs\/([^/]+)\/replay$/);
       if (req.method === "GET" && replay) {
@@ -1191,6 +1257,14 @@ export function createApp(deps: AppDeps) {
     deps.store.update((db) => {
       const t = db.runs.find((r) => r.id === id)?.tranches.find((x) => x.index === index);
       if (t && t.status !== "signed") t.checkedOutUsd = usd;
+    });
+  }
+
+  /** Remembers the sale that passed its checks and went to the wallet. */
+  function keepCleared(id: string, index: number, cleared: NonNullable<TrancheState["cleared"]>) {
+    deps.store.update((db) => {
+      const t = db.runs.find((r) => r.id === id)?.tranches.find((x) => x.index === index);
+      if (t && t.status !== "signed") t.cleared = cleared;
     });
   }
 
