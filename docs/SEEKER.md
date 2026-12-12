@@ -69,7 +69,7 @@ This draft is laid out so it can move into [github.com/sailenceresw/steward](htt
 | `apps/api` | a small proxy beside `apps/web` |
 | `packages/desk` | replace with `@steward/core` and `@steward/adapters` |
 
-`packages/desk` is the exit math the phone and the proxy share today: ladder and the plain-English rule. The proxy plans and checks each sale with `@steward/core`, the same planner and eight checks as the website. `packages/desk` follows the same rules as `packages/core` in the monorepo. See `packages/desk/NOTICE.md`. The web dashboard, backtest, and Blinks stay in that repo. They are not part of the APK.
+`packages/desk` is the exit math the phone and the proxy share today: ladder and the plain-English rule. The proxy plans and checks each sale with `@steward/core`, the same planner and eight checks as the website. Before a sale is checked the proxy reads the pool, its volume, its liquidity events and the holders again if the last read is over a minute old (the holder list is cached for 10 minutes). If that read fails, a mainnet sale is refused and a paper sale uses the last read. `packages/desk` follows the same rules as `packages/core` in the monorepo. See `packages/desk/NOTICE.md`. The web dashboard, backtest, and Blinks stay in that repo. They are not part of the APK.
 
 ## Setup
 
