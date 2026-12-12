@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
-import { checkTranche, fetchFills, fetchRun, recordTranche } from '@/features/desk/api'
+import { ApiError, checkTranche, fetchFills, fetchRun, recordTranche } from '@/features/desk/api'
 import { DeskLog } from '@/features/desk/desk-log'
 import { FillAverage, FillScoreRow } from '@/features/desk/fill-score'
 import { bps, tokenAmount, usd, when } from '@/features/desk/format'
 import { pushHistory } from '@/features/desk/local-store'
+import { LostExit } from '@/features/desk/lost-exit'
 import { scheduleTrancheNotification } from '@/features/desk/notify'
 import { ReplayPanel } from '@/features/desk/replay-view'
 import { signTranche } from '@/features/desk/sign-tranche'
@@ -25,6 +26,8 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
   const run = useQuery({
     queryFn: () => fetchRun(desk.apiUrl, id),
     queryKey: ['run', desk.apiUrl, id],
+    // A lost exit does not come back, so ask once. Anything else may be the server waking up.
+    retry: (failures, err) => !(err instanceof ApiError && err.status === 404) && failures < 3,
     // An armed run changes on the proxy when its trigger is checked or fires.
     refetchInterval: (query) => {
       const watch = query.state.data?.run.watch
@@ -101,6 +104,11 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
       setTrail(null)
       await client.invalidateQueries({ queryKey: ['run', desk.apiUrl, id] })
     } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        // The server lost the exit while this screen was open. Reading it again shows that.
+        await client.invalidateQueries({ queryKey: ['run', desk.apiUrl, id] })
+        return
+      }
       const message = err instanceof Error ? err.message : 'Signing failed'
       if (/reject|declin|cancel/i.test(message)) {
         setNote('The wallet declined the signature. The tranche stays unsigned.')
@@ -128,14 +136,21 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
   }, [autosign, desk.account, run.data, wanted])
 
   const data = run.data?.run
+  const lost = run.error instanceof ApiError && run.error.status === 404
   // Changes when the run does, so the replay and the log are read again.
   const version = data ? `${data.tranches.map((t) => t.status).join(',')}|${data.killed}|${data.watch?.firedAt ?? ''}|${data.watch?.checkedAt ?? ''}` : ''
 
   return (
     <ShellUiPage contentContainerClassName="pb-8">
       {run.isLoading ? <ActivityIndicator color="#5B9BFF" /> : null}
-      {run.error ? <Text className="text-sm text-[#F87171]">{run.error.message}</Text> : null}
-      {data ? (
+      {run.error ? (
+        lost ? (
+          <LostExit id={id} />
+        ) : (
+          <Text className="text-sm text-[#F87171]">{run.error.message}</Text>
+        )
+      ) : null}
+      {data && !lost ? (
         <>
           <ModeBanner
             label={data.label}

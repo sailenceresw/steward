@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
 import { createRun, planExit } from '@/features/desk/api'
 import { bps, tokenAmount, usd, when } from '@/features/desk/format'
-import { rememberAlertWallet } from '@/features/desk/local-store'
+import { rememberAlertWallet, rememberExit } from '@/features/desk/local-store'
 import { ensureNotificationPermission, scheduleTrancheNotification } from '@/features/desk/notify'
 import { TriggerChips } from '@/features/desk/trigger-view'
 import { ShareReceipt } from '@/features/desk/share-card'
@@ -20,10 +20,10 @@ const EXAMPLES = [
   'trailing stop 20%, sell within 2 hours',
 ]
 
-export function PlanScreen({ mint, symbol }: { mint: string; symbol?: string }) {
+export function PlanScreen({ mint, rule: startRule, symbol }: { mint: string; rule?: string; symbol?: string }) {
   const desk = useDesk()
   const router = useRouter()
-  const [rule, setRule] = useState(EXAMPLES[0]!)
+  const [rule, setRule] = useState(startRule || EXAMPLES[0]!)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [question, setQuestion] = useState<string | null>(null)
@@ -79,6 +79,8 @@ export function PlanScreen({ mint, symbol }: { mint: string; symbol?: string }) 
       })
       // An armed run has no tranches yet. The alert check reads this wallet's alerts for when it fires.
       rememberAlertWallet(desk.account.address)
+      // The server can lose an exit when it restarts. This is enough to plan it again.
+      rememberExit({ id: result.run.id, mint, rule, symbol: result.run.row.symbol })
       // Every armed plan buzzes, with or without a trigger. This also creates the Exit tranches channel,
       // which Android needs before a scheduled tranche can make a sound.
       await ensureNotificationPermission().catch(() => false)
