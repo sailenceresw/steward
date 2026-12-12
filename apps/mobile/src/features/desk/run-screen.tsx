@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
-import { ApiError, checkTranche, fetchFills, fetchRun, recordTranche } from '@/features/desk/api'
+import { ApiError, checkTranche, fetchAdvice, fetchFills, fetchRun, recordTranche } from '@/features/desk/api'
 import { DeskLog } from '@/features/desk/desk-log'
 import { FillAverage, FillScoreRow } from '@/features/desk/fill-score'
 import { bps, tokenAmount, usd, when } from '@/features/desk/format'
@@ -39,6 +39,15 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
     enabled: signedKey.includes('signed'),
     queryFn: () => fetchFills(desk.apiUrl, id),
     queryKey: ['fills', desk.apiUrl, id, signedKey],
+  })
+  // A fresh market read with a reason for the next sale. Advice only, so a failed read just shows none.
+  const advice = useQuery({
+    enabled: run.data?.run.tranches.some((t) => t.status === 'pending') ?? false,
+    queryFn: () => fetchAdvice(desk.apiUrl, id),
+    queryKey: ['advice', desk.apiUrl, id, signedKey],
+    refetchInterval: 10 * 60_000,
+    retry: false,
+    staleTime: 5 * 60_000,
   })
   const [busyIndex, setBusyIndex] = useState<number | null>(null)
   const [trail, setTrail] = useState<GuardOutcome | null>(null)
@@ -167,7 +176,7 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
             </Text>
           </Sourced>
           {view === 'run' && fills.data ? <FillAverage averageBps={fills.data.averageBps} scored={fills.data.scored} total={fills.data.fills.length} /> : null}
-          {view === 'run' ? <NextSaleCard now={now} run={data} /> : null}
+          {view === 'run' ? <NextSaleCard advice={advice.data?.advice} now={now} run={data} /> : null}
           {view === 'run' ? <ShareReceipt armed run={data} /> : null}
           <View accessibilityRole="tablist" className="flex-row gap-2">
             {(['run', 'replay', 'log'] as const).map((tab) => (

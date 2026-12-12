@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { BookResponse, FillSummaryView, GuardOutcome, ReplayView, RunView, SignRequest, TokenResponse, TrendingRow } from '@/features/desk/types'
+import type { AdviceView, BookResponse, FillSummaryView, GuardOutcome, ReplayView, RunView, SignRequest, TokenResponse, TrendingRow } from '@/features/desk/types'
 
 export class ApiError extends Error {
   constructor(
@@ -79,6 +79,11 @@ export function resolveAddress(apiUrl: string, address: string) {
 export function fetchToken(apiUrl: string, mint: string, wallet: string, mode: 'judge' | 'live', positionUsd = 2000) {
   const q = new URLSearchParams({ wallet, mode, positionUsd: String(positionUsd) })
   return request<TokenResponse>(`${apiUrl}/v1/tokens/${mint}?${q}`)
+}
+
+/** An older server has no advice route and answers 404. The run screen then shows no advice. */
+export function fetchAdvice(apiUrl: string, id: string) {
+  return request<{ advice: AdviceView | null; source?: 'coingecko' | 'fixture' }>(`${apiUrl}/v1/runs/${id}/advice`)
 }
 
 export function planExit(apiUrl: string, body: Record<string, unknown>) {

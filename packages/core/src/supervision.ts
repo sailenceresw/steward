@@ -3,6 +3,33 @@ import type { Mandate } from "./types";
 export const SUPERVISOR_ACTIONS = ["continue", "slow", "speed_up", "pause", "abort"] as const;
 export type SupervisorAction = (typeof SUPERVISOR_ACTIONS)[number];
 
+/** What the fixed supervisor rules look at before a sale. */
+export type SupervisorSignals = {
+  lastHourVolumeUsd: number | null;
+  typicalHourVolumeUsd: number | null;
+  priceChangeH1Pct: number | null;
+  holderAlarm: boolean;
+  alarmAcknowledged: boolean;
+  remainingTokens: number;
+  openPlannedTokens: number;
+};
+
+/** Which rule decided. "plan" means none of the others applied. */
+export type SupervisorCause = "holders" | "drop" | "thinVolume" | "behind" | "plan";
+
+/**
+ * The fixed supervisor rules, first match wins. The web runner applies the action and the phone shows it
+ * as advice, so both use the same thresholds. Each writes its own sentence.
+ */
+export function ruleDecision(s: SupervisorSignals): { action: SupervisorAction; cause: SupervisorCause } {
+  if (s.holderAlarm && !s.alarmAcknowledged) return { action: "pause", cause: "holders" };
+  if (s.priceChangeH1Pct !== null && s.priceChangeH1Pct <= -10) return { action: "slow", cause: "drop" };
+  if (s.lastHourVolumeUsd !== null && s.typicalHourVolumeUsd && s.lastHourVolumeUsd < 0.5 * s.typicalHourVolumeUsd)
+    return { action: "slow", cause: "thinVolume" };
+  if (s.remainingTokens > s.openPlannedTokens * 1.05) return { action: "speed_up", cause: "behind" };
+  return { action: "continue", cause: "plan" };
+}
+
 export type Proposal = {
   action: SupervisorAction;
   reason: string;
