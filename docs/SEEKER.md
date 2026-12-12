@@ -270,7 +270,7 @@ The speaking script is [docs/DEMO.md](DEMO.md). Keep it under three minutes. The
 
 **Demo video:** placeholder. The link is not recorded yet. Put it in [docs/DEMO.md](DEMO.md) as `DEMO_VIDEO_URL`.
 
-Screenshots from the Redmi Note 10 Pro on 11 Dec 2026, judge mode on devnet, are in [docs/screenshots](screenshots):
+Screenshots from the Redmi Note 10 Pro on 11 and 12 Dec 2026, judge mode on devnet, are in [docs/screenshots](screenshots):
 
 1. `seeker-portfolio.png`: Wallet says, Cash out and Exit cost for the wallet, Plan exit for the token with the highest Exit cost, and the breakdown by cause.
 2. `seeker-portfolio-rows.png`: the judge mode banner and a row with Wallet says, Cash out, days out, its risk chips and its own Plan exit.
@@ -281,6 +281,7 @@ Screenshots from the Redmi Note 10 Pro on 11 Dec 2026, judge mode on devnet, are
 7. `seeker-desk-log.png`: rule received, mandate set and exit planned, then tranche 1 with its time window, checks, slippage and fill.
 8. `seeker-how-it-works.png`: the How it works screen from Settings.
 9. `seeker-notification.png`: the buzz for tranche 1 at 11:00, with its **Sign exit** action. Cropped to the Steward notification.
+10. `seeker-part-that-fits.png`: a Bonk sale due in a quiet hour, the advice to wait, and **Sign the part that fits** with the smaller size.
 
 ## Tests
 

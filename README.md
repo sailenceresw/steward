@@ -32,8 +32,9 @@ Tested on a Redmi Note 10 Pro, a standard Android phone. Seeker testing comes as
   <img src="docs/screenshots/seeker-desk-log.png" width="240" alt="Desk log: the rule, the mandate, the plan and each tranche" />
 </p>
 <p>
+  <img src="docs/screenshots/seeker-part-that-fits.png" width="240" alt="A quiet hour: the sale is too big for it, so Steward offers to sign the part that fits" />
   <img src="docs/screenshots/seeker-backtest.png" width="240" alt="Markets, Backtest: 1,564 of 3,075 tokens lost more than half of $10,000 in one swap" />
-  <img src="docs/screenshots/seeker-notification.png" width="480" alt="The buzz: Bonk tranche 1 is due, with a Sign exit action" />
+  <img src="docs/screenshots/seeker-notification.png" width="320" alt="The buzz: Bonk tranche 1 is due, with a Sign exit action" />
 </p>
 
 ## For judges: three minutes
