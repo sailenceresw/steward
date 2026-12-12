@@ -25,10 +25,7 @@ export function ScanScreen() {
 
   return (
     <ShellUiPage contentContainerClassName="pb-8">
-      <View className="gap-2">
-        <Text className="text-3xl font-bold text-[#EEF2FA]">Scan a wallet or token</Text>
-        <Text className="text-base leading-6 text-[#8D9BB5]">Point the camera at the Receive QR of a wallet to see its portfolio without connecting, or at a token QR to open that token. You can also paste either address.</Text>
-      </View>
+      <Text className="text-base leading-6 text-[#8D9BB5]">Point the camera at a wallet&apos;s Receive QR to see what it could really sell, or at a token QR to open that token.</Text>
       {!permission?.granted ? (
         <DeskButton label="Allow the camera" onPress={() => void request()} />
       ) : (
@@ -46,11 +43,11 @@ export function ScanScreen() {
         autoCorrect={false}
         className="rounded-2xl bg-[#131C2E] px-4 py-3 text-base text-[#EEF2FA]"
         onChangeText={setManual}
-        placeholder="Paste a wallet or mint address"
+        placeholder="Or paste a wallet or token address"
         placeholderTextColor="#64748B"
         value={manual}
       />
-      <DeskButton disabled={lookup.busy} label={lookup.busy ? 'Looking up…' : 'Open this address'} onPress={() => void lookup.open(manual)} />
+      <DeskButton disabled={lookup.busy || !manual.trim()} label={lookup.busy ? 'Looking up…' : 'Open this address'} onPress={() => void lookup.open(manual)} />
       {lookup.error ? <Text className="text-sm text-[#F87171]">{lookup.error}</Text> : null}
       <Attribution />
     </ShellUiPage>

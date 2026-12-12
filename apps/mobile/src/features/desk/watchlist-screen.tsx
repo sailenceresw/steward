@@ -8,11 +8,9 @@ import { mintFromScan, price } from '@/features/desk/format'
 import { RiskBadges } from '@/features/desk/risk-badges'
 import { pinWatch, readAlerts, readWatch, saveAlert, unpinWatch, type PriceAlert } from '@/features/desk/local-store'
 import { ensureNotificationPermission } from '@/features/desk/notify'
-import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
+import { Attribution, DeskButton, Field } from '@/features/desk/ui'
 import { useDesk } from '@/features/desk/use-desk'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
-
-const FIELD = 'rounded-xl bg-[#0B1120] px-3 py-3 text-[#EEF2FA]'
 
 /** Watchlist: the tokens you pinned, their prices and their alerts. */
 export function WatchlistScreen() {
@@ -48,7 +46,7 @@ export function WatchlistScreen() {
   function add() {
     const mint = mintFromScan(mintText)
     if (!mint) {
-      setNote('That is not a mint address.')
+      setNote('That is not a token address.')
       return
     }
     pinWatch(mint, mint.slice(0, 4))
@@ -78,9 +76,9 @@ export function WatchlistScreen() {
     const why = fired.find((notice) => notice.mint === mint)
     setNote(
       why
-        ? `${why.body} Open Alerts for the same note. A tap opens sell and does not sign.`
+        ? `${why.body} Tap the notification to open Sell. Nothing is signed for you.`
         : allowed
-          ? 'Alert saved. Checks run at most every 15 minutes, and again when you open the app. Nothing is signed for you.'
+          ? 'Alert saved. Steward checks about every 15 minutes, and when you open the app. Nothing is signed for you.'
           : 'Alert saved on this phone. Notifications are off, so open Alerts to allow them.',
     )
   }
@@ -92,8 +90,7 @@ export function WatchlistScreen() {
       refreshing={quotes.isRefetching}
     >
       <Text className="text-sm leading-5 text-[#8D9BB5]">
-        Pins stay on this phone. Star a token on the Markets tab, or paste a mint below. A $100 sale against the pool is
-        the risk score.
+        Star a token on Markets, or paste its address here. The list stays on this phone.
       </Text>
       <View className="flex-row gap-2">
         <TextInput
@@ -101,7 +98,7 @@ export function WatchlistScreen() {
           autoCorrect={false}
           className="flex-1 rounded-xl bg-[#131C2E] px-4 py-3 text-base text-[#EEF2FA]"
           onChangeText={setMintText}
-          placeholder="Paste a mint to pin"
+          placeholder="Paste a token address"
           placeholderTextColor="#64748B"
           value={mintText}
         />
@@ -110,13 +107,13 @@ export function WatchlistScreen() {
           className="min-h-12 items-center justify-center rounded-xl bg-[#2563EB] px-5"
           onPress={add}
         >
-          <Text className="text-base font-bold text-white">Pin</Text>
+          <Text className="text-base font-bold text-white">Add</Text>
         </Pressable>
       </View>
       {note ? <Text className="text-sm leading-5 text-[#EEF2FA]">{note}</Text> : null}
       {items.length === 0 ? (
         <View className="items-center gap-2 rounded-2xl bg-[#131C2E] px-6 py-10">
-          <Text className="text-lg font-bold text-[#EEF2FA]">Nothing pinned yet</Text>
+          <Text className="text-lg font-bold text-[#EEF2FA]">Nothing to watch yet</Text>
           <Text className="text-center text-sm leading-5 text-[#8D9BB5]">
             Tap the star next to a token on the Markets tab to follow it here.
           </Text>
@@ -152,19 +149,19 @@ export function WatchlistScreen() {
                 </Text>
               ) : null}
               <Text className="text-sm text-[#8D9BB5]">
-                Pool{' '}
+                Liquidity{' '}
                 {row?.reserveUsd !== null && row?.reserveUsd !== undefined
                   ? `$${Math.round(row.reserveUsd).toLocaleString('en-US')}`
                   : 'unknown'}
                 {row?.lpRemovedPct !== null && row?.lpRemovedPct !== undefined
-                  ? ` · ${row.lpRemovedPct.toFixed(1)}% depth removed`
+                  ? ` · ${row.lpRemovedPct.toFixed(1)}% pulled out`
                   : ''}
-                {row?.risk !== null && row?.risk !== undefined ? ` · risk ${row.risk} ${row.riskLabel}` : ''}
+                {row?.risk !== null && row?.risk !== undefined ? ` · risk ${row.risk}, ${row.riskLabel}` : ''}
               </Text>
               {row?.security ? <RiskBadges compact security={row.security} /> : null}
               {row?.reason ? <Text className="text-sm text-[#FBBF24]">{row.reason}</Text> : null}
               {saved ? (
-                <Text className="text-xs text-[#34D399]">Alert on. A tap opens the sell screen. It does not sign.</Text>
+                <Text className="text-xs text-[#34D399]">Alert on</Text>
               ) : null}
             </Pressable>
             <View className="flex-row gap-2">
@@ -190,39 +187,11 @@ export function WatchlistScreen() {
               />
             </View>
             {editing === item.mint ? (
-              <View className="gap-2">
-                <TextInput
-                  className={FIELD}
-                  keyboardType="decimal-pad"
-                  onChangeText={setAbove}
-                  placeholder="Alert above this USD price"
-                  placeholderTextColor="#64748B"
-                  value={above}
-                />
-                <TextInput
-                  className={FIELD}
-                  keyboardType="decimal-pad"
-                  onChangeText={setBelow}
-                  placeholder="Alert below this USD price"
-                  placeholderTextColor="#64748B"
-                  value={below}
-                />
-                <TextInput
-                  className={FIELD}
-                  keyboardType="decimal-pad"
-                  onChangeText={setDrop}
-                  placeholder="Liquidity drop percent"
-                  placeholderTextColor="#64748B"
-                  value={drop}
-                />
-                <TextInput
-                  className={FIELD}
-                  keyboardType="decimal-pad"
-                  onChangeText={setSize}
-                  placeholder="Tokens to prefill on sell"
-                  placeholderTextColor="#64748B"
-                  value={size}
-                />
+              <View className="gap-3">
+                <Field label="Tell me when the price goes above, $" onChangeText={setAbove} onDark value={above} />
+                <Field label="Tell me when the price falls below, $" onChangeText={setBelow} onDark value={below} />
+                <Field label="Tell me when liquidity drops by, %" onChangeText={setDrop} onDark value={drop} />
+                <Field label="Tokens to fill in on Sell (optional)" onChangeText={setSize} onDark value={size} />
                 <DeskButton
                   label="Save alert"
                   onPress={() => void saveRule(item.mint, symbol, row?.reserveUsd ?? null)}
@@ -233,10 +202,10 @@ export function WatchlistScreen() {
         )
       })}
       {items.length ? (
-        <ModeBanner
-          label="15 MINUTE CHECKS"
-          note="Background checks use the proxy cache. CoinGecko is not called again inside that window. Opening the app runs the same check."
-        />
+        <Text className="text-xs leading-5 text-[#8D9BB5]">
+          Alerts are checked about every 15 minutes and when you open the app. Risk is how much a $100 sale would move the
+          pool.
+        </Text>
       ) : null}
       {items.length ? <Attribution /> : null}
     </ShellUiPage>

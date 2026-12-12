@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Text, TextInput, View } from 'react-native'
+import { Pressable, Text, TextInput, View } from 'react-native'
 import { createRun, planExit } from '@/features/desk/api'
 import { bps, tokenAmount, usd, when } from '@/features/desk/format'
 import { rememberAlertWallet, rememberExit } from '@/features/desk/local-store'
@@ -108,7 +108,7 @@ export function PlanScreen({ mint, rule: startRule, symbol }: { mint: string; ru
         label={desk.mode === 'judge' ? 'JUDGE MODE · DEVNET · PAPER FILL' : 'MAINNET · JUPITER SWAP'}
         note={desk.mode === 'judge' ? 'The plan uses CoinGecko volume. Signing writes a devnet memo, not a swap. Jupiter has no devnet.' : 'Each tranche becomes a Jupiter swap you sign in the wallet.'}
       />
-      <Text className="text-base leading-6 text-[#8D9BB5]">Say what you want out of {symbol || 'this token'}.</Text>
+      <Text className="text-base leading-6 text-[#8D9BB5]">How do you want to sell {symbol || 'this token'}? Write it in your own words. Nothing is sold until you sign.</Text>
       <TextInput
         className="min-h-24 rounded-2xl bg-[#131C2E] px-4 py-3 text-base text-[#EEF2FA]"
         multiline
@@ -117,19 +117,24 @@ export function PlanScreen({ mint, rule: startRule, symbol }: { mint: string; ru
         placeholderTextColor="#64748B"
         value={rule}
       />
-      <View className="gap-2">
-        {EXAMPLES.map((example) => (
-          <DeskButton key={example} label={example} onPress={() => changeRule(example)} tone="ghost" />
-        ))}
-      </View>
-      <DeskButton disabled={busy || !desk.account} label={busy ? 'Working…' : 'Read the rule'} onPress={preview} />
+      <DeskButton disabled={busy || !desk.account || !rule.trim()} label={busy ? 'Working…' : 'Preview the plan'} onPress={preview} />
       {!desk.account ? <Text className="text-sm text-[#F87171]">Connect a wallet on the Portfolio tab first.</Text> : null}
       {question ? <Text className="text-base text-[#EEF2FA]">{question}</Text> : null}
       {error ? <Text className="text-sm text-[#F87171]">{error}</Text> : null}
+      {!draft ? (
+        <View className="gap-1">
+          <Text className="text-sm text-[#8D9BB5]">Or start from one of these</Text>
+          {EXAMPLES.filter((example) => example !== rule).map((example) => (
+            <Pressable accessibilityRole="button" className="min-h-12 justify-center border-b border-[#1E2A44] py-3" key={example} onPress={() => changeRule(example)}>
+              <Text className="text-base text-[#5B9BFF]">{example}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {draft ? (
         <View className="gap-3">
           <Text className="text-base text-[#EEF2FA]">
-            Sell {(draft.mandate.sellFraction * 100).toFixed(0)}% within {draft.mandate.deadlineHours}h{draft.mandate.trigger ? ' once it fires' : ''}, impact cap {draft.mandate.maxImpactBps} bps, at most {draft.mandate.maxParticipationPct}% of an hour&apos;s volume.
+            Sell {(draft.mandate.sellFraction * 100).toFixed(0)}% within {draft.mandate.deadlineHours}h{draft.mandate.trigger ? ' once it fires' : ''}, at most {bps(draft.mandate.maxImpactBps)} price impact per sale, at most {draft.mandate.maxParticipationPct}% of an hour&apos;s volume.
           </Text>
           {draft.mandate.trigger ? <TriggerChips trigger={draft.mandate.trigger} /> : null}
           {draft.defaultsUsed.length ? <Text className="text-xs text-[#8D9BB5]">Assumed: {draft.defaultsUsed.join(', ')}.</Text> : null}

@@ -1,13 +1,14 @@
 import { allowanceSentence, bedAndBreakfastWarning, compareLadder, disposeFromPool, estimateCgt, priceLadder, sameDayWarning, type CostPool } from '@steward-pocket/desk'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Text, TextInput, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 import { fetchPriceOn, fetchToken, sellChunk } from '@/features/desk/api'
-import { price as priceText, tokenAmount, usd } from '@/features/desk/format'
+import { bps, price as priceText, tokenAmount, usd } from '@/features/desk/format'
 import { pushHistory, readGbpPerUsd, readGainsThisYear, readHistory, readPool, writeGbpPerUsd, writePool } from '@/features/desk/local-store'
 import { signTranche } from '@/features/desk/sign-tranche'
-import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
+import { Attribution, DeskButton, Field, ModeBanner } from '@/features/desk/ui'
 import { useDesk } from '@/features/desk/use-desk'
+import { useHolding } from '@/features/desk/use-holding'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 
@@ -19,6 +20,7 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
     queryKey: ['token', desk.apiUrl, mint, desk.account?.address, desk.mode, 'sell'],
   })
   const row = token.data?.row
+  const holding = useHolding(mint)
   const [size, setSize] = useState(tokens && Number(tokens) > 0 ? tokens : '')
   // A notification can open this screen again with a new size. Copy it in when the params change.
   const [params, setParams] = useState(`${mint}|${tokens}`)
@@ -37,6 +39,8 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
   const [rate, setRate] = useState<'basic' | 'higher'>('higher')
   const [income, setIncome] = useState('0')
   const [date, setDate] = useState('')
+  // Open at once when there is a saved cost to show, folded away otherwise.
+  const [taxOpen, setTaxOpen] = useState(() => !!readPool(mint)?.tokens)
   const [basisNote, setBasisNote] = useState<string | null>(null)
 
   const total = Number(size)
@@ -158,20 +162,29 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
         note={desk.mode === 'judge' ? 'Each chunk is a separate devnet memo. Nothing is signed until you tap that chunk. You can stop after any one.' : 'Each chunk is its own Jupiter transaction. Sign one, then decide on the next.'}
       />
       <Text className="text-3xl font-bold text-[#EEF2FA]">{row?.symbol ?? symbol ?? 'Sell'}</Text>
-      <TextInput className="rounded-2xl bg-[#131C2E] px-4 py-3 text-base text-[#EEF2FA]" keyboardType="decimal-pad" onChangeText={setSize} placeholder="Tokens to sell" placeholderTextColor="#64748B" value={size} />
+      <View className="gap-2">
+        <Field label={holding ? `Tokens to sell, of ${tokenAmount(holding.tokens)}` : 'Tokens to sell'} onChangeText={setSize} placeholder="0" value={size} />
+        {holding ? (
+          <View className="flex-row gap-2">
+            {[25, 50, 100].map((share) => (
+              <DeskButton compact key={share} label={share === 100 ? 'All' : `${share}%`} onPress={() => setSize(String((holding.tokens * share) / 100))} tone="ghost" />
+            ))}
+          </View>
+        ) : null}
+      </View>
       <View className="flex-row gap-2">
-        <TextInput className="flex-1 rounded-2xl bg-[#131C2E] px-4 py-3 text-base text-[#EEF2FA]" keyboardType="number-pad" onChangeText={setParts} placeholder="Chunks 2-5" placeholderTextColor="#64748B" value={parts} />
-        <TextInput className="flex-1 rounded-2xl bg-[#131C2E] px-4 py-3 text-base text-[#EEF2FA]" keyboardType="decimal-pad" onChangeText={setStep} placeholder="Price step %" placeholderTextColor="#64748B" value={step} />
+        <Field className="flex-1" keyboardType="number-pad" label="Split into (2 to 5)" onChangeText={setParts} value={parts} />
+        <Field className="flex-1" label="Lower target each time, %" onChangeText={setStep} value={step} />
       </View>
       {compared ? (
         <View className="gap-2 rounded-2xl bg-[#131C2E] px-4 py-4">
           <Text className="text-base font-bold text-[#EEF2FA]">One sale would clear about {usd(compared.singleOutUsd)}</Text>
-          <Text className="text-base text-[#EEF2FA]">Back to back, the chunks clear about {usd(compared.chunkOutUsd)}. That is the same pool, with no refill between sales.</Text>
+          <Text className="text-base text-[#EEF2FA]">Back to back, the chunks clear about {usd(compared.chunkOutUsd)}. That is the same pool, with nobody buying in between.</Text>
           <Text className="text-xs leading-5 text-[#8D9BB5]">A fresh quote of one chunk, repeated {compared.chunks.length} times, would be about {usd(compared.refillRepeatUsd)}. That counts only if the pool is refilled before each chunk. It is not a saving you are owed. Devnet uses the pool reserve. A mainnet sign still asks Jupiter for that chunk.</Text>
           {compared.chunks.map((chunk) => (
             <View key={chunk.index} className="gap-2 border-t border-[#2A3852] pt-3">
               <Text className="text-sm text-[#EEF2FA]">
-                Chunk {chunk.index + 1} · {tokenAmount(chunk.tokens)} tokens · about {usd(chunk.outUsd)} · impact {chunk.impactBps.toFixed(0)} bps
+                Chunk {chunk.index + 1} · {tokenAmount(chunk.tokens)} tokens · about {usd(chunk.outUsd)} · impact {bps(chunk.impactBps)}
                 {chunk.targetPriceUsd ? ` · target ${priceText(chunk.targetPriceUsd)}` : ''}
               </Text>
               {tax && chunk.index === 0 ? (
@@ -188,29 +201,39 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
           ))}
         </View>
       ) : (
-        <Text className="text-sm leading-5 text-[#8D9BB5]">Enter a size. A pool with depth is needed before the ladder can estimate impact.</Text>
+        <Text className="text-sm leading-5 text-[#8D9BB5]">{token.isLoading ? 'Reading the pool' : total > 0 ? 'This token has no pool size to estimate from, so Steward cannot split the sale.' : 'Enter how many tokens to sell. Steward shows what each chunk should bring before you sign anything.'}</Text>
       )}
       {note ? <Text className="text-sm leading-5 text-[#EEF2FA]">{note}</Text> : null}
       <View className="gap-2">
-        <Text className="text-base font-bold text-[#EEF2FA]">UK capital gains preview</Text>
-        <Text className="text-sm leading-5 text-[#8D9BB5]">Section 104 pool, the £3,000 annual exempt amount, and 18% or 24%. Stored only on this phone. Same-day buys should be entered on their own. The 30-day rule is a warning: a buy you have not made yet cannot be matched. Estimate, not tax advice.</Text>
-        <TextInput className="rounded-2xl bg-[#131C2E] px-4 py-3 text-[#EEF2FA]" keyboardType="decimal-pad" onChangeText={setCostTokens} placeholder="Tokens in the pool" placeholderTextColor="#64748B" value={costTokens} />
-        <TextInput className="rounded-2xl bg-[#131C2E] px-4 py-3 text-[#EEF2FA]" keyboardType="decimal-pad" onChangeText={setCostGbp} placeholder="Total cost £" placeholderTextColor="#64748B" value={costGbp} />
-        <TextInput className="rounded-2xl bg-[#131C2E] px-4 py-3 text-[#EEF2FA]" keyboardType="decimal-pad" onChangeText={(value) => { setFx(value); if (Number(value) > 0) writeGbpPerUsd(Number(value)) }} placeholder="£ per $" placeholderTextColor="#64748B" value={fx} />
-        <TextInput className="rounded-2xl bg-[#131C2E] px-4 py-3 text-[#EEF2FA]" onChangeText={setDate} placeholder="Buy date dd-mm-yyyy" placeholderTextColor="#64748B" value={date} />
-        <DeskButton label="Use CoinGecko price on that date" onPress={() => void loadDatePrice()} tone="ghost" />
-        <DeskButton label={rate === 'higher' ? 'Using higher rate 24%' : 'Using basic rate 18%'} onPress={() => setRate(rate === 'higher' ? 'basic' : 'higher')} tone="ghost" />
-        {rate === 'basic' ? <TextInput className="rounded-2xl bg-[#131C2E] px-4 py-3 text-[#EEF2FA]" keyboardType="decimal-pad" onChangeText={setIncome} placeholder="Taxable income £" placeholderTextColor="#64748B" value={income} /> : null}
-        <DeskButton
-          label="Save this pool"
-          onPress={() => {
-            writePool({ costGbp: Number(costGbp) || 0, mint, tokens: Number(costTokens) || 0, updatedAt: new Date().toISOString() })
-            setBasisNote('Pool saved on this phone.')
-          }}
-          tone="ghost"
-        />
-        {tax ? tax.warnings.map((warning) => <Text key={warning} className="text-xs leading-5 text-[#8D9BB5]">{warning}</Text>) : null}
-        {basisNote ? <Text className="text-sm leading-5 text-[#EEF2FA]">{basisNote}</Text> : null}
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: taxOpen }} className="min-h-14 flex-row items-center justify-between gap-3 rounded-2xl bg-[#131C2E] px-4 py-3" onPress={() => setTaxOpen((open) => !open)}>
+          <View className="flex-1">
+            <Text className="text-base font-bold text-[#EEF2FA]">UK capital gains preview</Text>
+            <Text className="text-sm text-[#8D9BB5]">Optional. An estimate, not tax advice.</Text>
+          </View>
+          <Text className="text-base font-semibold text-[#5B9BFF]">{taxOpen ? 'Hide' : 'Show'}</Text>
+        </Pressable>
+        {taxOpen ? (
+          <View className="gap-3">
+            <Text className="text-sm leading-5 text-[#8D9BB5]">Section 104 pool, the £3,000 annual exempt amount, and 18% or 24%. Stored only on this phone. Same-day buys should be entered on their own. The 30-day rule is a warning: a buy you have not made yet cannot be matched.</Text>
+            <Field label="Tokens you bought (your Section 104 pool)" onChangeText={setCostTokens} value={costTokens} />
+            <Field label="What they cost in total, £" onChangeText={setCostGbp} value={costGbp} />
+            <Field label="£ for one $" onChangeText={(value) => { setFx(value); if (Number(value) > 0) writeGbpPerUsd(Number(value)) }} placeholder="for example 0.75" value={fx} />
+            <Field keyboardType="default" label="Date you bought, if you do not know the cost" onChangeText={setDate} placeholder="dd-mm-yyyy" value={date} />
+            <DeskButton label="Use CoinGecko price on that date" onPress={() => void loadDatePrice()} tone="ghost" />
+            <DeskButton label={rate === 'higher' ? 'Using higher rate 24%' : 'Using basic rate 18%'} onPress={() => setRate(rate === 'higher' ? 'basic' : 'higher')} tone="ghost" />
+            {rate === 'basic' ? <Field label="Taxable income, £" onChangeText={setIncome} value={income} /> : null}
+            <DeskButton
+              label="Save on this phone"
+              onPress={() => {
+                writePool({ costGbp: Number(costGbp) || 0, mint, tokens: Number(costTokens) || 0, updatedAt: new Date().toISOString() })
+                setBasisNote('Saved on this phone.')
+              }}
+              tone="ghost"
+            />
+            {tax ? tax.warnings.map((warning) => <Text key={warning} className="text-xs leading-5 text-[#8D9BB5]">{warning}</Text>) : null}
+            {basisNote ? <Text className="text-sm leading-5 text-[#EEF2FA]">{basisNote}</Text> : null}
+          </View>
+        ) : null}
       </View>
       {!desk.account ? <Text className="text-sm text-[#F87171]">Connect a wallet on the Portfolio tab before signing.</Text> : null}
       <Attribution />

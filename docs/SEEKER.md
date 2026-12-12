@@ -19,7 +19,7 @@ Submission target: 12 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 
 - Connect and sign with Mobile Wallet Adapter. Devnet and the Fake Wallet are enough for a judge.
 - Portfolio: at the top, Wallet says, Cash out and Exit cost for the whole wallet, and a Plan exit button for the token with the highest Exit cost. Each row shows Wallet says and Cash out for one token, and days to a clean exit. A row whose Cash out is red, an Exit cost over 0.5%, has its own Plan exit button. A token with no exit value is left out of the totals, and the card says so. Under it, the Exit cost is split by cause in dollars: Price impact and Transfer tax, which add up to the Exit cost, then No route (no pool or quote) and Held by guards (LP pull, holder race or launch cooldown would hold a sale now). Tap a cause to show only the tokens behind it.
-- Exit ladder. Quote rank is price impact alone. Exit rank also counts days and holders who are selling. A ▼ marks a token that is harder to sell than its quote.
+- Exit rank. The hardest token to sell is #1. The rank counts price impact, days to exit and holders who are selling, and a line above each token says when it is harder to sell than its quote.
 - Token: holder race, pool liquidity, and risk chips for mint authority, freeze authority and honeypot: red when live or flagged, grey when CoinGecko has no record, green only when it says cleared. Portfolio and Watchlist rows show the same chips.
 - Where a number comes from. Long-press a figure on Portfolio rows, the token screen, a plan or a run to see its source: CoinGecko, Jupiter or Solana RPC, the request path, the pool, and when the provider answered. A cached answer keeps the time of the call that filled the cache. The path never carries the API key, which travels in a header.
 - Transfer tax. A Token-2022 mint with a transfer fee shows "Transfer tax x%" on Portfolio and the token screen. The proxy reads the fee from Solana RPC and takes it out of what a sale clears and out of each tranche, once.
@@ -101,7 +101,7 @@ cd apps/mobile
 npm run android
 ```
 
-On an emulator the proxy URL is `http://10.0.2.2:8787`. On a phone, set Settings → Proxy to `http://<your computer LAN IP>:8787`.
+On an emulator the proxy URL is `http://10.0.2.2:8787`. On a phone, set Settings → Steward server to `http://<your computer LAN IP>:8787`.
 
 Install the Fake Wallet, connect it on devnet, and tap **Get devnet SOL for the fee** so the memo has a fee payer.
 
@@ -246,7 +246,7 @@ Android 16 emulator, Steward development build, official Fake Wallet APK from th
 | MetaMask Mobile | Not tested. It does not implement Mobile Wallet Adapter. Its Solana path is MetaMask Connect, and on a phone that path is mainnet-only. |
 | No wallet | The book stays on Connect wallet. Opening a mint before connect says to connect first. |
 | Empty balances | A book with no rows and no unpriced mints says "This wallet has no token balances to show." |
-| Dead proxy | The book says the proxy did not answer and names the URL in Settings. A malformed URL says the proxy URL is not valid. |
+| Dead proxy | Portfolio says Steward's server did not answer and offers Try again. A malformed address in Settings says the server address is not valid. |
 | CoinGecko 429 | The book shows "CoinGecko rate limit. Try again in a minute." The shared daily budget returns the same status when it is spent. |
 | No market data | An unknown mint shows "No market data" and the reason. It does not show a price. A price with no pool depth leaves the exit value blank. |
 | Declined connect | Decline on the Fake Wallet returns to the book with the wallet disconnected. A declined memo is mapped to "The wallet declined the signature. The tranche stays unsigned." That sheet was not opened here, because the fee check stops first when the wallet has no SOL. |
