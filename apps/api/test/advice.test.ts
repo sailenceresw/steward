@@ -23,6 +23,11 @@ async function armed() {
   return { app, store, id, run: () => structuredClone(store.read().runs.find((r) => r.id === id)!) as RunRecord };
 }
 
+/** The same run with its first sale due now. */
+function dueNow(run: RunRecord): RunRecord {
+  return { ...run, tranches: run.tranches.map((t, i) => (i === 0 ? { ...t, at: new Date(NOW).toISOString() } : t)) };
+}
+
 const calm = { holder: null, priceChange1hPct: 0, priceUsd: 0, volumeH1Usd: 10_000 };
 
 describe("advice for the next sale", () => {
@@ -41,7 +46,7 @@ describe("advice for the next sale", () => {
   });
 
   it("gives the reason that matches the rule, holders first", async () => {
-    const run = { ...(await armed()).run(), volumeAssumed: false, hourlyUsd: new Array<number>(24).fill(10_000) };
+    const run = { ...dueNow((await armed()).run()), volumeAssumed: false, hourlyUsd: new Array<number>(24).fill(10_000) };
     const holder = { shareNowPct: 30, shareThenPct: 34.5, deltaPp: -4.5, sellers: 4, considered: 10, flagged: true };
     expect(adviceFor(run, calm, NOW)).toMatchObject({ action: "continue", cause: "plan" });
     expect(adviceFor(run, { ...calm, holder, priceChange1hPct: -30 }, NOW)).toMatchObject({ action: "pause", cause: "holders" });
@@ -54,13 +59,23 @@ describe("advice for the next sale", () => {
   });
 
   it("says when the share-of-volume check would hold the sale", async () => {
-    const run = { ...(await armed()).run(), volumeAssumed: true };
+    const run = { ...dueNow((await armed()).run()), volumeAssumed: true };
     run.tranches = [{ ...run.tranches[0]!, sizeTokens: 1000 }];
     const busy = adviceFor(run, { ...calm, priceUsd: 0.9 }, NOW)!;
     expect(busy.cause).toBe("plan");
     const quiet = adviceFor(run, { ...calm, priceUsd: 0.9, volumeH1Usd: 2000 }, NOW)!;
     expect(quiet).toMatchObject({ action: "slow", cause: "thinVolume" });
     expect(quiet.reason).toContain("about $900. Only $2,000 traded in the last hour and your limit is 10% of that");
+  });
+
+  it("does not judge a later sale by this hour's volume", async () => {
+    const run = { ...(await armed()).run(), volumeAssumed: false, hourlyUsd: new Array<number>(24).fill(10_000) };
+    run.tranches = [{ ...run.tranches[0]!, sizeTokens: 1000, at: new Date(NOW + 15 * 3_600_000).toISOString() }];
+    const quiet = { ...calm, priceUsd: 0.9, volumeH1Usd: 100 };
+    expect(adviceFor(run, quiet, NOW)).toMatchObject({ action: "continue", cause: "plan" });
+    expect(adviceFor(run, quiet, NOW)!.reason).toContain("looks again when the sale is due");
+    expect(adviceFor(run, quiet, NOW + 15 * 3_600_000)).toMatchObject({ action: "slow", cause: "thinVolume" });
+    expect(adviceFor(run, { ...quiet, priceChange1hPct: -20 }, NOW)!.reason).toContain("Look again before you sign");
   });
 
   it("is null when there is nothing left to sign", async () => {

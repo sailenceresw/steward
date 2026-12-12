@@ -7,7 +7,7 @@ import { DeskButton } from '@/features/desk/ui'
 
 const ADVICE: Record<AdviceView['action'], { label: string; color: string }> = {
   abort: { color: 'text-[#F87171]', label: 'Consider stopping' },
-  continue: { color: 'text-[#34D399]', label: 'Go ahead as planned' },
+  continue: { color: 'text-[#34D399]', label: 'On track' },
   pause: { color: 'text-[#FBBF24]', label: 'Hold for now' },
   slow: { color: 'text-[#FBBF24]', label: 'Consider waiting' },
   speed_up: { color: 'text-[#FBBF24]', label: 'Behind the plan' },

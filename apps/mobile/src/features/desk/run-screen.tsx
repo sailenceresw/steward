@@ -40,11 +40,19 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
     queryFn: () => fetchFills(desk.apiUrl, id),
     queryKey: ['fills', desk.apiUrl, id, signedKey],
   })
-  // A fresh market read with a reason for the next sale. Advice only, so a failed read just shows none.
+  // A tranche can be signed from its planned time. Re-read the clock so the button turns on when it comes.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
+  // A fresh market read with a reason for the next sale, asked again when a sale becomes due.
+  // Advice only, so a failed read just shows none.
+  const dueCount = run.data?.run.tranches.filter((t) => t.status === 'pending' && Date.parse(t.at) <= now).length ?? 0
   const advice = useQuery({
     enabled: run.data?.run.tranches.some((t) => t.status === 'pending') ?? false,
     queryFn: () => fetchAdvice(desk.apiUrl, id),
-    queryKey: ['advice', desk.apiUrl, id, signedKey],
+    queryKey: ['advice', desk.apiUrl, id, signedKey, dueCount],
     refetchInterval: 10 * 60_000,
     retry: false,
     staleTime: 5 * 60_000,
@@ -53,12 +61,6 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
   const [trail, setTrail] = useState<GuardOutcome | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [view, setView] = useState<'run' | 'replay' | 'log'>('run')
-  // A tranche can be signed from its planned time. Re-read the clock so the button turns on when it comes.
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000)
-    return () => clearInterval(timer)
-  }, [])
 
   async function sign(index: number, acknowledgeHolder = false) {
     if (!desk.account) return

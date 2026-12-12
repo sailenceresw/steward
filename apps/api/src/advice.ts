@@ -35,11 +35,13 @@ export function adviceFor(run: RunRecord, row: Pick<ExitRow, "holder" | "priceCh
   const sum = (list: RunRecord["tranches"]) => list.reduce((total, t) => total + t.sizeTokens, 0);
   const open = sum(pending);
   const remaining = sum(run.tranches.filter((t) => t.status !== "signed"));
+  // This hour's volume only matters to a sale that can be signed now. A later sale gets its own hour.
+  const due = Date.parse(next.at) <= nowMs;
   // A flat guess from the 24 hour total says nothing about this hour, so it is not compared.
   const typical = run.volumeAssumed ? null : (run.hourlyUsd[new Date(nowMs).getUTCHours()] ?? null);
   const change = row.priceChange1hPct ?? null;
   const { action, cause } = ruleDecision({
-    lastHourVolumeUsd: row.volumeH1Usd,
+    lastHourVolumeUsd: due ? row.volumeH1Usd : null,
     typicalHourVolumeUsd: typical,
     priceChangeH1Pct: change,
     holderAlarm: !!row.holder?.flagged,
@@ -49,15 +51,15 @@ export function adviceFor(run: RunRecord, row: Pick<ExitRow, "holder" | "priceCh
   });
   const reason: Record<SupervisorCause, string> = {
     holders: `The biggest holders are selling. Their share is down ${Math.abs(row.holder?.deltaPp ?? 0).toFixed(1)} points. Think twice before you sign into that.`,
-    drop: `The price fell ${Math.abs(change ?? 0).toFixed(1)}% in the last hour. Selling now adds to the drop. You can wait and sign later, before the deadline.`,
+    drop: `The price fell ${Math.abs(change ?? 0).toFixed(1)}% in the last hour. ${due ? "Selling now adds to the drop. You can wait and sign later, before the deadline." : "Look again before you sign. You can also sign later than planned, before the deadline."}`,
     thinVolume: `Only ${usd(row.volumeH1Usd ?? 0)} traded in the last hour, against about ${usd(typical ?? 0)} usual for this hour. Your sale would stand out more than planned.`,
     behind: `Some sales were stopped by a check, so ${tokens(remaining - open)} tokens are left that no waiting sale covers. Plan a new exit for them.`,
-    plan: "Nothing in the last hour argues against this sale. Go ahead when it is due.",
+    plan: due ? "Nothing in the last hour argues against this sale." : "Nothing in the last hour argues against this plan. Steward looks again when the sale is due.",
   };
   // The share-of-volume check would hold this sale now. Say so before the user taps and is refused.
   const share = run.mandate.maxParticipationPct;
   const saleUsd = next.sizeTokens * row.priceUsd;
-  if (cause !== "holders" && row.volumeH1Usd !== null && saleUsd > (share / 100) * row.volumeH1Usd) {
+  if (due && cause !== "holders" && row.volumeH1Usd !== null && saleUsd > (share / 100) * row.volumeH1Usd) {
     return {
       trancheIndex: next.index,
       action: "slow",
