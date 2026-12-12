@@ -39,7 +39,7 @@ function Line({ label, children }: { label: string; children: string }) {
 
 function slippageText(mode: 'judge' | 'live', slippageBps: number | null | undefined, ceilingBps: number | undefined): string {
   if (mode === 'judge' || slippageBps === null) return 'None. Devnet signs a memo and swaps nothing, so the fill is on paper.'
-  if (slippageBps === undefined) return 'Not reported by this proxy.'
+  if (slippageBps === undefined) return 'Not reported by this server.'
   return `The Jupiter order asks for ${slippageBps} bps${ceilingBps ? `, under the ${ceilingBps} bps ceiling` : ''}. A fill worse than that fails on chain and nothing is sold.`
 }
 

@@ -33,7 +33,7 @@ export function ExitCostHeadline({ rows, onPlan }: { rows: ExitRow[]; onPlan?: (
       <Line label="Wallet says" value={usd(total.walletSaysUsd)} />
       <Line label="Cash out" value={usd(total.cashOutUsd)} />
       <Line label="Exit cost" tone={total.exitCostUsd > 0 ? 'bad' : 'plain'} value={cost} />
-      <Text className="text-base font-semibold leading-6 text-[#EEF2FA]">Know what you can really sell. Then sell it safely.</Text>
+      <Text className="text-sm leading-5 text-[#8D9BB5]">Know what you can really sell. Then sell it safely.</Text>
       {total.leftOut > 0 ? (
         <Text className="text-xs leading-5 text-[#8D9BB5]">
           {total.leftOut === 1 ? '1 token has' : `${total.leftOut} tokens have`} no Cash out figure, so {total.leftOut === 1 ? 'it is' : 'they are'} left out of these totals.

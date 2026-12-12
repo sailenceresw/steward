@@ -34,10 +34,12 @@ export function price(value: number | null | undefined): string {
   return `$${small(value)}`
 }
 
+/** Basis points as a percent people can read: 270 is "2.7%", 15 is "0.15%". */
 export function bps(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '—'
   if (value >= 100) return `${(value / 100).toFixed(1)}%`
-  return `${Math.round(value)} bps`
+  if (value > 0 && value < 1) return '<0.01%'
+  return `${Number((value / 100).toFixed(2))}%`
 }
 
 /** A Token-2022 transfer tax rate: 500 bps is "5%", 50 bps is "0.5%". */

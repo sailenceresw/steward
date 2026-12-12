@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Text, TextInput, View } from 'react-native'
+import { Pressable, Text, TextInput, View } from 'react-native'
 import { createRun, planExit } from '@/features/desk/api'
 import { bps, tokenAmount, usd, when } from '@/features/desk/format'
 import { rememberAlertWallet, rememberExit } from '@/features/desk/local-store'
@@ -20,6 +20,14 @@ const EXAMPLES = [
   'trailing stop 20%, sell within 2 hours',
 ]
 
+/** How much of what was asked the planned sales do not cover, in tokens. Zero when they cover it, give or take 1%. */
+function uncovered(run: RunView): { tokens: number; coveredPct: number } {
+  const asked = run.row.balanceTokens * run.mandate.sellFraction
+  const planned = run.tranches.reduce((total, tranche) => total + tranche.sizeTokens, 0)
+  if (!(asked > 0) || planned >= asked * 0.99) return { coveredPct: 100, tokens: 0 }
+  return { coveredPct: Math.floor((planned / asked) * 100), tokens: asked - planned }
+}
+
 export function PlanScreen({ mint, rule: startRule, symbol }: { mint: string; rule?: string; symbol?: string }) {
   const desk = useDesk()
   const router = useRouter()
@@ -36,6 +44,8 @@ export function PlanScreen({ mint, rule: startRule, symbol }: { mint: string; ru
     setDraft(null)
     setQuestion(null)
   }
+
+  const short = draft ? uncovered(draft) : null
 
   async function preview() {
     if (!desk.account) return
@@ -108,7 +118,7 @@ export function PlanScreen({ mint, rule: startRule, symbol }: { mint: string; ru
         label={desk.mode === 'judge' ? 'JUDGE MODE · DEVNET · PAPER FILL' : 'MAINNET · JUPITER SWAP'}
         note={desk.mode === 'judge' ? 'The plan uses CoinGecko volume. Signing writes a devnet memo, not a swap. Jupiter has no devnet.' : 'Each tranche becomes a Jupiter swap you sign in the wallet.'}
       />
-      <Text className="text-base leading-6 text-[#8D9BB5]">Say what you want out of {symbol || 'this token'}.</Text>
+      <Text className="text-base leading-6 text-[#8D9BB5]">How do you want to sell {symbol || 'this token'}? Write it in your own words. Nothing is sold until you sign.</Text>
       <TextInput
         className="min-h-24 rounded-2xl bg-[#131C2E] px-4 py-3 text-base text-[#EEF2FA]"
         multiline
@@ -117,19 +127,24 @@ export function PlanScreen({ mint, rule: startRule, symbol }: { mint: string; ru
         placeholderTextColor="#64748B"
         value={rule}
       />
-      <View className="gap-2">
-        {EXAMPLES.map((example) => (
-          <DeskButton key={example} label={example} onPress={() => changeRule(example)} tone="ghost" />
-        ))}
-      </View>
-      <DeskButton disabled={busy || !desk.account} label={busy ? 'Working…' : 'Read the rule'} onPress={preview} />
+      <DeskButton disabled={busy || !desk.account || !rule.trim()} label={busy ? 'Working…' : 'Preview the plan'} onPress={preview} />
       {!desk.account ? <Text className="text-sm text-[#F87171]">Connect a wallet on the Portfolio tab first.</Text> : null}
       {question ? <Text className="text-base text-[#EEF2FA]">{question}</Text> : null}
       {error ? <Text className="text-sm text-[#F87171]">{error}</Text> : null}
+      {!draft ? (
+        <View className="gap-1">
+          <Text className="text-sm text-[#8D9BB5]">Or start from one of these</Text>
+          {EXAMPLES.filter((example) => example !== rule).map((example) => (
+            <Pressable accessibilityRole="button" className="min-h-12 justify-center border-b border-[#1E2A44] py-3" key={example} onPress={() => changeRule(example)}>
+              <Text className="text-base text-[#5B9BFF]">{example}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {draft ? (
         <View className="gap-3">
           <Text className="text-base text-[#EEF2FA]">
-            Sell {(draft.mandate.sellFraction * 100).toFixed(0)}% within {draft.mandate.deadlineHours}h{draft.mandate.trigger ? ' once it fires' : ''}, impact cap {draft.mandate.maxImpactBps} bps, at most {draft.mandate.maxParticipationPct}% of an hour&apos;s volume.
+            Sell {(draft.mandate.sellFraction * 100).toFixed(0)}% within {draft.mandate.deadlineHours}h{draft.mandate.trigger ? ' once it fires' : ''}, at most {bps(draft.mandate.maxImpactBps)} price impact per sale, at most {draft.mandate.maxParticipationPct}% of an hour&apos;s volume.
           </Text>
           {draft.mandate.trigger ? <TriggerChips trigger={draft.mandate.trigger} /> : null}
           {draft.defaultsUsed.length ? <Text className="text-xs text-[#8D9BB5]">Assumed: {draft.defaultsUsed.join(', ')}.</Text> : null}
@@ -149,6 +164,11 @@ export function PlanScreen({ mint, rule: startRule, symbol }: { mint: string; ru
                 </Text>
               </Sourced>
             ))}
+            {short && short.tokens > 0 ? (
+              <Text className="text-sm leading-5 text-[#FBBF24]">
+                These sales cover {short.coveredPct}% of it. The other {tokenAmount(short.tokens)} tokens do not fit in {draft.mandate.deadlineHours}h within your limits. Give it more time to sell more.
+              </Text>
+            ) : null}
             </>
           )}
           <ShareReceipt run={draft} />

@@ -74,7 +74,7 @@ export function WatchCard({ trigger, watch }: { trigger: TriggerView; watch: Wat
       ) : null}
       {state === 'ARMED' ? (
         <Text className="text-sm leading-5 text-[#8D9BB5]">
-          {watch.note ? `${watch.note}. ` : 'Not checked yet. '}The proxy checks every 5 minutes. When it fires, the
+          {watch.note ? `${watch.note}. ` : 'Not checked yet. '}Steward checks every 5 minutes. When it fires, the
           exit is planned from that moment and this phone gets a notification. You still sign each sale.
         </Text>
       ) : null}

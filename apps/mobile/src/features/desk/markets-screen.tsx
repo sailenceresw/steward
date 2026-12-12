@@ -23,12 +23,12 @@ const TABS: [MarketsTab, string][] = [
 const COPY: Record<ListKind, { title: string; note: string; loading: string }> = {
   trending: {
     title: 'Trending on Solana',
-    note: 'CoinGecko on-chain trending pools, one row per token. Tap a row to see what it really sells for. Tap the star to add it to your watchlist.',
+    note: 'Trending on CoinGecko now. Tap a token to see what it really sells for, or the star to follow it.',
     loading: 'Reading trending pools',
   },
   top: {
     title: 'Top Solana tokens',
-    note: 'CoinGecko market cap order for the Solana ecosystem, without SOL, stablecoins, wrapped BTC, staked SOL and tokenized funds. Only coins with a Solana mint, so each one can be planned and sold.',
+    note: 'Largest by CoinGecko market cap. SOL, stablecoins, wrapped and staked coins, and tokenized funds are left out.',
     loading: 'Reading top tokens',
   },
 }

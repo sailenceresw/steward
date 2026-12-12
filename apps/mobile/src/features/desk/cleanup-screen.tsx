@@ -6,6 +6,8 @@ import { Attribution, DeskButton, ModeBanner } from '@/features/desk/ui'
 import { useDesk } from '@/features/desk/use-desk'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 
+const KIND_LABEL: Record<DustRow['kind'], string> = { dust: 'Dust', empty: 'Empty', skip: 'Skipped', valued: 'Has value' }
+
 const RPC = { devnet: 'https://api.devnet.solana.com', mainnet: 'https://api.mainnet-beta.solana.com' }
 
 export function CleanupScreen() {
@@ -25,7 +27,7 @@ export function CleanupScreen() {
       const accounts = await fetchTokenAccounts(url, desk.account.address)
       const mints = [...new Set(accounts.map((account) => parseDustAccount(account.pubkey, account.data, account.program, null, 0)?.mint).filter((mint): mint is string => !!mint))]
       const [prices, decimals, rent165] = await Promise.all([
-        mints.length ? fetchWatch(desk.apiUrl, mints).catch(() => ({ rows: [] as Array<{ mint: string; priceUsd: number | null }> })) : Promise.resolve({ rows: [] as Array<{ mint: string; priceUsd: number | null }> }),
+        mints.length ? fetchWatch(desk.apiUrl, mints).catch(() => ({ rows: [] as { mint: string; priceUsd: number | null }[] })) : Promise.resolve({ rows: [] as { mint: string; priceUsd: number | null }[] }),
         fetchMintDecimals(url, mints),
         fetchTokenAccountRent(url),
       ])
@@ -38,7 +40,7 @@ export function CleanupScreen() {
         .filter((row): row is DustRow => !!row)
       setRows(next)
       setPicked({})
-      if (!next.length) setNote('No token accounts on this cluster.')
+      if (!next.length) setNote('No token accounts in this wallet.')
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'Could not read accounts')
     } finally {
@@ -94,7 +96,7 @@ export function CleanupScreen() {
       {desk.cluster === 'devnet' ? <DeskButton disabled={busy || !desk.account} label="Create one demo dust account" onPress={() => void demo()} tone="ghost" /> : null}
       {rows.map((row) => (
         <View key={row.address} className="gap-1 rounded-2xl bg-[#131C2E] px-4 py-3">
-          <Text className="text-base font-bold text-[#EEF2FA]">{row.kind} · {row.program === 'token-2022' ? 'Token-2022' : 'SPL'}</Text>
+          <Text className="text-base font-bold text-[#EEF2FA]">{KIND_LABEL[row.kind]} · {row.program === 'token-2022' ? 'Token-2022' : 'SPL'}</Text>
           <Text className="text-sm leading-5 text-[#8D9BB5]">{row.reason} Rent about {row.rentSol.toFixed(4)} SOL.</Text>
           {row.kind === 'skip' ? null : (
             <DeskButton label={picked[row.address] ? 'Selected' : 'Select'} onPress={() => setPicked((current) => ({ ...current, [row.address]: !current[row.address] }))} tone="onDark" />
@@ -104,8 +106,12 @@ export function CleanupScreen() {
       {needsConfirm ? (
         <DeskButton label={confirmValue ? 'Confirmed: burn accounts above the dust line' : 'Tap to confirm burning value'} onPress={() => setConfirmValue((value) => !value)} tone="ghost" />
       ) : null}
-      <Text className="text-sm text-[#EEF2FA]">Selected rent about {rent.toFixed(4)} SOL.</Text>
-      <DeskButton disabled={busy || !selected.length} label="Burn and close selected" onPress={() => void closeSelected()} />
+      {rows.length ? (
+        <>
+          <Text className="text-sm text-[#EEF2FA]">You get back about {rent.toFixed(4)} SOL of rent.</Text>
+          <DeskButton disabled={busy || !selected.length} label="Burn and close selected" onPress={() => void closeSelected()} />
+        </>
+      ) : null}
       {note ? <Text className="text-sm leading-5 text-[#EEF2FA]">{note}</Text> : null}
       <Attribution />
     </ShellUiPage>

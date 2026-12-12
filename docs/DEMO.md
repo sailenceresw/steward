@@ -14,7 +14,7 @@ Before recording: open the app once so the free Render instance is awake, arm on
 
 1:00 **Where it comes from.** Under the headline, the Exit cost splits by cause: price impact, transfer tax, no route, held by guards. Tap **Price impact** to show only the tokens behind it. Scroll to a row: its risk chips, and **Plan exit** on the row whose Exit cost is over 0.5%.
 
-1:20 **Plan exit.** Keep "sell all within 2 hours, never lose more than 2% to impact" and tap **Read the rule**. The plan comes back as tranches on the hour, each under the impact cap and 10% of the hour's volume, and names what does not fit before the deadline. Tap **Arm this exit**. The run screen leads with the next sale and "Steward will buzz you then."
+1:20 **Plan exit.** Keep "sell all within 2 hours, never lose more than 2% to impact" and tap **Preview the plan**. The plan comes back as tranches on the hour, each under the impact cap and 10% of the hour's volume, and names what does not fit before the deadline. Tap **Arm this exit**. The run screen leads with the next sale and "Steward will buzz you then."
 
 1:45 **The buzz.** The phone buzzes when the tranche is due. Show the notification and its **Sign exit** action.
 
