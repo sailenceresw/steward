@@ -42,7 +42,8 @@ function setup() {
   };
   const arm = async (rule: string) => (await call("/v1/runs", { wallet, mint: MINT, rule, mode: "judge", cluster: "devnet", holdings: [{ symbol: "FRESH", mint: MINT }] })).body.run;
   const run = (id: string) => store.read().runs.find((r) => r.id === id)!;
-  return { app, store, market, call, arm, run, reads: () => poolReads, advance: (ms: number) => (clock += ms) };
+  const alerts = (kind: string) => store.read().alerts.filter((a) => a.kind === kind).length;
+  return { app, store, market, call, arm, run, alerts, reads: () => poolReads, advance: (ms: number) => (clock += ms) };
 }
 
 describe("checks read the market again", () => {
@@ -66,6 +67,40 @@ describe("checks read the market again", () => {
     s.market.h1 = 60_000;
     s.advance(10 * 60_000);
     expect((await s.call(`/v1/runs/${id}/tranches/0/check`, {})).body.outcome.pass).toBe(true);
+  });
+
+  it("keeps a sale waiting through a quiet hour and drops the reason when it would pass", async () => {
+    const s = setup();
+    const { id } = await s.arm("sell all within 6 hours");
+    const path = `/v1/runs/${id}/tranches/0/check`;
+    s.market.h1 = 1_000;
+    s.advance(10 * 60_000);
+    expect((await s.call(path, {})).body.outcome).toMatchObject({ pass: false, guard: "participationCap" });
+    // Held, not over: it can be signed later, and the timer keeps checking it.
+    expect(s.run(id).tranches[0]).toMatchObject({ status: "pending", blockReason: expect.stringContaining("last hour volume $1,000") });
+    s.market.h1 = 2_000;
+    s.advance(21 * 60_000);
+    await s.app.tick();
+    expect(s.run(id).tranches[0]!.blockReason).toContain("last hour volume $2,000");
+    expect(s.alerts("blocked")).toBe(1);
+    s.market.h1 = 60_000;
+    s.advance(21 * 60_000);
+    await s.app.tick();
+    expect(s.run(id).tranches[0]!.status).toBe("pending");
+    expect(s.run(id).tranches[0]!.blockReason).toBeUndefined();
+    expect(s.alerts("due")).toBe(1);
+  });
+
+  it("announces one quiet spell once, though its figures change", async () => {
+    const s = setup();
+    await s.arm("sell all within 6 hours");
+    for (const h1 of [1_000, 1_500, 2_000]) {
+      s.market.h1 = h1;
+      s.advance(21 * 60_000);
+      await s.app.tick();
+    }
+    expect(s.alerts("blocked")).toBe(1);
+    expect(s.store.read().alerts[0]!.title).toContain("waits for a busier hour");
   });
 
   it("records a paper fill at the price of the check and leaves the plan's figures alone", async () => {
