@@ -56,6 +56,8 @@ const result = {
     notRun: data.summary.notRun,
     tested: rows.length,
   },
+  // The run goes from the largest market cap down, so this is how far it has reached.
+  smallestCapUsd: rows.reduce((min, r) => (r.marketCapUsd > 0 && r.marketCapUsd < min ? r.marketCapUsd : min), Infinity),
   skippedByReason: Object.entries(reasons).sort((a, b) => b[1] - a[1]),
   overall: {
     ...stats(rows),
