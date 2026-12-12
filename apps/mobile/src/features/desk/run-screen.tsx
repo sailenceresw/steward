@@ -81,9 +81,7 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
         sign: checked.sign,
         signAndSendTransactions: desk.signAndSendTransactions,
       })
-      await recordTranche(desk.apiUrl, id, index, signature)
-      // History lists what this phone signed. Only Sell in chunks wrote to it, so a
-      // planned tranche that finalized on devnet still showed "Nothing signed yet".
+      // Written before the server is told: the signature is real even if the server has lost the exit.
       const planned = run.data?.run
       const tranche = planned?.tranches.find((item) => item.index === index)
       pushHistory({
@@ -100,6 +98,7 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
         tokens: tranche?.sizeTokens ?? 0,
         usd: tranche?.paperFillUsd ?? tranche?.expectedOutUsd ?? null,
       })
+      await recordTranche(desk.apiUrl, id, index, signature)
       setNote(checked.sign.kind === 'devnet-memo' ? `Paper fill recorded. Devnet signature ${ellipsify(signature, 8)}.` : `Swap submitted. ${ellipsify(signature, 8)}.`)
       setTrail(null)
       await client.invalidateQueries({ queryKey: ['run', desk.apiUrl, id] })

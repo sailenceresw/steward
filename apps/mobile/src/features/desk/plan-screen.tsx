@@ -80,7 +80,7 @@ export function PlanScreen({ mint, rule: startRule, symbol }: { mint: string; ru
       // An armed run has no tranches yet. The alert check reads this wallet's alerts for when it fires.
       rememberAlertWallet(desk.account.address)
       // The server can lose an exit when it restarts. This is enough to plan it again.
-      rememberExit({ id: result.run.id, mint, rule, symbol: result.run.row.symbol })
+      rememberExit({ at: new Date().toISOString(), id: result.run.id, mint, paper: result.run.mode === 'judge', rule, symbol: result.run.row.symbol })
       // Every armed plan buzzes, with or without a trigger. This also creates the Exit tranches channel,
       // which Android needs before a scheduled tranche can make a sound.
       await ensureNotificationPermission().catch(() => false)

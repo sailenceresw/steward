@@ -121,15 +121,19 @@ export function readApiUrl(): string {
   return (prefs.getString('apiUrl') || defaultApiUrl()).replace(/\/$/, '')
 }
 
-/** An exit armed on this phone, kept so it can be planned again if the server loses it. */
-export type ArmedExit = { id: string; mint: string; symbol: string; rule: string }
+/** An exit armed on this phone. History lists it, and it can be planned again if the server loses it. */
+export type ArmedExit = { id: string; mint: string; symbol: string; rule: string; at: string; paper: boolean }
 
 export function rememberExit(exit: ArmedExit) {
-  writeJson('exits', [exit, ...readJson<ArmedExit[]>('exits', []).filter((item) => item.id !== exit.id)].slice(0, 20))
+  writeJson('exits', [exit, ...readExits().filter((item) => item.id !== exit.id)].slice(0, 20))
+}
+
+export function readExits(): ArmedExit[] {
+  return readJson('exits', [])
 }
 
 export function readExit(id: string): ArmedExit | null {
-  return readJson<ArmedExit[]>('exits', []).find((item) => item.id === id) ?? null
+  return readExits().find((item) => item.id === id) ?? null
 }
 
 /** The wallet last used for an exit, so the background check can read its alerts without the wallet app. */
