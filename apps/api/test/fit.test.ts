@@ -172,6 +172,8 @@ describe("signing the part that fits", () => {
       ({ deadline: at(deadline), tranches: [{ index: 0, at: at(0), status: "pending" }, ...others.map((m, i) => ({ index: i + 1, at: at(m), status: "pending" }))] }) as unknown as RunRecord;
     const now = Date.parse(START) + 5 * MIN;
     expect(slotForRest(run(300, []), 0, now)).toBe(at(65));
+    // The hour before a later sale is free, even when this one was signed five minutes late.
+    expect(slotForRest(run(300, [120]), 0, now)).toBe(at(65));
     // Another sale waits at 60, so the rest goes an hour after it.
     expect(slotForRest(run(300, [60]), 0, now)).toBe(at(120));
     expect(slotForRest(run(98, [60]), 0, now)).toBeNull();

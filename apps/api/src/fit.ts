@@ -45,14 +45,15 @@ export function partThatFits(
 }
 
 /**
- * When the rest of a part-signed sale can go: at least an hour after this one and an hour from every other sale
- * that waits, so two sales never share an hour's volume. Null when that is past the deadline.
+ * When the rest of a part-signed sale can go: a full hour after this one, so it gets a new hour's volume, and
+ * clear of the other sales that wait. Planned sales sit an hour apart, so half an hour keeps a free hour usable
+ * when this one was signed a few minutes late. Null when that is past the deadline.
  */
 export function slotForRest(run: RunRecord, index: number, nowMs: number): string | null {
   const others = run.tranches.filter((t) => t.index !== index && t.status === "pending").map((t) => Math.max(Date.parse(t.at), nowMs));
   const free = [nowMs, ...others]
     .map((t) => t + HOUR)
     .sort((a, b) => a - b)
-    .find((at) => others.every((o) => Math.abs(o - at) >= HOUR));
+    .find((at) => others.every((o) => Math.abs(o - at) >= HOUR / 2));
   return free !== undefined && free < Date.parse(run.deadline) ? new Date(free).toISOString() : null;
 }
