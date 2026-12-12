@@ -22,7 +22,7 @@ Five tabs: Portfolio, Markets, Watchlist, Alerts and History, with Settings behi
 4. **Sign**: the eight checks run first, then Mobile Wallet Adapter asks the wallet to sign. On devnet the wallet signs a memo and the fill is paper; on mainnet it signs a Jupiter swap.
 5. **The run screen**: the next sale, each fill against the market, a Replay of the run and a Desk log of every check.
 
-Seeker features: Mobile Wallet Adapter for every connect and signature (on a Seeker the wallet keeps its keys in Seed Vault), the Seeker Genesis Token perk, the wallet's `.skr` name, local notifications on the minute when Android allows exact alarms, and a camera QR scan. Settings has a plain-words How it works screen and the backtest result.
+Seeker features: Mobile Wallet Adapter for every connect and signature (on a Seeker the wallet keeps its keys in Seed Vault), the Seeker Genesis Token perk, the wallet's `.skr` name, local notifications on the minute when Android allows exact alarms, and a camera QR scan. Markets has a Backtest tab with every token we replayed, and Settings has a plain-words How it works screen.
 
 ## The problem
 
@@ -41,6 +41,8 @@ The same desk runs behind the phone and the web dashboard.
 ## The result
 
 Across the 14 tokens, Steward came out ahead of Naive DCA in 6, Naive DCA in 4, and 4 landed within 1%. In the five pools where the plan sold the whole bag, the two landed between Naive DCA 2.0% ahead and Steward 0.3% ahead. All six Steward wins came from tokens its caps held back while the price ended higher. The README shows the table row by row.
+
+We then ran the same test on 2,018 Solana tokens, every one above about $13,500 in market cap that CoinGecko lists with trading volume, a pool and 7 days of history. One swap lost more than half of the $10,000 in 629 of them. The phone shows every one under Markets, Backtest.
 
 Steward doesn't promise a better price. It stops you selling into a pool that can't take the size, and tells you so before you try.
 
