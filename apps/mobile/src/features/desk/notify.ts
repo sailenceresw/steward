@@ -55,16 +55,21 @@ export async function allowExactAlarms(): Promise<boolean> {
   }
 }
 
+/** Cancels the buzzes still scheduled for a run. */
+export async function cancelRunBuzzes(runId: string) {
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync()
+  for (const item of scheduled) {
+    const data = item.content.data as { runId?: string } | undefined
+    if (data?.runId === runId) await Notifications.cancelScheduledNotificationAsync(item.identifier)
+  }
+}
+
 /**
  * Schedules a run's pending tranche buzzes again, for example after exact alarms were allowed: alarms
  * set before keep the old, inexact timing. Removes this run's earlier tranche buzzes first.
  */
 export async function rescheduleRun(run: { id: string; mode: 'judge' | 'live'; row: { symbol: string }; tranches: { index: number; at: string; status: string }[] }) {
-  const scheduled = await Notifications.getAllScheduledNotificationsAsync()
-  for (const item of scheduled) {
-    const data = item.content.data as { runId?: string } | undefined
-    if (data?.runId === run.id) await Notifications.cancelScheduledNotificationAsync(item.identifier)
-  }
+  await cancelRunBuzzes(run.id)
   for (const tranche of run.tranches) {
     if (tranche.status !== 'pending' || Date.parse(tranche.at) <= Date.now()) continue
     await scheduleTrancheNotification(

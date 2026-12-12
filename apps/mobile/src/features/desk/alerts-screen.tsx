@@ -73,7 +73,6 @@ export function AlertsScreen() {
   return (
     <ShellUiPage contentContainerClassName="pb-8">
       <View className="gap-2">
-        <Text className="text-3xl font-bold text-[#EEF2FA]">Alerts</Text>
         <Text className="text-base leading-6 text-[#8D9BB5]">Steward buzzes when a tranche is due to sign, when a check blocks one, and when a price or pool rule below is hit. A due alert has a Sign exit action: one tap opens that tranche and asks the wallet to sign.</Text>
       </View>
       <ModeBanner label="HOW ALERTS ARRIVE" note="Each tranche buzz is scheduled on this phone when you arm the plan, so it arrives on time even if the server is asleep. The server checks for due or blocked tranches every 30 seconds. Price and pool rules run on this phone about every 15 minutes, or a little later if Android delays it. A draining pool is explained in the notification, and again here." />

@@ -128,7 +128,6 @@ export function BacktestView({ onOpen }: { onOpen: (mint: string) => void }) {
   return (
     <View className="gap-4">
       <View className="gap-2">
-        <Text className="text-2xl font-bold text-[#EEF2FA]">Backtest</Text>
         <Text className="text-sm leading-5 text-[#8D9BB5]">
           A {usd0(params.positionUsd)} exit replayed from {params.startDaysAgo} days ago on {count(counts.tested)} Solana
           tokens{counts.notRun > 0 ? `, every one above about ${usd0(capReached)} in market cap that CoinGecko lists with` : ', every one CoinGecko lists with'}{' '}
