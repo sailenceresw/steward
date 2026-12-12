@@ -31,9 +31,9 @@ Before recording:
 
 ## 4. Where it comes from (1:00 to 1:20)
 
-**Screen:** the breakdown under the headline. Tap Price impact. Scroll to a row with risk chips and its Plan exit button.
+**Screen:** the breakdown under the headline. Tap Price impact. Scroll to a row with risk chips. Then Markets, Backtest.
 
-**Say:** "Steward splits the Exit cost by cause, so you see which tokens are expensive to leave and why. Each row shows its risk: mint authority, freeze authority, honeypot."
+**Say:** "Steward splits it by cause and shows each token's risk. We replayed a ten thousand dollar exit on 3,075 Solana tokens. In one swap, half of them lost more than half the money."
 
 ## 5. Plan the exit (1:20 to 1:45)
 

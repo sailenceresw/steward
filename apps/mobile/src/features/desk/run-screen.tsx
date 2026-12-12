@@ -166,17 +166,22 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
             label={data.label}
             note={
               data.mode === 'judge'
-                ? `Devnet signs a memo, not a swap. The fill stays paper. ${data.rule}`
-                : `Mainnet signs the Jupiter swap. ${data.rule}`
+                ? 'Devnet signs a memo, not a swap. The fill stays paper.'
+                : 'Mainnet signs the Jupiter swap.'
             }
           />
-          <Text className="text-2xl font-bold text-[#EEF2FA]">{data.row.symbol}</Text>
-          <Sourced label="Cash out when planned" source={data.row.sources?.cashOut}>
+          <View className="gap-1">
+            <Text className="text-2xl font-bold text-[#EEF2FA]">{data.row.symbol}</Text>
+            <Text className="text-base leading-6 text-[#EEF2FA]">“{data.rule}”</Text>
+            <Sourced label="Cash out when planned" source={data.row.sources?.cashOut}>
+              <Text className="text-sm leading-5 text-[#8D9BB5]">
+                Wallet says {usd(data.row.quotedUsd)} · cash out {usd(data.row.realisableUsd)}
+              </Text>
+            </Sourced>
             <Text className="text-sm leading-5 text-[#8D9BB5]">
-              Wallet says {usd(data.row.quotedUsd)} · cash out {usd(data.row.realisableUsd)}.{' '}
-              {data.watch && !data.watch.firedAt ? 'Watch ends' : 'Deadline'} {when(data.deadline)}.
+              {data.watch && !data.watch.firedAt ? 'Watch ends' : 'Deadline'} {when(data.deadline)}
             </Text>
-          </Sourced>
+          </View>
           {view === 'run' && fills.data ? <FillAverage averageBps={fills.data.averageBps} scored={fills.data.scored} total={fills.data.fills.length} /> : null}
           {view === 'run' ? <NextSaleCard advice={advice.data?.advice} now={now} run={data} /> : null}
           {view === 'run' ? <ShareReceipt armed run={data} /> : null}

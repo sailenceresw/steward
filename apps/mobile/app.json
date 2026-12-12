@@ -11,7 +11,7 @@
       "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
       "package": "com.steward.app",
       "predictiveBackGestureEnabled": false,
-      "versionCode": 4
+      "versionCode": 5
     },
     "experiments": {
       "reactCompiler": true,
@@ -19,7 +19,7 @@
     },
     "icon": "./assets/images/icon.png",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/images/icon.png"
     },
     "name": "Steward",
     "orientation": "portrait",
@@ -56,14 +56,15 @@
       [
         "expo-notifications",
         {
-          "color": "#E8A54B"
+          "color": "#2563EB",
+          "icon": "./assets/images/notification-icon.png"
         }
       ]
     ],
     "scheme": "steward",
     "slug": "steward",
     "userInterfaceStyle": "dark",
-    "version": "0.1.6",
+    "version": "0.1.7",
     "web": {
       "favicon": "./assets/images/favicon.png",
       "output": "static"

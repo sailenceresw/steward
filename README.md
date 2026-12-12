@@ -5,7 +5,7 @@ Know what you can really sell. Then sell it safely.
 
 Steward is the exit desk for Solana long-tail tokens. It shows your Exit cost, plans the exit in safe tranches, and buzzes your phone when each one is due to sign. For each token in a wallet it puts what the wallet says next to what one swap would really cash out, how many days a clean exit takes, and whether the biggest holders are already selling. Each tranche runs through eight checks, your wallet signs every sale, and every fill is scored against the market price in the same minute.
 
-**Seeker APK:** [v0.1.6 arm64 release](https://github.com/sailenceresw/steward/releases/tag/v0.1.6) · [download app-release.apk](https://github.com/sailenceresw/steward/releases/download/v0.1.6/app-release.apk) (53 MB, arm64-v8a, debug-signed so a judge can install it). Devnet signs a memo per sale. Mainnet signs a Jupiter swap. The phone needs this API running, with `COINGECKO_API_KEY` set on the server.
+**Seeker APK:** [latest arm64 release](https://github.com/sailenceresw/steward/releases/latest) · [download app-release.apk](https://github.com/sailenceresw/steward/releases/latest/download/app-release.apk) (53 MB, arm64-v8a, debug-signed so a judge can install it). Devnet signs a memo per sale. Mainnet signs a Jupiter swap. The phone needs this API running, with `COINGECKO_API_KEY` set on the server.
 
 - **Demo video:** <link coming>
 - Built for the Seeker Mobile Apps track of the Long Tail hackathon (Coingecko x Superteam), from 2 December 2026. Submission text: [docs/SUBMISSION.md](docs/SUBMISSION.md) · video script: [docs/DEMO.md](docs/DEMO.md) · full phone guide: [docs/SEEKER.md](docs/SEEKER.md)
@@ -32,7 +32,7 @@ Tested on a Redmi Note 10 Pro, a standard Android phone. Seeker testing comes as
   <img src="docs/screenshots/seeker-desk-log.png" width="240" alt="Desk log: the rule, the mandate, the plan and each tranche" />
 </p>
 <p>
-  <img src="docs/screenshots/seeker-backtest.png" width="240" alt="Markets, Backtest: 629 of 2,018 tokens lost more than half of $10,000 in one swap" />
+  <img src="docs/screenshots/seeker-backtest.png" width="240" alt="Markets, Backtest: 1,564 of 3,075 tokens lost more than half of $10,000 in one swap" />
   <img src="docs/screenshots/seeker-notification.png" width="480" alt="The buzz: Bonk tranche 1 is due, with a Sign exit action" />
 </p>
 
@@ -47,7 +47,9 @@ Tested on a Redmi Note 10 Pro, a standard Android phone. Seeker testing comes as
 
 ## Backtest
 
-**One swap on 2,018 tokens.** Selling $10,000 in one swap lost more than half of it in 629 of 2,018 Solana tokens: every one above about $13,500 in market cap that CoinGecko lists with trading volume, a pool and 7 days of history. 1,401 tokens that are smaller, or have no market cap on CoinGecko, are not tested yet. The median Exit cost of one swap is 36.9%, from 43.4% under $1M in market cap to 0.1% above $50M. The plan's median Exit cost is 0.01%, but only on what it sold. Within 72 hours it sold a median 100% of the bag above $50M, 23% at $5M to $20M and 0% under $1M, because it holds the rest rather than sell into a pool that cannot take it. Against equal hourly slices, with unsold tokens counted at the last price, the plan was ahead in 1,219, the slices in 414, and 385 were within 1%. The phone shows every token under Markets, Backtest. (Estimates from `apps/web/data/results-all.json`, 12 December 2026.)
+**One swap on 3,075 tokens.** Selling $10,000 in one swap lost more than half of it in 1,564 of 3,075 Solana tokens (51%). That is every Solana token CoinGecko lists with trading volume in the last day, a pool, 7 days of history and a Jupiter route. In 1,393 of the 1,564, Jupiter quoted the full size; the rest are estimated past its largest quote. The median Exit cost of one swap is 50.7%, from 57.2% under $1M in market cap to 0.1% above $50M.
+
+**The plan on the same tokens.** It never paid more than 1.8% on what it sold. Within 72 hours it sold the whole bag for 159 tokens. For the other 2,916 it still held some or most of the bag, because the pool could not take more under the 2% impact cap and 10% of each hour's volume. You keep those tokens and their risk. Against equal hourly slices, with unsold tokens counted at the last price, the plan was ahead in 1,807, the slices in 706, and 562 were within 1%. The phone shows every token under Markets, Backtest. (Estimates from `apps/web/data/results-all.json`, 12 December 2026.)
 
 Every row is in [results-all.csv](apps/web/data/results-all.csv). Steward does not promise a better price. It stops you selling into a pool that cannot take the size, and tells you so before you try.
 

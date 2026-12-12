@@ -26,8 +26,8 @@ export function BacktestCard() {
       </View>
       <Card.Description className="leading-relaxed">
         Selling a {usd0(params.positionUsd)} bag in one swap would have lost more than half in {count(overall.crushed)} of
-        the {count(overall.tested)} Solana tokens we replayed. Median Exit cost: one swap {overall.medianOneSwapPct}%, the
-        plan {overall.medianPlanPct}% on what it sold.
+        the {count(overall.tested)} Solana tokens we replayed. The plan never paid more than {overall.maxPlanPct}% on what
+        it sold, and sold the whole bag in {count(overall.soldAll)}.
       </Card.Description>
       <DeskButton label="Open the backtest" onPress={() => router.push({ pathname: '/markets', params: { view: 'backtest' } })} tone="ghost" />
     </Card>
