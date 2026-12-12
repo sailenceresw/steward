@@ -193,6 +193,25 @@ describe("a signed sale is always recorded", () => {
     expect(s.run(id).tranches[0]!.status).toBe("signed");
   });
 
+  it("answers a repeated record the same way, without selling or logging it twice", async () => {
+    const s = setup();
+    const { id } = await s.arm("sell all within 12 hours, floor at $0.40");
+    await s.call(`/v1/runs/${id}/tranches/0/check`, {});
+    const sig = signature();
+    expect((await s.call(`/v1/runs/${id}/tranches/0/record`, { signature: sig })).status).toBe(200);
+    const total = s.total(id);
+    const events = s.run(id).events?.length;
+    // The market now fails the checks, which no longer matter for a sale that is already recorded.
+    const market = s.run(id);
+    market.row.priceUsd = 0.1;
+    if (market.market) market.market.row.priceUsd = 0.1;
+    const again = await s.call(`/v1/runs/${id}/tranches/0/record`, { signature: sig });
+    expect(again.status).toBe(200);
+    expect(again.body.recorded).toBe(true);
+    expect(s.total(id)).toBe(total);
+    expect(s.run(id).events?.length).toBe(events);
+  });
+
   it("still refuses a record when the last check failed", async () => {
     const s = setup();
     const { id } = await s.arm("sell all within 12 hours, floor at $0.40");

@@ -904,6 +904,10 @@ export function createApp(deps: AppDeps) {
         }
         const signature = String(body.signature ?? "");
         if (!/^[1-9A-HJ-NP-Za-km-z]{32,128}$/.test(signature)) return fail(400, "Missing devnet or mainnet signature");
+        // The phone asks again when the first answer was lost on the way. That sale is already in the log.
+        if (planned.status === "signed" && planned.signature === signature) {
+          return json({ attribution: ATTRIBUTION, outcome: { pass: true, trail: [] }, recorded: true, rest: null, run: publicRun(stored) });
+        }
         // The wallet signed the sale that passed its checks. It is recorded as that sale even if the market moved since:
         // refusing would leave a sale that happened as pending, and it could be signed again.
         const passed = planned.status === "signed" ? null : (planned.cleared ?? null);

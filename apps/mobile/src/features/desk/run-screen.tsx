@@ -1,14 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
-import { ApiError, checkTranche, fetchAdvice, fetchFills, fetchRun, recordTranche } from '@/features/desk/api'
+import { ApiError, checkTranche, fetchAdvice, fetchFills, fetchRun } from '@/features/desk/api'
 import { DeskLog } from '@/features/desk/desk-log'
 import { FillAverage, FillScoreRow } from '@/features/desk/fill-score'
 import { bps, tokenAmount, usd, when } from '@/features/desk/format'
-import { pushHistory } from '@/features/desk/local-store'
+import { readSignedSales, saveSignedSale, type SignedSale } from '@/features/desk/local-store'
 import { LostExit } from '@/features/desk/lost-exit'
 import { rescheduleRun, scheduleTrancheNotification } from '@/features/desk/notify'
 import { ReplayPanel } from '@/features/desk/replay-view'
+import { settleSale } from '@/features/desk/settle-sale'
 import { signTranche } from '@/features/desk/sign-tranche'
 import { FitButton, NextSaleCard } from '@/features/desk/next-sale-card'
 import { ShareReceipt } from '@/features/desk/share-card'
@@ -16,7 +17,7 @@ import { Sourced } from '@/features/desk/source-sheet'
 import { Attribution, DeskButton, GuardList, ModeBanner } from '@/features/desk/ui'
 import { WatchCard } from '@/features/desk/trigger-view'
 import { useDesk } from '@/features/desk/use-desk'
-import type { FitView, GuardOutcome, RestView } from '@/features/desk/types'
+import type { FitView, GuardOutcome, RestView, RunView } from '@/features/desk/types'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 
@@ -24,6 +25,12 @@ function restText(rest: RestView | null | undefined, symbol: string): string {
   if (!rest) return ''
   const size = `The other ${tokenAmount(rest.sizeTokens)} ${symbol}`
   return rest.at ? ` ${size} can be signed from ${when(rest.at)}. Steward will buzz you then.` : ` ${size} did not fit before the deadline and stays in your wallet.`
+}
+
+/** The exit as the next sale card should see it: a sale signed on this phone is not the next one to sign. */
+function settledView(run: RunView, unsettled: SignedSale[]): RunView {
+  if (!unsettled.length) return run
+  return { ...run, tranches: run.tranches.map((tranche) => (unsettled.some((sale) => sale.index === tranche.index) ? { ...tranche, status: 'signed' as const } : tranche)) }
 }
 
 export function RunScreen({ id, autosign = false, tranche: wanted }: { id: string; autosign?: boolean; tranche?: number }) {
@@ -69,11 +76,58 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
   const [offer, setOffer] = useState<{ fit: FitView; index: number } | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [view, setView] = useState<'run' | 'replay' | 'log'>('run')
+  /** Sales signed on this phone that the server does not have yet. They cannot be signed again until settled. */
+  const [unsettled, setUnsettled] = useState<SignedSale[]>(() => readSignedSales(id))
+
+  /** Confirms a signed sale, records it, and says plainly where it stands. */
+  async function settle(sale: SignedSale) {
+    const short = ellipsify(sale.entry.signature, 8)
+    const result = await settleSale(sale, { apiUrl: desk.apiUrl, cluster: desk.cluster, rpc: desk.client.rpc })
+    if (result.state === 'recorded') {
+      const { rest, run: saved } = result.saved
+      const done = sale.entry.paper ? `Paper fill recorded. Devnet signature ${short}.` : `Swap confirmed and recorded. ${short}.`
+      setNote(`${done}${restText(rest, saved.row.symbol)}`)
+      setTrail(null)
+      setOffer(null)
+      // The rest of a part sale is a new sale with its own time, so the phone needs a buzz for it.
+      await rescheduleRun(saved).catch(() => undefined)
+      client.setQueryData<Awaited<ReturnType<typeof fetchRun>>>(['run', desk.apiUrl, id], (old) => (old ? { ...old, run: saved } : old))
+    } else if (result.state === 'unsold') {
+      setNote(`${result.verdict === 'failed' ? 'Solana rejected the swap' : 'The swap never reached Solana'}, so nothing was sold. ${short}. You can sign it again.`)
+    } else if (result.state === 'unconfirmed') {
+      setNote(`You signed this sale. Solana has not confirmed it yet. ${short}. Steward will not ask for it again until that is settled.`)
+    } else if (result.state === 'unrecorded') {
+      setNote(`You signed this sale and it went through. Steward's server has not recorded it yet. ${short}. It is saved on this phone.`)
+    }
+    setUnsettled(readSignedSales(id))
+    await client.invalidateQueries({ queryKey: ['run', desk.apiUrl, id] })
+  }
+
+  async function settleAgain(sale: SignedSale) {
+    setBusyIndex(sale.index)
+    try {
+      await settle(sale)
+    } finally {
+      setBusyIndex(null)
+    }
+  }
+
+  // A sale signed before the app was closed or the connection dropped is finished when the exit is opened again.
+  const resumed = useRef<string | null>(null)
+  useEffect(() => {
+    if (resumed.current === id) return
+    resumed.current = id
+    void Promise.resolve().then(async () => {
+      setUnsettled(readSignedSales(id))
+      for (const sale of readSignedSales(id)) await settleAgain(sale)
+    })
+  })
 
   async function sign(index: number, acknowledgeHolder = false, part?: FitView) {
-    if (!desk.account) return
+    if (!desk.account || readSignedSales(id).some((sale) => sale.index === index)) return
     setBusyIndex(index)
     setNote(null)
+    let opened = false
     try {
       const checked = await checkTranche(desk.apiUrl, id, index, acknowledgeHolder, part?.sizeTokens)
       setTrail(checked.outcome)
@@ -96,6 +150,7 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
         setNote('Guards passed but there is nothing to sign.')
         return
       }
+      opened = true
       const signature = await signTranche({
         client: desk.client,
         getTransactionSigner: desk.getTransactionSigner,
@@ -103,30 +158,36 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
         sign: checked.sign,
         signAndSendTransactions: desk.signAndSendTransactions,
       })
-      // Written before the server is told: the signature is real even if the server has lost the exit.
+      // Saved before anything else: from here the sale is signed, whatever the network or the server does next.
+      opened = false
       const planned = run.data?.run
       const tranche = planned?.tranches.find((item) => item.index === index)
-      pushHistory({
-        at: new Date().toISOString(),
-        chunkIndex: index,
-        chunks: planned?.tranches.length ?? null,
-        gainGbp: null,
-        id: signature,
-        mint: planned?.row.mint ?? '',
-        paper: checked.sign.kind === 'devnet-memo',
-        savedUsd: null,
-        signature,
-        symbol: planned?.row.symbol ?? 'TOKEN',
-        tokens: part?.sizeTokens ?? tranche?.sizeTokens ?? 0,
-        usd: part?.usd ?? tranche?.paperFillUsd ?? tranche?.expectedOutUsd ?? null,
-      })
-      const saved = await recordTranche(desk.apiUrl, id, index, signature)
-      const done = checked.sign.kind === 'devnet-memo' ? `Paper fill recorded. Devnet signature ${ellipsify(signature, 8)}.` : `Swap submitted. ${ellipsify(signature, 8)}.`
-      setNote(`${done}${restText(saved.rest, saved.run.row.symbol)}`)
-      // The rest is a new sale with its own time, so the phone needs a buzz for it.
-      if (saved.rest?.at) await rescheduleRun(saved.run).catch(() => undefined)
-      setTrail(null)
-      await client.invalidateQueries({ queryKey: ['run', desk.apiUrl, id] })
+      const paper = checked.sign.kind === 'devnet-memo'
+      const quoted = checked.sign.kind === 'jupiter-swap' ? checked.sign.outUsd : null
+      const sale: SignedSale = {
+        entry: {
+          at: new Date().toISOString(),
+          chunkIndex: index,
+          chunks: planned?.tranches.length ?? null,
+          gainGbp: null,
+          id: signature,
+          mint: planned?.row.mint ?? '',
+          paper,
+          savedUsd: null,
+          signature,
+          symbol: planned?.row.symbol ?? 'TOKEN',
+          tokens: part?.sizeTokens ?? tranche?.sizeTokens ?? 0,
+          usd: quoted ?? part?.usd ?? tranche?.paperFillUsd ?? tranche?.expectedOutUsd ?? null,
+        },
+        index,
+        // A paper sale moves no tokens, so there is nothing to confirm before it is recorded.
+        landed: paper,
+        runId: id,
+      }
+      saveSignedSale(sale)
+      setUnsettled(readSignedSales(id))
+      setNote(paper ? 'Signed. Recording the paper fill.' : 'Signed. Waiting for Solana to confirm the swap.')
+      await settle(sale)
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         // The server lost the exit while this screen was open. Reading it again shows that.
@@ -138,6 +199,9 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
         setNote('The wallet declined the signature. The tranche stays unsigned.')
       } else if (message.includes('Not enough SOL')) {
         setNote(`${message} Tap Get devnet SOL for the fee on the Portfolio tab, then tap Sign and send devnet memo once. If that fails too, request 1 SOL at faucet.solana.com for the address on the Portfolio tab.`)
+      } else if (opened && desk.mode === 'live') {
+        // The wallet was open and did not answer. It may have sent the swap, and only the wallet knows.
+        setNote(`${message} The wallet did not confirm the swap to Steward. Check its activity before you sign this sale again.`)
       } else {
         setNote(message)
       }
@@ -148,7 +212,8 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
 
   const started = useRef(false)
   useEffect(() => {
-    if (!autosign || started.current || !desk.account || !run.data) return
+    // A sale still being settled comes first, so two sales never use the wallet or the screen at once.
+    if (!autosign || started.current || !desk.account || !run.data || unsettled.length) return
     const due = (tranche: { status: string; at: string }) => tranche.status === 'pending' && Date.parse(tranche.at) <= Date.now()
     // Sign exit on a tranche's notification opens that tranche. A server alert names no tranche, so it takes the earliest due.
     const named = wanted !== undefined ? run.data.run.tranches.find((tranche) => tranche.index === wanted && due(tranche)) : undefined
@@ -157,7 +222,7 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
     started.current = true
     // Start the signing after the effect, not inside it.
     void Promise.resolve().then(() => sign(next.index))
-  }, [autosign, desk.account, run.data, wanted])
+  }, [autosign, desk.account, run.data, unsettled.length, wanted])
 
   const data = run.data?.run
   const lost = run.error instanceof ApiError && run.error.status === 404
@@ -197,7 +262,7 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
             </Text>
           </View>
           {view === 'run' && fills.data ? <FillAverage averageBps={fills.data.averageBps} scored={fills.data.scored} total={fills.data.fills.length} /> : null}
-          {view === 'run' ? <NextSaleCard advice={advice.data?.advice} busy={busyIndex !== null || !desk.account} now={now} onSignPart={(index, fit) => void sign(index, false, fit)} run={data} /> : null}
+          {view === 'run' ? <NextSaleCard advice={advice.data?.advice} busy={busyIndex !== null || !desk.account} now={now} onSignPart={(index, fit) => void sign(index, false, fit)} run={settledView(data, unsettled)} /> : null}
           {view === 'run' ? <ShareReceipt armed run={data} /> : null}
           <View accessibilityRole="tablist" className="flex-row gap-2">
             {(['run', 'replay', 'log'] as const).map((tab) => (
@@ -233,11 +298,19 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
                 const fill = fills.data?.fills.find((item) => item.trancheIndex === tranche.index)
                 return tranche.status === 'signed' && fill ? <FillScoreRow fill={fill} /> : null
               })()}
-              {tranche.blockReason && tranche.status !== 'signed' ? <Text className="text-sm text-[#F87171]">{tranche.blockReason}</Text> : null}
-              {offer?.index === tranche.index && tranche.status !== 'signed' ? (
+              {unsettled.filter((sale) => sale.index === tranche.index && tranche.status !== 'signed').map((sale) => (
+                <View className="gap-2" key={sale.entry.signature}>
+                  <Text className="text-sm leading-5 text-[#FBBF24]">
+                    Signed on this phone. {sale.landed ? "Waiting for Steward's server to record it." : 'Waiting for Solana to confirm it.'} {ellipsify(sale.entry.signature, 8)}
+                  </Text>
+                  <DeskButton disabled={busyIndex !== null} label={busyIndex === tranche.index ? 'Checking…' : 'Check again'} onPress={() => void settleAgain(sale)} tone="ghost" />
+                </View>
+              ))}
+              {tranche.blockReason && tranche.status !== 'signed' && !unsettled.some((sale) => sale.index === tranche.index) ? <Text className="text-sm text-[#F87171]">{tranche.blockReason}</Text> : null}
+              {offer?.index === tranche.index && tranche.status !== 'signed' && !unsettled.some((sale) => sale.index === tranche.index) ? (
                 <FitButton busy={busyIndex !== null || !desk.account} fit={offer.fit} onPress={() => void sign(tranche.index, false, offer.fit)} symbol={data.row.symbol} />
               ) : null}
-              {tranche.status !== 'signed' ? (
+              {tranche.status !== 'signed' && !unsettled.some((sale) => sale.index === tranche.index) ? (
                 <DeskButton
                   disabled={busyIndex !== null || !desk.account || Date.parse(tranche.at) > now}
                   label={
