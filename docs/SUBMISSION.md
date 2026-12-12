@@ -2,7 +2,7 @@
 
 Long Tail hackathon (Coingecko x Superteam), Seeker Mobile Apps track. The judged product is the native Android app in `apps/mobile`. The web desk below is its companion dashboard. Phone setup is in [SEEKER.md](SEEKER.md).
 
-- Seeker APK: https://github.com/sailenceresw/steward/releases/tag/v0.1.5 (arm64, debug-signed so a judge can install it)
+- Seeker APK: https://github.com/sailenceresw/steward/releases/tag/v0.1.6 (arm64, debug-signed so a judge can install it)
 - Live demo: https://steward-sigma-lemon.vercel.app (paper mode)
 - Code: https://github.com/sailenceresw/steward
 - Demo video: link added once recorded
@@ -40,7 +40,7 @@ The same desk runs behind the phone and the web dashboard.
 
 ## The result
 
-Across the 14 tokens, Steward came out ahead of Naive DCA in 6, Naive DCA in 4, and 4 landed within 1%. In the five pools where the plan sold the whole bag, the two landed between Naive DCA 2.0% ahead and Steward 0.3% ahead. All six Steward wins came from tokens its caps held back while the price ended higher. The README shows the table row by row.
+Across the 14 tokens, Steward came out ahead of Naive DCA in 6, Naive DCA in 4, and 4 landed within 1%. In the five pools where the plan sold the whole bag, the two landed between Naive DCA 2.0% ahead and Steward 0.3% ahead. All six Steward wins came from tokens its caps held back while the price ended higher. [WEB.md](WEB.md) shows the table row by row.
 
 We then ran the same test on 2,018 Solana tokens, every one above about $13,500 in market cap that CoinGecko lists with trading volume, a pool and 7 days of history. One swap lost more than half of the $10,000 in 629 of them. The phone shows every one under Markets, Backtest.
 

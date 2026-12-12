@@ -11,7 +11,7 @@ Tested on a Redmi Note 10 Pro, a standard Android phone. Seeker testing comes as
 
 **The judged product is this native Android app.** It was built for the Seeker Mobile Apps track of the Long Tail hackathon (CoinGecko API and Superteam Earn, sponsored by Solana Mobile). Steward is entered in this track only.
 
-Steward was built during the hackathon from 2 Dec 2026. The native Seeker app was built from 7 Dec 2026. The Next.js site is the companion dashboard in the same project: the same exit desk, for a browser. Judges install the APK: [v0.1.5](https://github.com/sailenceresw/steward/releases/tag/v0.1.5), [download app-release.apk](https://github.com/sailenceresw/steward/releases/download/v0.1.5/app-release.apk).
+Steward was built during the hackathon from 2 Dec 2026. The native Seeker app was built from 7 Dec 2026. The Next.js site is the companion dashboard in the same project: the same exit desk, for a browser. Judges install the APK: [v0.1.6](https://github.com/sailenceresw/steward/releases/tag/v0.1.6), [download app-release.apk](https://github.com/sailenceresw/steward/releases/download/v0.1.6/app-release.apk).
 
 Submission target: 12 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 
@@ -59,17 +59,16 @@ The in-app **Get devnet SOL for the fee** button asks the Steward API for 0.01 d
 
 Without `COINGECKO_API_KEY` the proxy serves a sample portfolio of three pools, labelled **SAMPLE PORTFOLIO · NOT LIVE COINGECKO**. Set the key before recording the demo.
 
-## Where this tree sits
+## Where the code is
 
-This draft is laid out so it can move into [github.com/sailenceresw/steward](https://github.com/sailenceresw/steward) when that checkout is available:
-
-| Here | In the Steward monorepo |
+| Folder | What it holds |
 | --- | --- |
-| `apps/mobile` | `apps/mobile` |
-| `apps/api` | a small proxy beside `apps/web` |
-| `packages/desk` | replace with `@steward/core` and `@steward/adapters` |
+| `apps/mobile` | The Android app. |
+| `apps/api` | The proxy the phone talks to. It plans and checks each sale with `@steward/core`. |
+| `packages/core` | The planner, the eight checks, the fill score and the backtest. |
+| `packages/desk` | The sell ladder, the plain-English rule and UK capital gains, shared by the phone and the proxy. See `packages/desk/NOTICE.md`. |
 
-`packages/desk` is the exit math the phone and the proxy share today: ladder and the plain-English rule. The proxy plans and checks each sale with `@steward/core`, the same planner and eight checks as the website. `packages/desk` follows the same rules as `packages/core` in the monorepo. See `packages/desk/NOTICE.md`. The web dashboard, backtest, and Blinks stay in that repo. They are not part of the APK.
+The companion web desk is not part of the APK. Its guide is [WEB.md](WEB.md).
 
 ## Setup
 
@@ -169,7 +168,7 @@ The logo files are the brand-kit originals. They are not redrawn.
 
 Jupiter Swap API v2 (`GET /swap/v2/order`) builds the mainnet transaction. The phone signs that transaction and sends it. The proxy does not call `/execute` and never holds a key.
 
-A mainnet simulation of a real order, with `sigVerify` off and no signature, is in [docs/jupiter-simulation.json](docs/jupiter-simulation.json). On 7 Dec 2026 a sell of 100,000,000 BONK (about $195) for the public holder `51yZyDSnec4xnUv7XLRVYcDyV4x3wUtzrDcRaYbmQU5j` came back from router `metis` and `simulateTransaction` succeeded (`err: null`, 94,233 compute units, Jupiter program `JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4`). Nothing was broadcast. The remaining mainnet step is a person signing a small live trade on their own phone.
+A mainnet simulation of a real order, with `sigVerify` off and no signature, was run on 7 Dec 2026. A sell of 100,000,000 BONK (about $195) for the public holder `51yZyDSnec4xnUv7XLRVYcDyV4x3wUtzrDcRaYbmQU5j` came back from router `metis` and `simulateTransaction` succeeded (`err: null`, 94,233 compute units, Jupiter program `JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4`). Nothing was broadcast. The remaining mainnet step is a person signing a small live trade on their own phone.
 
 ## How Solana Mobile is used
 
@@ -183,7 +182,7 @@ The same section is in the repository [README](../README.md#how-solana-mobile-is
 - **Seed Vault.** Steward signs only through Mobile Wallet Adapter, so on a Seeker the wallet keeps its keys in Seed Vault and Steward never sees one. Not yet tried on a Seeker.
 - **Camera.** `expo-camera` reads a wallet or mint QR.
 - **Notifications.** Arming an exit schedules a local notification with a **Sign exit** action. Tapping it opens that tranche and starts the wallet prompt. The proxy poll writes due and blocked alerts. The run screen leads with the next sale: its time, its size, and "Steward will buzz you then." Arming any exit asks for notification permission, and the card says so if notifications are off. On Android 12 and later a tranche buzz is only on the minute with "Alarms and reminders" allowed; without it Android can hold the buzz back by up to an hour, so the card offers to allow it and sets the run's buzzes again. The phone reads them once a minute while the app is open, and on Android's background fetch, and shows a new one as a notification for its run. Remote Expo push is optional.
-- **Devnet airdrop.** The Portfolio tab can request 1 SOL so the Fake Wallet can pay the memo fee.
+- **Devnet SOL.** **Get devnet SOL for the fee** on Portfolio asks the Steward API for 0.01 devnet SOL, which pays for about 2,000 memos.
 - **Sell ladder.** Each chunk uses the same sign-and-send path. Judge mode sends `Steward|judge|<symbol>|c<index>|<size>|paper`. Mainnet sends that chunk's Jupiter transaction. The user signs one chunk at a time.
 - **Dust.** Burn and close are wallet transactions. A devnet-only helper creates a throwaway mint and a 1-raw-unit account so a judge can close it and see the rent return. Token-2022 accounts with extensions are not closed.
 - **Notifications.** A price or liquidity alert opens `/sell/<mint>` with the size. It does not sign. The Android notification uses the `watch` channel so it can buzz. Android 13+ permission is requested when the alert is saved. If the user says no, the rule is still stored and the Alerts tab still shows the reason.
@@ -258,11 +257,11 @@ The emulator pass on 7 Dec 2026 used an x86_64 debug build, not the arm64 releas
 
 ## Demo and screenshots
 
-The speaking script is [docs/DEMO.md](docs/DEMO.md). Keep it under three minutes. The story follows the video: the welcome screen, a wallet QR scan, the Exit cost headline and its breakdown, a plan, the buzz, Sign, the share card, then the Genesis perk.
+The speaking script is [docs/DEMO.md](DEMO.md). Keep it under three minutes. The story follows the video: the welcome screen, a wallet QR scan, the Exit cost headline and its breakdown, a plan, the buzz, Sign, the share card, then the Genesis perk.
 
-**Demo video:** placeholder. The link is not recorded yet. Put it in [docs/DEMO.md](docs/DEMO.md) as `DEMO_VIDEO_URL`.
+**Demo video:** placeholder. The link is not recorded yet. Put it in [docs/DEMO.md](DEMO.md) as `DEMO_VIDEO_URL`.
 
-Screenshots from the Redmi Note 10 Pro on 11 Dec 2026, judge mode on devnet, are in [docs/screenshots](docs/screenshots):
+Screenshots from the Redmi Note 10 Pro on 11 Dec 2026, judge mode on devnet, are in [docs/screenshots](screenshots):
 
 1. `seeker-portfolio.png`: Wallet says, Cash out and Exit cost for the wallet, Plan exit for the token with the highest Exit cost, and the breakdown by cause.
 2. `seeker-portfolio-rows.png`: the judge mode banner and a row with Wallet says, Cash out, days out, its risk chips and its own Plan exit.
