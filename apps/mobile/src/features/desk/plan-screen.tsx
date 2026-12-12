@@ -20,6 +20,14 @@ const EXAMPLES = [
   'trailing stop 20%, sell within 2 hours',
 ]
 
+/** How much of what was asked the planned sales do not cover, in tokens. Zero when they cover it, give or take 1%. */
+function uncovered(run: RunView): { tokens: number; coveredPct: number } {
+  const asked = run.row.balanceTokens * run.mandate.sellFraction
+  const planned = run.tranches.reduce((total, tranche) => total + tranche.sizeTokens, 0)
+  if (!(asked > 0) || planned >= asked * 0.99) return { coveredPct: 100, tokens: 0 }
+  return { coveredPct: Math.floor((planned / asked) * 100), tokens: asked - planned }
+}
+
 export function PlanScreen({ mint, rule: startRule, symbol }: { mint: string; rule?: string; symbol?: string }) {
   const desk = useDesk()
   const router = useRouter()
@@ -36,6 +44,8 @@ export function PlanScreen({ mint, rule: startRule, symbol }: { mint: string; ru
     setDraft(null)
     setQuestion(null)
   }
+
+  const short = draft ? uncovered(draft) : null
 
   async function preview() {
     if (!desk.account) return
@@ -154,6 +164,11 @@ export function PlanScreen({ mint, rule: startRule, symbol }: { mint: string; ru
                 </Text>
               </Sourced>
             ))}
+            {short && short.tokens > 0 ? (
+              <Text className="text-sm leading-5 text-[#FBBF24]">
+                These sales cover {short.coveredPct}% of it. The other {tokenAmount(short.tokens)} tokens do not fit in {draft.mandate.deadlineHours}h within your limits. Give it more time to sell more.
+              </Text>
+            ) : null}
             </>
           )}
           <ShareReceipt run={draft} />

@@ -12,6 +12,12 @@ import { useHolding } from '@/features/desk/use-holding'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 
+/** A share of a balance as text. A large part is whole tokens, since a fraction of one is noise. All stays exact. */
+function shareOf(tokens: number, share: number): string {
+  const part = (tokens * share) / 100
+  return String(share < 100 && part >= 1000 ? Math.floor(part) : part)
+}
+
 export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: string; tokens?: string }) {
   const desk = useDesk()
   const token = useQuery({
@@ -167,7 +173,7 @@ export function SellScreen({ mint, symbol, tokens }: { mint: string; symbol?: st
         {holding ? (
           <View className="flex-row gap-2">
             {[25, 50, 100].map((share) => (
-              <DeskButton compact key={share} label={share === 100 ? 'All' : `${share}%`} onPress={() => setSize(String((holding.tokens * share) / 100))} tone="ghost" />
+              <DeskButton compact key={share} label={share === 100 ? 'All' : `${share}%`} onPress={() => setSize(shareOf(holding.tokens, share))} tone="ghost" />
             ))}
           </View>
         ) : null}

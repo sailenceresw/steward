@@ -153,7 +153,7 @@ export function WatchlistScreen() {
                 {row?.reserveUsd !== null && row?.reserveUsd !== undefined
                   ? `$${Math.round(row.reserveUsd).toLocaleString('en-US')}`
                   : 'unknown'}
-                {row?.lpRemovedPct !== null && row?.lpRemovedPct !== undefined
+                {row?.lpRemovedPct !== null && row?.lpRemovedPct !== undefined && row.lpRemovedPct >= 0.05
                   ? ` · ${row.lpRemovedPct.toFixed(1)}% pulled out`
                   : ''}
                 {row?.risk !== null && row?.risk !== undefined ? ` · risk ${row.risk}, ${row.riskLabel}` : ''}

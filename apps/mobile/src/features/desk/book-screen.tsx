@@ -134,7 +134,7 @@ export function BookScreen() {
       {count > 0 ? (
         <View className="flex-row items-center justify-between gap-3">
           <Text className="flex-1 text-xl font-bold text-[#EEF2FA]">
-            {cause ? `${shownRows.length} ${shownRows.length === 1 ? 'token' : 'tokens'} · ${CAUSE_LABEL[cause].toLowerCase()}` : `Your tokens · ${count}`}
+            {cause ? `${shownRows.length} ${shownRows.length === 1 ? 'token' : 'tokens'} · ${CAUSE_LABEL[cause].toLowerCase()}` : `Tokens · ${count}`}
           </Text>
           {cause ? (
             <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setCause(null)}>
