@@ -46,13 +46,16 @@ function ExitNotificationLink() {
       if (seen.current.has(key)) return
       const data = response.notification.request.content.data as { autosign?: boolean; runId?: string; mint?: string; tokens?: number; trancheIndex?: number }
       seen.current.add(key)
+      // Android keeps the last tap, so without this the next launch would open it again.
+      Notifications.clearLastNotificationResponse()
       if (typeof data?.mint === 'string' && data.mint) {
-        router.push({ pathname: '/sell/[mint]', params: { mint: data.mint, tokens: String(data.tokens ?? '') } })
+        router.push({ pathname: '/sell/[mint]', params: { mint: data.mint, tokens: String(data.tokens ?? '') } }, { withAnchor: true })
         return
       }
       if (typeof data?.runId !== 'string' || !data.runId) return
       const tranche = typeof data.trancheIndex === 'number' ? { tranche: String(data.trancheIndex) } : {}
-      router.push({ pathname: '/run/[id]', params: { autosign: data.autosign === false ? '0' : '1', id: data.runId, ...tranche } })
+      // Portfolio goes behind the run, so there is a way back when the app was closed.
+      router.push({ pathname: '/run/[id]', params: { autosign: data.autosign === false ? '0' : '1', id: data.runId, ...tranche } }, { withAnchor: true })
     }
 
     void Notifications.getLastNotificationResponseAsync().then(open)

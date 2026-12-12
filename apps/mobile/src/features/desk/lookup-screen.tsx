@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { ActivityIndicator, Text, View } from 'react-native'
 import { fetchBook } from '@/features/desk/api'
+import { shortMint } from '@/features/desk/format'
 import { UnpricedCard } from '@/features/desk/book-screen'
 import { ExitCostHeadline } from '@/features/desk/exit-cost-headline'
 import { SAMPLE_WALLET } from '@/features/desk/lookup'
@@ -23,14 +24,14 @@ export function LookupScreen({ address }: { address: string }) {
   return (
     <ShellUiPage contentContainerClassName="pb-8">
       <View className="gap-2">
-        <Text className="text-3xl font-bold text-[#EEF2FA]">{sample ? 'Sample wallet' : 'Wallet lookup'}</Text>
+        <Text className="text-3xl font-bold text-[#EEF2FA]">{sample ? 'Sample wallet' : shortMint(address)}</Text>
         <Text selectable className="text-xs text-[#8D9BB5]">
           {address}
         </Text>
       </View>
       <ModeBanner
         label="READ-ONLY · MAINNET"
-        note="Every token in this wallet, what it would really sell for, and the days to exit. Nothing here can sign. To plan or sign a sale, connect your own wallet on the Portfolio tab."
+        note="What this wallet could really sell. Nothing here can sign. To plan a sale, connect your own wallet on Portfolio."
       />
       {book.data ? <ExitCostHeadline rows={book.data.rows} /> : null}
       {book.isLoading ? (

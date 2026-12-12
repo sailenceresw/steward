@@ -26,9 +26,9 @@ export function SettingsFeatureCluster() {
         <Card.Body className="gap-1">
           <View className="flex-row items-center gap-2">
             <Ionicons color={tintColor} name="server-outline" size={22} />
-            <Card.Title className="text-xl font-bold">Cluster</Card.Title>
+            <Card.Title className="text-xl font-bold">Network</Card.Title>
           </View>
-          <Card.Description className="leading-relaxed">RPC and wallet authorization target.</Card.Description>
+          <Card.Description className="leading-relaxed">Devnet for paper sales, mainnet for real ones. Your wallet connects to the one you pick.</Card.Description>
         </Card.Body>
         <AppClusterSwitcher
           onSelectCluster={(clusterId) => {
@@ -43,10 +43,10 @@ export function SettingsFeatureCluster() {
           <Card.Body className="gap-1">
             <View className="flex-row items-center gap-2">
               <Ionicons color={tintColor} name="link-outline" size={22} />
-              <Card.Title className="text-xl font-bold">{selectedCluster.label} URL</Card.Title>
+              <Card.Title className="text-xl font-bold">{selectedCluster.label} server</Card.Title>
             </View>
             <Card.Description className="leading-relaxed">
-              Leave the URL empty to keep this cluster visible but disabled.
+              The Solana RPC address Steward uses. Leave it empty to turn this network off.
             </Card.Description>
           </Card.Body>
           <Input
@@ -59,7 +59,7 @@ export function SettingsFeatureCluster() {
                 [selectedCluster.id]: value,
               }))
             }}
-            placeholder="RPC URL"
+            placeholder="RPC address"
             value={url}
           />
           {status ? <Text className="text-sm text-[#8D9BB5]">{status}</Text> : null}
@@ -74,23 +74,23 @@ export function SettingsFeatureCluster() {
                     delete next[selectedCluster.id]
                     return next
                   })
-                  setStatus(`${selectedCluster.label} URL updated.`)
+                  setStatus(`${selectedCluster.label} server saved.`)
                 } catch (error) {
-                  setStatus(error instanceof Error ? error.message : 'Unable to update cluster URL.')
+                  setStatus(error instanceof Error ? error.message : 'That address could not be saved.')
                 }
               }}
             >
-              Update URL
+              Save address
             </Button>
             <Button
               variant="ghost"
               onPress={() => {
                 resetClusters()
                 setDraftUrls({})
-                setStatus('Cluster settings reset to default.')
+                setStatus('Network settings are back to default.')
               }}
             >
-              Reset to Default
+              Reset to default
             </Button>
           </View>
         </Card>

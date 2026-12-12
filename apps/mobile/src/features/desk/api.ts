@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { BookResponse, FillSummaryView, GuardOutcome, ReplayView, RunView, SignRequest, TokenResponse, TrendingRow } from '@/features/desk/types'
+import type { AdviceView, BookResponse, FillSummaryView, GuardOutcome, ReplayView, RunView, SignRequest, TokenResponse, TrendingRow } from '@/features/desk/types'
 
 export class ApiError extends Error {
   constructor(
@@ -50,19 +50,19 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   } catch (err) {
     const raw = err instanceof Error ? err.message : ''
     if (/malformed|unknown protocol|invalid url/i.test(raw)) {
-      throw new ApiError('That proxy URL is not valid. Open Settings and set the proxy again.', 0)
+      throw new ApiError('That server address is not valid. Open Settings and set the Steward server again.', 0)
     }
     if (controller.signal.aborted) {
       throw new ApiError('The server is still waking up. Wait a moment and try again.', 0)
     }
-    throw new ApiError('The proxy did not answer. Open Settings and check the proxy URL.', 0)
+    throw new ApiError("Steward's server did not answer. Check your connection and try again.", 0)
   } finally {
     clearTimeout(kill)
     clearTimeout(slow)
     if (markedSlow) setSlow(-1)
   }
   const body = (await res.json().catch(() => null)) as { error?: string } | null
-  if (!res.ok) throw new ApiError(body?.error || `Proxy ${res.status}`, res.status)
+  if (!res.ok) throw new ApiError(body?.error || `Steward's server answered with error ${res.status}. Try again.`, res.status)
   return body as T
 }
 
@@ -79,6 +79,11 @@ export function resolveAddress(apiUrl: string, address: string) {
 export function fetchToken(apiUrl: string, mint: string, wallet: string, mode: 'judge' | 'live', positionUsd = 2000) {
   const q = new URLSearchParams({ wallet, mode, positionUsd: String(positionUsd) })
   return request<TokenResponse>(`${apiUrl}/v1/tokens/${mint}?${q}`)
+}
+
+/** An older server has no advice route and answers 404. The run screen then shows no advice. */
+export function fetchAdvice(apiUrl: string, id: string) {
+  return request<{ advice: AdviceView | null; source?: 'coingecko' | 'fixture' }>(`${apiUrl}/v1/runs/${id}/advice`)
 }
 
 export function planExit(apiUrl: string, body: Record<string, unknown>) {
@@ -139,7 +144,7 @@ export function requestDevnetDrip(apiUrl: string, wallet: string) {
 }
 
 export function fetchAlerts(apiUrl: string, wallet: string) {
-  return request<{ alerts: Array<{ id: string; kind: 'due' | 'blocked' | 'fired'; title: string; body: string; createdAt: string; runId: string }> }>(
+  return request<{ alerts: { id: string; kind: 'due' | 'blocked' | 'fired'; title: string; body: string; createdAt: string; runId: string }[] }>(
     `${apiUrl}/v1/alerts?wallet=${wallet}`,
   )
 }

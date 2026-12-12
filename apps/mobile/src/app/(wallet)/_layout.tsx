@@ -3,6 +3,9 @@ import { Stack } from 'expo-router/stack'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 import { ShellUiHeaderTitle, ShellUiSettingsButton } from '@/features/shell/ui/shell-ui-page-header'
 
+/** A screen opened from a notification or a link has Portfolio behind it. */
+export const unstable_settings = { initialRouteName: 'index' }
+
 export default function WalletLayout() {
   const { foregroundColor, navigationHeaderOptions, tintColor } = useTheme()
 

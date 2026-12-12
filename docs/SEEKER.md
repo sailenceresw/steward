@@ -19,7 +19,7 @@ Submission target: 12 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 
 - Connect and sign with Mobile Wallet Adapter. Devnet and the Fake Wallet are enough for a judge.
 - Portfolio: at the top, Wallet says, Cash out and Exit cost for the whole wallet, and a Plan exit button for the token with the highest Exit cost. Each row shows Wallet says and Cash out for one token, and days to a clean exit. A row whose Cash out is red, an Exit cost over 0.5%, has its own Plan exit button. A token with no exit value is left out of the totals, and the card says so. Under it, the Exit cost is split by cause in dollars: Price impact and Transfer tax, which add up to the Exit cost, then No route (no pool or quote) and Held by guards (LP pull, holder race or launch cooldown would hold a sale now). Tap a cause to show only the tokens behind it.
-- Exit ladder. Quote rank is price impact alone. Exit rank also counts days and holders who are selling. A ▼ marks a token that is harder to sell than its quote.
+- Exit rank. The hardest token to sell is #1. The rank counts price impact, days to exit and holders who are selling, and a line above each token says when it is harder to sell than its quote.
 - Token: holder race, pool liquidity, and risk chips for mint authority, freeze authority and honeypot: red when live or flagged, grey when CoinGecko has no record, green only when it says cleared. Portfolio and Watchlist rows show the same chips.
 - Where a number comes from. Long-press a figure on Portfolio rows, the token screen, a plan or a run to see its source: CoinGecko, Jupiter or Solana RPC, the request path, the pool, and when the provider answered. A cached answer keeps the time of the call that filled the cache. The path never carries the API key, which travels in a header.
 - Transfer tax. A Token-2022 mint with a transfer fee shows "Transfer tax x%" on Portfolio and the token screen. The proxy reads the fee from Solana RPC and takes it out of what a sale clears and out of each tranche, once.
@@ -27,6 +27,7 @@ Submission target: 12 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 - Plan an exit from a sentence such as `sell all within 2 hours, never lose more than 2% to impact`.
 - Arm a trigger: `stop loss at $1`, `take profit at 2x`, `sell half when it doubles`, `trailing stop 20%`, or `exit if the dev sells`. The proxy checks it every 5 minutes against the pool price and a Jupiter quote, and both must cross the level. When it fires, the proxy plans the exit from that moment and the phone gets a notification that opens the run. You still sign each sale.
 - Sign each tranche from its planned time, and only after the guard checks. Before that time the button shows when it is due. In judge mode the signature is a real devnet memo and the fill is paper. On mainnet the same checks gate a Jupiter swap.
+- Advice on the next sale. The card for the next sale says on track, wait or hold, with one reason from a fresh market read: the holders and the price, and once the sale is due the volume of the last hour. Fixed rules, no AI model. It never changes the sale.
 - Replay. The run screen has a Replay tab. It walks the run through seven stages, one tap each: rule, mandate, plan, checks, fill, score and receipt. The checks stage lights the eight guard lamps in order. Each step comes from an event the proxy recorded for that run. A fill is scored against the pool's other trades in the 2 minutes before it, or 15 if there were none. With Remove animations on, the lamps show at once.
 - Fill score. Under each signed tranche the run screen shows the fill price, the market price (the pool's volume-weighted price over the 2 minutes before the fill, or 15 if 2 had no trades) and the difference in bps. The run's average sits at the top. A fill with no other trades nearby says so instead of showing a number.
 - Desk log. A third tab on the run screen, beside Run and Replay. For each tranche: the planned time, every check with its value, limit and lamp (pass, stop, could not check, not reached), the slippage that applies, and the fill with its score. It reads the same recorded events as the Replay. A mainnet swap asks Jupiter for 50 bps, under the 100 bps ceiling; a devnet run swaps nothing. Phone runs keep their planned times.
@@ -68,6 +69,8 @@ Without `COINGECKO_API_KEY` the proxy serves a sample portfolio of three pools, 
 | `packages/core` | The planner, the eight checks, the fill score and the backtest. |
 | `packages/desk` | The sell ladder, the plain-English rule and UK capital gains, shared by the phone and the proxy. See `packages/desk/NOTICE.md`. |
 
+Before a sale is checked the server reads the pool, its volume, its liquidity events and the holders again if the last read is over a minute old (the holder list is cached for 10 minutes). If that read fails, a mainnet sale is refused and a paper sale uses the last read.
+
 The companion web desk is not part of the APK. Its guide is [WEB.md](WEB.md).
 
 ## Setup
@@ -100,7 +103,7 @@ cd apps/mobile
 npm run android
 ```
 
-On an emulator the proxy URL is `http://10.0.2.2:8787`. On a phone, set Settings → Proxy to `http://<your computer LAN IP>:8787`.
+On an emulator the proxy URL is `http://10.0.2.2:8787`. On a phone, set Settings → Steward server to `http://<your computer LAN IP>:8787`.
 
 Install the Fake Wallet, connect it on devnet, and tap **Get devnet SOL for the fee** so the memo has a fee payer.
 
@@ -162,6 +165,7 @@ The logo files are the brand-kit originals. They are not redrawn.
 | `GET /v1/resolve?address=` | Wallet or mint, from one mainnet `getAccountInfo`. A token mint account is a mint. Anything else is a wallet. Not a CoinGecko call. |
 | `GET /v1/runs/{id}/replay` | The run's recorded events, read into replay steps by `@steward/core`. Each step names its stage. A checks step carries the eight lamps. `execution` says the slippage a sale asks for and that the schedule is not moved. |
 | `GET /v1/runs/{id}/fills` | Each signed tranche's fill against the pool's volume-weighted price in the minutes before it, scored by `fillBenchmarkBps` in `@steward/core`, or the reason it has no score. Also the run's average, weighted by dollars. |
+| `GET /v1/runs/{id}/advice` | A fresh market read and one reason for the next sale: on track, wait, or hold. It uses the fixed supervisor rules in `@steward/core` and no model. It is advice only. The size, the time, the limits and the checks stay as they were. `null` when no sale waits. |
 | `GET /v1/top` | Top Solana tokens by market cap from one cached CoinGecko list: mint, symbol, price, 1h and 24h change, market cap, CoinGecko rank, 24h volume. SOL, coins with no Solana mint, coins within 3% of $1 or with "usd" in the symbol, and coins in the nine skip categories are left out. |
 | `GET /v1/trending` | Trending Solana tokens from one cached CoinGecko call: mint, symbol, price, 1h and 24h change, liquidity, 24h volume. Pools with SOL, USDC or USDT as the base are left out. |
 | `GET /v1/watch` | Up to 12 pins. Pool, price, and liquidity-event responses are cached for 15 minutes so a background check inside that window does not call CoinGecko again. The row includes the net percent of depth removed, which is what a liquidity alert explains. |
@@ -245,7 +249,7 @@ Android 16 emulator, Steward development build, official Fake Wallet APK from th
 | MetaMask Mobile | Not tested. It does not implement Mobile Wallet Adapter. Its Solana path is MetaMask Connect, and on a phone that path is mainnet-only. |
 | No wallet | The book stays on Connect wallet. Opening a mint before connect says to connect first. |
 | Empty balances | A book with no rows and no unpriced mints says "This wallet has no token balances to show." |
-| Dead proxy | The book says the proxy did not answer and names the URL in Settings. A malformed URL says the proxy URL is not valid. |
+| Dead proxy | Portfolio says Steward's server did not answer and offers Try again. A malformed address in Settings says the server address is not valid. |
 | CoinGecko 429 | The book shows "CoinGecko rate limit. Try again in a minute." The shared daily budget returns the same status when it is spent. |
 | No market data | An unknown mint shows "No market data" and the reason. It does not show a price. A price with no pool depth leaves the exit value blank. |
 | Declined connect | Decline on the Fake Wallet returns to the book with the wallet disconnected. A declined memo is mapped to "The wallet declined the signature. The tranche stays unsigned." That sheet was not opened here, because the fee check stops first when the wallet has no SOL. |

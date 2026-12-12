@@ -2,8 +2,16 @@ import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 import { tokenAmount, usd, when } from '@/features/desk/format'
 import { allowExactAlarms, ensureNotificationPermission, exactAlarmsAllowed, notificationsAllowed, rescheduleRun } from '@/features/desk/notify'
-import type { RunView } from '@/features/desk/types'
+import type { AdviceView, RunView } from '@/features/desk/types'
 import { DeskButton } from '@/features/desk/ui'
+
+const ADVICE: Record<AdviceView['action'], { label: string; color: string }> = {
+  abort: { color: 'text-[#F87171]', label: 'Consider stopping' },
+  continue: { color: 'text-[#34D399]', label: 'On track' },
+  pause: { color: 'text-[#FBBF24]', label: 'Hold for now' },
+  slow: { color: 'text-[#FBBF24]', label: 'Consider waiting' },
+  speed_up: { color: 'text-[#FBBF24]', label: 'Behind the plan' },
+}
 
 function untilText(ms: number): string {
   const minutes = Math.max(1, Math.round(ms / 60_000))
@@ -19,7 +27,7 @@ function untilText(ms: number): string {
  * will buzz then. Sign exit on that buzz opens this tranche and the wallet asks before anything is sent.
  * If notifications are off, it says so and offers to turn them on, because then nothing buzzes.
  */
-export function NextSaleCard({ run, now }: { run: RunView; now: number }) {
+export function NextSaleCard({ advice, now, run }: { advice?: AdviceView | null; now: number; run: RunView }) {
   const [allowed, setAllowed] = useState<boolean | null>(null)
   const [exact, setExact] = useState<boolean | null>(null)
   useEffect(() => {
@@ -68,6 +76,13 @@ export function NextSaleCard({ run, now }: { run: RunView; now: number }) {
           Tap Sign exit on the notification. It opens this tranche, runs the checks, and the wallet asks you to sign.
           {left > 1 ? ` ${left - 1} more ${left - 1 === 1 ? 'tranche follows' : 'tranches follow'}, each with its own buzz.` : ''}
         </Text>
+      ) : null}
+      {advice && advice.trancheIndex === next.index ? (
+        <View className="gap-1 rounded-xl bg-[#0B1120] px-3 py-3">
+          <Text className={`text-base font-bold ${ADVICE[advice.action].color}`}>{ADVICE[advice.action].label}</Text>
+          <Text className="text-sm leading-5 text-[#EEF2FA]">{advice.reason}</Text>
+          <Text className="text-xs leading-5 text-[#8D9BB5]">Steward&apos;s advice, checked {when(advice.at)}. It never changes the sale. You decide.</Text>
+        </View>
       ) : null}
       {allowed === false ? (
         <View className="gap-2">

@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
-import { checkTranche, fetchFills, fetchRun, recordTranche } from '@/features/desk/api'
+import { ApiError, checkTranche, fetchAdvice, fetchFills, fetchRun, recordTranche } from '@/features/desk/api'
 import { DeskLog } from '@/features/desk/desk-log'
 import { FillAverage, FillScoreRow } from '@/features/desk/fill-score'
 import { bps, tokenAmount, usd, when } from '@/features/desk/format'
 import { pushHistory } from '@/features/desk/local-store'
+import { LostExit } from '@/features/desk/lost-exit'
 import { scheduleTrancheNotification } from '@/features/desk/notify'
 import { ReplayPanel } from '@/features/desk/replay-view'
 import { signTranche } from '@/features/desk/sign-tranche'
@@ -25,6 +26,8 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
   const run = useQuery({
     queryFn: () => fetchRun(desk.apiUrl, id),
     queryKey: ['run', desk.apiUrl, id],
+    // A lost exit does not come back, so ask once. Anything else may be the server waking up.
+    retry: (failures, err) => !(err instanceof ApiError && err.status === 404) && failures < 3,
     // An armed run changes on the proxy when its trigger is checked or fires.
     refetchInterval: (query) => {
       const watch = query.state.data?.run.watch
@@ -37,16 +40,27 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
     queryFn: () => fetchFills(desk.apiUrl, id),
     queryKey: ['fills', desk.apiUrl, id, signedKey],
   })
-  const [busyIndex, setBusyIndex] = useState<number | null>(null)
-  const [trail, setTrail] = useState<GuardOutcome | null>(null)
-  const [note, setNote] = useState<string | null>(null)
-  const [view, setView] = useState<'run' | 'replay' | 'log'>('run')
   // A tranche can be signed from its planned time. Re-read the clock so the button turns on when it comes.
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000)
     return () => clearInterval(timer)
   }, [])
+  // A fresh market read with a reason for the next sale, asked again when a sale becomes due.
+  // Advice only, so a failed read just shows none.
+  const dueCount = run.data?.run.tranches.filter((t) => t.status === 'pending' && Date.parse(t.at) <= now).length ?? 0
+  const advice = useQuery({
+    enabled: run.data?.run.tranches.some((t) => t.status === 'pending') ?? false,
+    queryFn: () => fetchAdvice(desk.apiUrl, id),
+    queryKey: ['advice', desk.apiUrl, id, signedKey, dueCount],
+    refetchInterval: 10 * 60_000,
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
+  const [busyIndex, setBusyIndex] = useState<number | null>(null)
+  const [trail, setTrail] = useState<GuardOutcome | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+  const [view, setView] = useState<'run' | 'replay' | 'log'>('run')
 
   async function sign(index: number, acknowledgeHolder = false) {
     if (!desk.account) return
@@ -78,9 +92,7 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
         sign: checked.sign,
         signAndSendTransactions: desk.signAndSendTransactions,
       })
-      await recordTranche(desk.apiUrl, id, index, signature)
-      // History lists what this phone signed. Only Sell in chunks wrote to it, so a
-      // planned tranche that finalized on devnet still showed "Nothing signed yet".
+      // Written before the server is told: the signature is real even if the server has lost the exit.
       const planned = run.data?.run
       const tranche = planned?.tranches.find((item) => item.index === index)
       pushHistory({
@@ -97,10 +109,16 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
         tokens: tranche?.sizeTokens ?? 0,
         usd: tranche?.paperFillUsd ?? tranche?.expectedOutUsd ?? null,
       })
+      await recordTranche(desk.apiUrl, id, index, signature)
       setNote(checked.sign.kind === 'devnet-memo' ? `Paper fill recorded. Devnet signature ${ellipsify(signature, 8)}.` : `Swap submitted. ${ellipsify(signature, 8)}.`)
       setTrail(null)
       await client.invalidateQueries({ queryKey: ['run', desk.apiUrl, id] })
     } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        // The server lost the exit while this screen was open. Reading it again shows that.
+        await client.invalidateQueries({ queryKey: ['run', desk.apiUrl, id] })
+        return
+      }
       const message = err instanceof Error ? err.message : 'Signing failed'
       if (/reject|declin|cancel/i.test(message)) {
         setNote('The wallet declined the signature. The tranche stays unsigned.')
@@ -128,14 +146,21 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
   }, [autosign, desk.account, run.data, wanted])
 
   const data = run.data?.run
+  const lost = run.error instanceof ApiError && run.error.status === 404
   // Changes when the run does, so the replay and the log are read again.
   const version = data ? `${data.tranches.map((t) => t.status).join(',')}|${data.killed}|${data.watch?.firedAt ?? ''}|${data.watch?.checkedAt ?? ''}` : ''
 
   return (
     <ShellUiPage contentContainerClassName="pb-8">
       {run.isLoading ? <ActivityIndicator color="#5B9BFF" /> : null}
-      {run.error ? <Text className="text-sm text-[#F87171]">{run.error.message}</Text> : null}
-      {data ? (
+      {run.error ? (
+        lost ? (
+          <LostExit id={id} />
+        ) : (
+          <Text className="text-sm text-[#F87171]">{run.error.message}</Text>
+        )
+      ) : null}
+      {data && !lost ? (
         <>
           <ModeBanner
             label={data.label}
@@ -153,7 +178,7 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
             </Text>
           </Sourced>
           {view === 'run' && fills.data ? <FillAverage averageBps={fills.data.averageBps} scored={fills.data.scored} total={fills.data.fills.length} /> : null}
-          {view === 'run' ? <NextSaleCard now={now} run={data} /> : null}
+          {view === 'run' ? <NextSaleCard advice={advice.data?.advice} now={now} run={data} /> : null}
           {view === 'run' ? <ShareReceipt armed run={data} /> : null}
           <View accessibilityRole="tablist" className="flex-row gap-2">
             {(['run', 'replay', 'log'] as const).map((tab) => (

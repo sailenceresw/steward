@@ -1,21 +1,12 @@
 import { z } from "zod";
-import { checkGrounding, SUPERVISOR_ACTIONS, type Proposal, type Sourced } from "@steward/core";
+import { checkGrounding, ruleDecision, SUPERVISOR_ACTIONS, type Proposal, type Sourced, type SupervisorSignals } from "@steward/core";
 import { describeError, getClaude, structured } from "./llm";
 
 export type SupervisorInput = {
   symbol: string;
   /** Values the supervisor sees this tick; it may cite only these. */
   values: Sourced<unknown>[];
-  signals: {
-    lastHourVolumeUsd: number | null;
-    typicalHourVolumeUsd: number | null;
-    priceChangeH1Pct: number | null;
-    holderAlarm: boolean;
-    alarmAcknowledged: boolean;
-    remainingTokens: number;
-    openPlannedTokens: number;
-    hoursToDeadline: number;
-  };
+  signals: SupervisorSignals & { hoursToDeadline: number };
   ids: {
     lastHourVolume?: string;
     typicalHourVolume?: string;
@@ -29,35 +20,35 @@ export type SupervisorResult = { proposal: Proposal; by: "claude" | "rules"; rej
 
 /** Deterministic supervisor. Used when no model is configured and as the fallback for invalid output. */
 export function ruleSupervisor(inp: SupervisorInput): Proposal {
-  const s = inp.signals;
+  const { action, cause } = ruleDecision(inp.signals);
   const cite = (...ids: Array<string | undefined>) => ids.filter((x): x is string => !!x);
   // A placeholder only when the value exists, otherwise plain words.
   const ph = (id: string | undefined, words: string) => (id ? `{{v:${id}}}` : words);
-  if (s.holderAlarm && !s.alarmAcknowledged)
+  if (cause === "holders")
     return {
-      action: "pause",
+      action,
       reason: `Top holders are cutting their share (${ph(inp.ids.holderDelta, "see the exit report")}); waiting for you to confirm.`,
       citedValueIds: cite(inp.ids.holderDelta),
     };
-  if (s.priceChangeH1Pct !== null && s.priceChangeH1Pct <= -10)
+  if (cause === "drop")
     return {
-      action: "slow",
+      action,
       reason: `Price moved ${ph(inp.ids.priceChangeH1, "sharply")} in the last hour; selling half size to avoid adding to the drop.`,
       citedValueIds: cite(inp.ids.priceChangeH1),
     };
-  if (s.lastHourVolumeUsd !== null && s.typicalHourVolumeUsd && s.lastHourVolumeUsd < 0.5 * s.typicalHourVolumeUsd)
+  if (cause === "thinVolume")
     return {
-      action: "slow",
+      action,
       reason: `Last hour volume ${ph(inp.ids.lastHourVolume, "")} is well under the usual ${ph(inp.ids.typicalHourVolume, "level")} for this hour.`.replace("  ", " "),
       citedValueIds: cite(inp.ids.lastHourVolume, inp.ids.typicalHourVolume),
     };
-  if (s.remainingTokens > s.openPlannedTokens * 1.05)
+  if (cause === "behind")
     return {
-      action: "speed_up",
+      action,
       reason: `Behind schedule: ${ph(inp.ids.remaining, "more is left than the remaining tranches cover")}${inp.ids.remaining ? " left to sell" : ""}.`,
       citedValueIds: cite(inp.ids.remaining),
     };
-  return { action: "continue", reason: "Conditions match the plan.", citedValueIds: [] };
+  return { action, reason: "Conditions match the plan.", citedValueIds: [] };
 }
 
 const ProposalSchema = z.object({
