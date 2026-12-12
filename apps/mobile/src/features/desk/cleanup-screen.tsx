@@ -88,7 +88,6 @@ export function CleanupScreen() {
   return (
     <ShellUiPage contentContainerClassName="pb-8">
       <ModeBanner label="DUST ONLY UNLESS YOU CONFIRM" note="Empty accounts and balances under $0.05 can be burned and closed. Token-2022 accounts with extensions are skipped, because a close would fail. Frozen accounts are skipped too." />
-      <Text className="text-3xl font-bold text-[#EEF2FA]">Clean up</Text>
       <Text className="text-base leading-6 text-[#8D9BB5]">Closing an empty account returns the rent it holds (about 0.002 SOL on mainnet, less on devnet). Up to four accounts go in one transaction.</Text>
       {!desk.account ? <Text className="text-base text-[#EEF2FA]">Connect a wallet on the Portfolio tab.</Text> : null}
       <DeskButton disabled={busy || !desk.account} label={busy ? 'Working…' : 'Read token accounts'} onPress={() => void load()} />

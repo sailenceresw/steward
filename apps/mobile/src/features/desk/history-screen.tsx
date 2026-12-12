@@ -28,7 +28,6 @@ export function HistoryScreen() {
   return (
     <ShellUiPage contentContainerClassName="pb-8">
       <View className="gap-2">
-        <Text className="text-3xl font-bold text-[#EEF2FA]">History</Text>
         <Text className="text-base leading-6 text-[#8D9BB5]">Signed memos and swaps stay on this phone. USD is the quote at the moment you signed.</Text>
       </View>
       {rows.length === 0 ? <Text className="text-base text-[#EEF2FA]">Nothing signed yet.</Text> : null}
