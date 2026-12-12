@@ -196,3 +196,11 @@ describe("checks module", () => {
     expect(check.detail).toMatch(/volume share limit still applies/);
   });
 });
+
+describe("check names", () => {
+  it("are the same on the Sign screen as in the Replay and the Desk log", async () => {
+    const { GUARD_LABELS: phone } = await import("@steward-pocket/desk");
+    const { GUARD_LABELS: log } = await import("@steward/core");
+    for (const [guard, name] of Object.entries(phone)) expect(log[guard]).toBe(name);
+  });
+});
