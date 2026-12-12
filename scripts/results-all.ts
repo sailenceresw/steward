@@ -2,7 +2,7 @@
 // and parameters as `pnpm results`, and writes apps/web/data/results-all.json and a CSV.
 // results.json and the web Results page are not touched.
 //
-// Usage: pnpm results:all [--max-calls 30000] [--rpm 300] [--concurrency 4] [--limit N] [--usd 10000] [--days 7]
+// Usage: pnpm results:all [--max-calls 30000] [--rpm 300] [--jupiter-rpm 28] [--concurrency 4] [--limit N] [--usd 10000] [--days 7]
 //                         [--hours 72] [--screen-only] [--key-expires 2026-12-31]
 //
 // Step 1 lists Solana mints from /coins/list?include_platform=true and reads /coins/markets for
@@ -63,6 +63,11 @@ const cg = a.coingecko;
 const budget = new CallBudget(maxCalls);
 // The gateway allows 450 a minute for the live app. This run takes at most 300 of the plan's 500.
 Object.assign(cg, { limiter: new RateLimiter(rpm, 60_000) });
+// A tested token needs 5 quotes, so Jupiter sets the pace. It allows 30 a minute without a key and 60
+// with a free one (developers.jup.ag/docs/portal/rate-limits). The run stays just under either.
+const jupiterMax = process.env.JUPITER_API_KEY ? 55 : 28;
+const jupiterRpm = Math.min(Number(val("--jupiter-rpm")) || jupiterMax, jupiterMax);
+Object.assign(a.jupiter, { limiter: new RateLimiter(jupiterRpm, 60_000) });
 
 const realGet = cg.get.bind(cg);
 /** The cache of the token whose backtest made the call. Several tokens run at once. */
@@ -192,7 +197,7 @@ await checkKey();
 const generatedAt = new Date().toISOString();
 const { listed, targets, skipped } = await screen();
 const queue = targets.slice(0, limit);
-console.log(`Screen: ${listed} listed, ${targets.length} pass, ${skipped.length} skipped. Backtesting ${queue.length}, ${concurrency} at a time, at most ${rpm} CoinGecko calls a minute, stop at ${maxCalls} calls.`);
+console.log(`Screen: ${listed} listed, ${targets.length} pass, ${skipped.length} skipped. Backtesting ${queue.length}, ${concurrency} at a time, at most ${rpm} CoinGecko calls and ${jupiterRpm} Jupiter quotes a minute, stop at ${maxCalls} calls.`);
 if (screenOnly) process.exit(0);
 
 // Kept by queue position, so the output order does not depend on which token finished first.
