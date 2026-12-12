@@ -2,10 +2,10 @@ import { Text, View } from 'react-native'
 import { price } from '@/features/desk/format'
 import type { FillScoreView } from '@/features/desk/types'
 
-/** Signed bps with a sign, rounded: +12 bps, -38 bps. */
-export function signedBps(value: number): string {
+/** The gap to the market as a percentage with a sign: +0.12%, -0.38%. */
+export function signedPct(value: number): string {
   const n = Math.round(value)
-  return `${n > 0 ? '+' : ''}${n} bps`
+  return `${n > 0 ? '+' : ''}${(n / 100).toFixed(2)}%`
 }
 
 function tone(value: number): string {
@@ -32,14 +32,14 @@ export function FillScoreRow({ fill }: { fill: FillScoreView }) {
     <View className="gap-1 rounded-xl bg-[#0B1120] px-3 py-2">
       <View className="flex-row items-baseline justify-between gap-3">
         <Text className="text-xs font-bold tracking-wide text-[#8D9BB5]">{fill.paper ? 'PAPER FILL VS MARKET' : 'FILL VS MARKET'}</Text>
-        <Text className={`text-base font-bold ${tone(fill.exTaxBps)}`}>{signedBps(fill.exTaxBps)}</Text>
+        <Text className={`text-base font-bold ${tone(fill.exTaxBps)}`}>{signedPct(fill.exTaxBps)}</Text>
       </View>
       <Text className="text-sm text-[#EEF2FA]">
         Fill {price(fill.fillPriceUsd)} · market {price(fill.marketPriceUsd)}
       </Text>
       <Text className="text-xs leading-5 text-[#8D9BB5]">
         Market is the pool&apos;s volume-weighted price over the {windowText(fill.windowSeconds)} before the fill, from {fill.tradeCount}{' '}
-        {fill.tradeCount === 1 ? 'trade' : 'trades'}.{taxed ? ` With the transfer tax it is ${signedBps(fill.bps!)}.` : ''}
+        {fill.tradeCount === 1 ? 'trade' : 'trades'}.{taxed ? ` With the transfer tax it is ${signedPct(fill.bps!)}.` : ''}
       </Text>
     </View>
   )
@@ -58,7 +58,7 @@ export function FillAverage({ averageBps, scored, total }: { averageBps: number 
             : `Average of ${scored} of ${total} ${total === 1 ? 'fill' : 'fills'} against the market, weighted by dollars`}
         </Text>
       </View>
-      {averageBps !== null ? <Text className={`text-2xl font-bold ${tone(averageBps)}`}>{signedBps(averageBps)}</Text> : null}
+      {averageBps !== null ? <Text className={`text-2xl font-bold ${tone(averageBps)}`}>{signedPct(averageBps)}</Text> : null}
     </View>
   )
 }

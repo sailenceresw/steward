@@ -2,7 +2,7 @@
 
 Long Tail hackathon (Coingecko x Superteam), Seeker Mobile Apps track. The judged product is the native Android app in `apps/mobile`. The web desk below is its companion dashboard. Phone setup is in [SEEKER.md](SEEKER.md).
 
-- Seeker APK: https://github.com/sailenceresw/steward/releases/tag/v0.1.5 (arm64, debug-signed so a judge can install it)
+- Seeker APK: https://github.com/sailenceresw/steward/releases/latest (arm64, debug-signed so a judge can install it)
 - Live demo: https://steward-sigma-lemon.vercel.app (paper mode)
 - Code: https://github.com/sailenceresw/steward
 - Demo video: link added once recorded
@@ -40,9 +40,9 @@ The same desk runs behind the phone and the web dashboard.
 
 ## The result
 
-Across the 14 tokens, Steward came out ahead of Naive DCA in 6, Naive DCA in 4, and 4 landed within 1%. In the five pools where the plan sold the whole bag, the two landed between Naive DCA 2.0% ahead and Steward 0.3% ahead. All six Steward wins came from tokens its caps held back while the price ended higher. The README shows the table row by row.
+Across the 14 tokens, Steward came out ahead of Naive DCA in 6, Naive DCA in 4, and 4 landed within 1%. In the five pools where the plan sold the whole bag, the two landed between Naive DCA 2.0% ahead and Steward 0.3% ahead. All six Steward wins came from tokens its caps held back while the price ended higher. [WEB.md](WEB.md) shows the table row by row.
 
-We then ran the same test on 2,018 Solana tokens, every one above about $13,500 in market cap that CoinGecko lists with trading volume, a pool and 7 days of history. One swap lost more than half of the $10,000 in 629 of them. The phone shows every one under Markets, Backtest.
+We then ran the same test on 3,075 Solana tokens: every one CoinGecko lists with trading volume in the last day, a pool, 7 days of history and a Jupiter route. One swap lost more than half of the $10,000 in 1,564 of them, 51%. The plan never paid more than 1.8% on what it sold. It sold the whole bag within 72 hours for 159 tokens and held some or most of it for the rest, because those pools could not take more. The phone shows every one under Markets, Backtest.
 
 Steward doesn't promise a better price. It stops you selling into a pool that can't take the size, and tells you so before you try.
 

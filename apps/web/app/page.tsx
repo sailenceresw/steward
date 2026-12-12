@@ -24,7 +24,7 @@ const FLOW = [
   { n: "04", title: "Fill", Icon: Gauge, line: "Paper first. Your key, your call.", facts: ["Paper by default", "Phantom signs live sales", "Scored against the pool"] },
 ];
 
-const REPO = "https://github.com/sailenceresw/steward#kill-test";
+const REPO = "https://github.com/sailenceresw/steward/blob/main/docs/WEB.md#kill-test";
 
 export default async function Home() {
   const heroRun = sampleRuns()[0];

@@ -61,6 +61,9 @@ const result = {
   skippedByReason: Object.entries(reasons).sort((a, b) => b[1] - a[1]),
   overall: {
     ...stats(rows),
+    // The most the plan paid on what it sold, over every token, and how many bags it sold in full.
+    maxPlanPct: round(rows.reduce((max, r) => Math.max(max, r.planExitCostPct ?? 0), 0), 1),
+    soldAll: rows.filter((r) => r.planSoldPct >= 99.5).length,
     vsSlices: {
       planAhead: rows.filter((r) => gapPct(r) >= CLOSE_PCT).length,
       slicesAhead: rows.filter((r) => gapPct(r) <= -CLOSE_PCT).length,

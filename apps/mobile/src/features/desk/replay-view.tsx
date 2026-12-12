@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { AccessibilityInfo, ActivityIndicator, Animated, Linking, Pressable, Text, View } from 'react-native'
 import { fetchReplay } from '@/features/desk/api'
-import { when } from '@/features/desk/format'
+import { logLine, when } from '@/features/desk/format'
 import type { ReplayLamp, ReplayStep } from '@/features/desk/types'
 import { DeskButton } from '@/features/desk/ui'
 
@@ -39,7 +39,7 @@ const LAMP = {
 } as const
 
 /** One check lamp. The lamps light one after another, in the order the checks ran, unless motion is reduced. */
-function Lamp({ lamp, order, reduce }: { lamp: ReplayLamp; order: number; reduce: boolean }) {
+function Lamp({ at, lamp, order, reduce }: { at: string; lamp: ReplayLamp; order: number; reduce: boolean }) {
   const [opacity] = useState(() => new Animated.Value(reduce ? 1 : 0.15))
   useEffect(() => {
     if (reduce) {
@@ -51,10 +51,11 @@ function Lamp({ lamp, order, reduce }: { lamp: ReplayLamp; order: number; reduce
     return () => anim.stop()
   }, [opacity, order, reduce])
   const look = LAMP[lamp.state]
+  const detail = logLine(lamp.detail, at)
   return (
     <Animated.View
       accessible
-      accessibilityLabel={`${look.word}, ${lamp.label}. ${lamp.detail}`}
+      accessibilityLabel={`${look.word}, ${lamp.label}. ${detail}`}
       className="flex-row gap-3 rounded-xl bg-[#0B1120] px-3 py-2"
       style={{ opacity }}
     >
@@ -63,7 +64,7 @@ function Lamp({ lamp, order, reduce }: { lamp: ReplayLamp; order: number; reduce
         <Text className={`text-sm font-semibold ${look.text}`}>
           {lamp.label} · {look.word}
         </Text>
-        <Text className="text-xs leading-4 text-[#8D9BB5]">{lamp.detail}</Text>
+        <Text className="text-xs leading-4 text-[#8D9BB5]">{detail}</Text>
       </View>
     </Animated.View>
   )
@@ -72,17 +73,17 @@ function Lamp({ lamp, order, reduce }: { lamp: ReplayLamp; order: number; reduce
 function Step({ step, reduce }: { step: ReplayStep; reduce: boolean }) {
   return (
     <View className="gap-2 rounded-2xl bg-[#131C2E] px-4 py-4">
-      <Text className={`text-base font-bold ${TONE[step.tone]}`}>{step.title}</Text>
+      <Text className={`text-base font-bold ${TONE[step.tone]}`}>{logLine(step.title, step.at)}</Text>
       <Text className="text-xs text-[#8D9BB5]">{when(step.at)}</Text>
       {step.lines.map((line, i) => (
         <Text className="text-sm leading-5 text-[#EEF2FA]" key={i}>
-          {line}
+          {logLine(line, step.at)}
         </Text>
       ))}
       {step.lamps ? (
         <View className="gap-1.5">
           {step.lamps.map((lamp, i) => (
-            <Lamp key={lamp.guard} lamp={lamp} order={i} reduce={reduce} />
+            <Lamp at={step.at} key={lamp.guard} lamp={lamp} order={i} reduce={reduce} />
           ))}
         </View>
       ) : null}

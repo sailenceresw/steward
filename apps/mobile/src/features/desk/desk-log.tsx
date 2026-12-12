@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ActivityIndicator, Text, View } from 'react-native'
 import { fetchReplay } from '@/features/desk/api'
 import { FillScoreRow } from '@/features/desk/fill-score'
-import { tokenAmount, usd, when } from '@/features/desk/format'
+import { bps, logLine, tokenAmount, usd, when } from '@/features/desk/format'
 import type { FillScoreView, ReplayLamp, ReplayStep, RunView } from '@/features/desk/types'
 
 const STATE = {
@@ -13,16 +13,17 @@ const STATE = {
   idle: { word: 'Not reached', dot: 'bg-[#2A3852]', text: 'text-[#5A6680]' },
 } as const
 
-function LampLine({ lamp }: { lamp: ReplayLamp }) {
+function LampLine({ at, lamp }: { at: string; lamp: ReplayLamp }) {
   const s = STATE[lamp.state]
+  const detail = logLine(lamp.detail, at)
   return (
-    <View accessible accessibilityLabel={`${lamp.label}, ${s.word}. ${lamp.detail}`} className="flex-row gap-3">
+    <View accessible accessibilityLabel={`${lamp.label}, ${s.word}. ${detail}`} className="flex-row gap-3">
       <View className={`mt-1.5 h-2.5 w-2.5 rounded-full ${s.dot}`} />
       <View className="flex-1">
         <Text className={`text-sm font-semibold ${s.text}`}>
           {lamp.label} · {s.word}
         </Text>
-        <Text className="text-xs leading-5 text-[#EEF2FA]">{lamp.detail}</Text>
+        <Text className="text-xs leading-5 text-[#EEF2FA]">{detail}</Text>
       </View>
     </View>
   )
@@ -40,7 +41,7 @@ function Line({ label, children }: { label: string; children: string }) {
 function slippageText(mode: 'judge' | 'live', slippageBps: number | null | undefined, ceilingBps: number | undefined): string {
   if (mode === 'judge' || slippageBps === null) return 'None. Devnet signs a memo and swaps nothing, so the fill is on paper.'
   if (slippageBps === undefined) return 'Not reported by this server.'
-  return `The Jupiter order asks for ${slippageBps} bps${ceilingBps ? `, under the ${ceilingBps} bps ceiling` : ''}. A fill worse than that fails on chain and nothing is sold.`
+  return `The Jupiter order allows ${bps(slippageBps)} slippage${ceilingBps ? `, under the ${bps(ceilingBps)} ceiling` : ''}. A fill worse than that fails on chain and nothing is sold.`
 }
 
 /**
@@ -66,11 +67,11 @@ export function DeskLog({ apiUrl, run, version, fills }: { apiUrl: string; run: 
           {before.map((step) => (
             <View className="gap-0.5" key={step.eventId}>
               <Text className="text-sm font-semibold text-[#EEF2FA]">
-                {when(step.at)} · {step.title}
+                {when(step.at)} · {logLine(step.title, step.at)}
               </Text>
               {step.lines.map((line, i) => (
                 <Text className="text-xs leading-5 text-[#8D9BB5]" key={i}>
-                  {line}
+                  {logLine(line, step.at)}
                 </Text>
               ))}
             </View>
@@ -95,7 +96,7 @@ export function DeskLog({ apiUrl, run, version, fills }: { apiUrl: string; run: 
                   CHECKS{attempts.length > 1 ? `, TRY ${i + 1}` : ''} · {when(step.at)}
                 </Text>
                 {(step.lamps ?? []).map((lamp) => (
-                  <LampLine key={lamp.guard} lamp={lamp} />
+                  <LampLine at={step.at} key={lamp.guard} lamp={lamp} />
                 ))}
               </View>
             ))}

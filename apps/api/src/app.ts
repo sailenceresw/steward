@@ -128,6 +128,16 @@ function dueMaxAgeMs(t: TrancheState): number {
 /** Alerts for one cooldown hold go out once, though its reason counts the minutes. */
 const COOLDOWN_ALERT_KEY = "launch cooldown";
 
+/** One hold is announced once. Its reason quotes live figures, so the check that failed is the key, not the text. */
+function holdKey(outcome: { guard?: string }): string {
+  return outcome.guard === "launchCooldown" ? COOLDOWN_ALERT_KEY : (outcome.guard ?? "check");
+}
+
+/** Reasons that do not pass with time. Anything else, such as a quiet hour, leaves the sale waiting to be signed later. */
+function endsSale(reason: string): boolean {
+  return reason.includes("kill switch") || reason.includes("deadline") || reason.startsWith("LP pull") || reason.includes("over the limit");
+}
+
 function impactNow(run: RunRecord, size: number): { probe: number | null; impact: number | null } {
   try {
     const curve = new ImpactCurve(run.quotes, run.row.impactSource);
@@ -822,7 +832,7 @@ export function createApp(deps: AppDeps) {
               const t = r?.tranches.find((x) => x.index === index);
               if (r) appendEvent(r, "guard_blocked", blockedPayload(index, outcome), new Date(now()).toISOString());
               if (t && t.status === "pending") {
-                t.status = outcome.action === "block" ? "blocked" : "pending";
+                t.status = endsSale(outcome.reason) ? "blocked" : "pending";
                 t.blockReason = outcome.reason;
               }
             });
@@ -1237,14 +1247,26 @@ export function createApp(deps: AppDeps) {
         const outcome = runChecks(guardContext(run, tranche, new Date(at).toISOString(), fresh), run.mode === "judge" || run.row.impactSource !== "jupiter", launchCheckFor(run));
         if (!outcome.pass) {
           const cooling = outcome.guard === "launchCooldown";
-          const key = cooling ? COOLDOWN_ALERT_KEY : outcome.reason;
-          if (tranche.alertedBlock === key) continue;
-          const title = cooling ? `${run.row.symbol} tranche waits for the launch cooldown` : `${run.row.symbol} tranche blocked`;
+          const key = holdKey(outcome);
+          if (tranche.alertedBlock === key) {
+            // The same hold, with the latest figures.
+            if (tranche.blockReason !== outcome.reason) setHold(run.id, tranche.index, outcome.reason);
+            continue;
+          }
+          const title = cooling
+            ? `${run.row.symbol} tranche waits for the launch cooldown`
+            : outcome.guard === "participationCap"
+              ? `${run.row.symbol} tranche waits for a busier hour`
+              : `${run.row.symbol} tranche blocked`;
           const body = outcome.reason;
           logEvent(run.id, "guard_blocked", blockedPayload(tranche.index, outcome), new Date(at).toISOString());
           rememberAlert(run, tranche.index, "blocked", title, body, outcome.reason, key);
           await send(run.wallet, title, body, { runId: run.id, autosign: false });
-        } else if (!tranche.alertedDue) {
+          continue;
+        }
+        // It passes now, so an old hold is over. A new one is announced again.
+        if (tranche.blockReason || tranche.alertedBlock) setHold(run.id, tranche.index, undefined);
+        if (!tranche.alertedDue) {
           const title = `${run.row.symbol} tranche is due`;
           const body = run.mode === "judge" ? `Paper tranche ${tranche.index + 1} can be signed on devnet. Tap Sign exit.` : `Tranche ${tranche.index + 1} passed the guards. Tap Sign exit.`;
           rememberAlert(run, tranche.index, "due", title, body, undefined);
@@ -1254,19 +1276,31 @@ export function createApp(deps: AppDeps) {
     }
   }
 
+  /** Updates why a waiting tranche is held, or clears it when the checks pass. No alert. */
+  function setHold(runId: string, index: number, reason: string | undefined) {
+    deps.store.update((db) => {
+      const t = db.runs.find((r) => r.id === runId)?.tranches.find((x) => x.index === index);
+      if (!t || t.status !== "pending") return;
+      if (reason !== undefined) {
+        t.blockReason = reason;
+        return;
+      }
+      delete t.blockReason;
+      delete t.alertedBlock;
+    });
+  }
+
   function rememberAlert(run: RunRecord, index: number, kind: "due" | "blocked", title: string, body: string, block: string | undefined, key = block) {
     deps.store.update((db) => {
       const t = db.runs.find((r) => r.id === run.id)?.tranches.find((x) => x.index === index);
       if (!t) return;
       if (kind === "due") {
         t.alertedDue = true;
-        // The cooldown was a hold, not a fault: once the tranche is due, its reason is stale.
-        if (t.alertedBlock === COOLDOWN_ALERT_KEY) delete t.blockReason;
       }
       if (kind === "blocked" && block) {
         t.alertedBlock = key;
         t.blockReason = block;
-        if (block.includes("kill switch") || block.includes("deadline") || block.startsWith("LP pull") || block.includes("over the limit")) t.status = "blocked";
+        if (endsSale(block)) t.status = "blocked";
       }
       db.alerts.unshift({ id: crypto.randomUUID(), wallet: run.wallet, runId: run.id, kind, title, body, createdAt: new Date(now()).toISOString() });
     });
