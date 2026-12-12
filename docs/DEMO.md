@@ -12,7 +12,7 @@ Before recording: open the app once so the free Render instance is awake, arm on
 
 0:40 **Exit cost.** The headline card: Wallet says, Cash out, and the gap between them, the Exit cost, in dollars and percent. Long-press a figure: the sheet names the CoinGecko endpoint, the pool and when it was fetched. Point at **On-chain data provided by** with the GeckoTerminal lockup, and **Data by Coingecko API**.
 
-1:00 **Where it comes from.** Under the headline, the Exit cost splits by cause: price impact, transfer tax, no route, held by guards. Tap **Price impact** to show only the tokens behind it. Scroll to a row: its risk chips, and **Plan exit** on the row whose Exit cost is over 0.5%.
+1:00 **Where it comes from.** Under the headline, the Exit cost splits by cause: price impact, transfer tax, no route, held by guards. Tap **Price impact** to show only the tokens behind it. Scroll to a row: its risk chips, and **Plan exit** on the row whose Exit cost is over 0.5%. Then open **Markets**, **Backtest**: 1,564 of 3,075 tokens lost more than half of $10,000 in one swap.
 
 1:20 **Plan exit.** Keep "sell all within 2 hours, never lose more than 2% to impact" and tap **Preview the plan**. The plan comes back as tranches on the hour, each under the impact cap and 10% of the hour's volume, and names what does not fit before the deadline. Tap **Arm this exit**. The run screen leads with the next sale and "Steward will buzz you then."
 

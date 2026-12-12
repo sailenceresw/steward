@@ -153,13 +153,14 @@ export function BacktestView({ onOpen }: { onOpen: (mint: string) => void }) {
             <Text className={`text-xl font-semibold ${lossColor(overall.medianOneSwapPct ?? 0)}`}>{loss(overall.medianOneSwapPct)}</Text>
           </View>
           <View className="flex-1 gap-1 rounded-xl bg-[#0B1120] px-3 py-3">
-            <Text className="text-xs text-[#8D9BB5]">Median Exit cost, plan</Text>
-            <Text className="text-xl font-semibold text-[#34D399]">{loss(overall.medianPlanPct, 2)}</Text>
+            <Text className="text-xs text-[#8D9BB5]">Most the plan paid on any token</Text>
+            <Text className="text-xl font-semibold text-[#34D399]">{loss(overall.maxPlanPct)}</Text>
           </View>
         </View>
         <Text className="text-sm leading-5 text-[#8D9BB5]">
-          The plan&apos;s cost is only on what it sold. By the deadline it had sold a median {overall.medianPlanSoldPct}% of the
-          bag. In a thin pool it holds the rest rather than sell at a loss, so leaving a small token can take far longer than {params.deadlineHours} hours.
+          The plan&apos;s cost is only on what it sold. It sold the whole bag within {params.deadlineHours} hours for {count(overall.soldAll)} tokens.
+          For the other {count(overall.tested - overall.soldAll)} it still held some or most of it, because the pool could not take more under the limits.
+          You keep those tokens and their risk.
         </Text>
       </Box>
 
