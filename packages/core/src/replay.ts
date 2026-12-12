@@ -73,6 +73,13 @@ function lampsFrom(trail: Array<{ guard: string; pass: boolean; detail: string; 
   return lamps;
 }
 
+/** Where the rest of a sale went when only the part that fits was signed. */
+function restLine(rest: { sizeTokens: number; at: string | null; index: number | null } | undefined, symbol: string): string[] {
+  if (!rest) return [];
+  const size = `The other ${formatValue(rest.sizeTokens, "tokens")} ${symbol}`;
+  return [rest.at && rest.index !== null ? `${size} became sale #${rest.index + 1}, from ${hhmm(rest.at)}` : `${size} had no hour left before the deadline and stayed in the wallet`];
+}
+
 function ticketLines(m: Mandate, symbol: string): string[] {
   const lines = [
     `${symbol}: sell ${formatValue(m.sellFraction * 100, "pct")} within ${m.deadlineHours} h`,
@@ -145,7 +152,7 @@ export function replaySteps(events: StewardEvent[]): ReplayStep[] {
           : ran >= GUARD_ORDER.length
             ? `Sale #${n} passes all eight checks`
             : `Sale #${n} passes all ${ran} checks that ran`;
-        if (p.guardTrail) steps.push({ ...base, stage: "checks", title: passTitle, lines: [`${formatValue(p.sizeTokens ?? 0, "tokens")} ${symbol}`], lamps: lampsFrom(p.guardTrail), tone: "good" });
+        if (p.guardTrail) steps.push({ ...base, stage: "checks", title: passTitle, lines: [`${formatValue(p.sizeTokens ?? 0, "tokens")} ${symbol}${p.plannedTokens ? `, the part of ${formatValue(p.plannedTokens, "tokens")} that fits this hour` : ""}`], lamps: lampsFrom(p.guardTrail), tone: "good" });
         if (p.status === "awaiting_signature") steps.push({ ...base, stage: "fill", title: `Sale #${n} waits for the wallet's signature`, lines: ["Live sale: Phantom signs, Steward never holds the key"], tone: "warn" });
         break;
       }
@@ -156,7 +163,7 @@ export function replaySteps(events: StewardEvent[]): ReplayStep[] {
           ...base,
           stage: "fill",
           title: `Sale #${n} fills on Jupiter`,
-          lines: [`${formatValue(p.tokensSold, "tokens")} ${symbol} for ${formatValue(p.usdReceived, "usd")}`, `${formatValue(p.fillPriceUsd, "price")} each · ${p.mode === "live" ? "live" : "paper, at the live quote"}`],
+          lines: [`${formatValue(p.tokensSold, "tokens")} ${symbol} for ${formatValue(p.usdReceived, "usd")}`, `${formatValue(p.fillPriceUsd, "price")} each · ${p.mode === "live" ? "live" : "paper, at the live quote"}`, ...restLine(p.rest, symbol)],
           tone: "good",
           link,
         });

@@ -17,6 +17,8 @@ export type TrancheState = Tranche & {
   alertedBlock?: string;
   /** What the sale would bring at the last check that passed. The fill is recorded at this. Missing until then. */
   checkedOutUsd?: number;
+  /** The sale as it last passed the checks, handed to the wallet. A signature is recorded as this sale, whatever the market did since. */
+  cleared?: { sizeTokens: number; expectedOutUsd: number; expectedImpactBps: number } | null;
 };
 
 /** The market as read for the checks before a sale. The plan's own figures stay on the run. */

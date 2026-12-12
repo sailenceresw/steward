@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { AdviceView, BookResponse, FillSummaryView, GuardOutcome, ReplayView, RunView, SignRequest, TokenResponse, TrendingRow } from '@/features/desk/types'
+import type { AdviceView, BookResponse, FillSummaryView, FitView, GuardOutcome, ReplayView, RestView, RunView, SignRequest, TokenResponse, TrendingRow } from '@/features/desk/types'
 
 export class ApiError extends Error {
   constructor(
@@ -116,16 +116,17 @@ export function fetchReplay(apiUrl: string, id: string) {
   return request<ReplayView>(`${apiUrl}/v1/runs/${id}/replay`)
 }
 
-export function checkTranche(apiUrl: string, id: string, index: number, acknowledgeHolder = false) {
-  return request<{ outcome: GuardOutcome; sign: SignRequest | null }>(`${apiUrl}/v1/runs/${id}/tranches/${index}/check`, {
+/** `sizeTokens` asks for a smaller sale than planned. The server refuses a larger one and runs every check at that size. */
+export function checkTranche(apiUrl: string, id: string, index: number, acknowledgeHolder = false, sizeTokens?: number) {
+  return request<{ outcome: GuardOutcome; sign: SignRequest | null; fit?: FitView | null }>(`${apiUrl}/v1/runs/${id}/tranches/${index}/check`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ acknowledgeHolder }),
+    body: JSON.stringify({ acknowledgeHolder, ...(sizeTokens === undefined ? {} : { sizeTokens }) }),
   })
 }
 
 export function recordTranche(apiUrl: string, id: string, index: number, signature: string) {
-  return request<{ recorded: boolean; run: RunView }>(`${apiUrl}/v1/runs/${id}/tranches/${index}/record`, {
+  return request<{ recorded: boolean; run: RunView; rest?: RestView | null }>(`${apiUrl}/v1/runs/${id}/tranches/${index}/record`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ signature }),

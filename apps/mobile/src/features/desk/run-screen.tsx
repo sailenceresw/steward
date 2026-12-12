@@ -7,18 +7,24 @@ import { FillAverage, FillScoreRow } from '@/features/desk/fill-score'
 import { bps, tokenAmount, usd, when } from '@/features/desk/format'
 import { pushHistory } from '@/features/desk/local-store'
 import { LostExit } from '@/features/desk/lost-exit'
-import { scheduleTrancheNotification } from '@/features/desk/notify'
+import { rescheduleRun, scheduleTrancheNotification } from '@/features/desk/notify'
 import { ReplayPanel } from '@/features/desk/replay-view'
 import { signTranche } from '@/features/desk/sign-tranche'
-import { NextSaleCard } from '@/features/desk/next-sale-card'
+import { FitButton, NextSaleCard } from '@/features/desk/next-sale-card'
 import { ShareReceipt } from '@/features/desk/share-card'
 import { Sourced } from '@/features/desk/source-sheet'
 import { Attribution, DeskButton, GuardList, ModeBanner } from '@/features/desk/ui'
 import { WatchCard } from '@/features/desk/trigger-view'
 import { useDesk } from '@/features/desk/use-desk'
-import type { GuardOutcome } from '@/features/desk/types'
+import type { FitView, GuardOutcome, RestView } from '@/features/desk/types'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
+
+function restText(rest: RestView | null | undefined, symbol: string): string {
+  if (!rest) return ''
+  const size = `The other ${tokenAmount(rest.sizeTokens)} ${symbol}`
+  return rest.at ? ` ${size} can be signed from ${when(rest.at)}. Steward will buzz you then.` : ` ${size} did not fit before the deadline and stays in your wallet.`
+}
 
 export function RunScreen({ id, autosign = false, tranche: wanted }: { id: string; autosign?: boolean; tranche?: number }) {
   const desk = useDesk()
@@ -59,16 +65,19 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
   })
   const [busyIndex, setBusyIndex] = useState<number | null>(null)
   const [trail, setTrail] = useState<GuardOutcome | null>(null)
+  /** A smaller sale the server offered when the hour was too quiet for the whole one. */
+  const [offer, setOffer] = useState<{ fit: FitView; index: number } | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [view, setView] = useState<'run' | 'replay' | 'log'>('run')
 
-  async function sign(index: number, acknowledgeHolder = false) {
+  async function sign(index: number, acknowledgeHolder = false, part?: FitView) {
     if (!desk.account) return
     setBusyIndex(index)
     setNote(null)
     try {
-      const checked = await checkTranche(desk.apiUrl, id, index, acknowledgeHolder)
+      const checked = await checkTranche(desk.apiUrl, id, index, acknowledgeHolder, part?.sizeTokens)
       setTrail(checked.outcome)
+      setOffer(checked.fit ? { fit: checked.fit, index } : null)
       if (!checked.outcome.pass) {
         if (checked.outcome.action === 'pause' && checked.outcome.guard === 'launchCooldown') {
           // A hold, not a fault: the tranche stays pending and passes once the pool is 20 minutes old.
@@ -79,6 +88,8 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
           await scheduleTrancheNotification('Tranche blocked', checked.outcome.reason, new Date().toISOString(), id, false).catch(() => undefined)
           setNote(checked.outcome.reason)
         }
+        // The market was just read again, so the advice and its offer may have changed.
+        void client.invalidateQueries({ queryKey: ['advice', desk.apiUrl, id] })
         return
       }
       if (!checked.sign) {
@@ -106,11 +117,14 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
         savedUsd: null,
         signature,
         symbol: planned?.row.symbol ?? 'TOKEN',
-        tokens: tranche?.sizeTokens ?? 0,
-        usd: tranche?.paperFillUsd ?? tranche?.expectedOutUsd ?? null,
+        tokens: part?.sizeTokens ?? tranche?.sizeTokens ?? 0,
+        usd: part?.usd ?? tranche?.paperFillUsd ?? tranche?.expectedOutUsd ?? null,
       })
-      await recordTranche(desk.apiUrl, id, index, signature)
-      setNote(checked.sign.kind === 'devnet-memo' ? `Paper fill recorded. Devnet signature ${ellipsify(signature, 8)}.` : `Swap submitted. ${ellipsify(signature, 8)}.`)
+      const saved = await recordTranche(desk.apiUrl, id, index, signature)
+      const done = checked.sign.kind === 'devnet-memo' ? `Paper fill recorded. Devnet signature ${ellipsify(signature, 8)}.` : `Swap submitted. ${ellipsify(signature, 8)}.`
+      setNote(`${done}${restText(saved.rest, saved.run.row.symbol)}`)
+      // The rest is a new sale with its own time, so the phone needs a buzz for it.
+      if (saved.rest?.at) await rescheduleRun(saved.run).catch(() => undefined)
       setTrail(null)
       await client.invalidateQueries({ queryKey: ['run', desk.apiUrl, id] })
     } catch (err) {
@@ -183,7 +197,7 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
             </Text>
           </View>
           {view === 'run' && fills.data ? <FillAverage averageBps={fills.data.averageBps} scored={fills.data.scored} total={fills.data.fills.length} /> : null}
-          {view === 'run' ? <NextSaleCard advice={advice.data?.advice} now={now} run={data} /> : null}
+          {view === 'run' ? <NextSaleCard advice={advice.data?.advice} busy={busyIndex !== null || !desk.account} now={now} onSignPart={(index, fit) => void sign(index, false, fit)} run={data} /> : null}
           {view === 'run' ? <ShareReceipt armed run={data} /> : null}
           <View accessibilityRole="tablist" className="flex-row gap-2">
             {(['run', 'replay', 'log'] as const).map((tab) => (
@@ -220,6 +234,9 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
                 return tranche.status === 'signed' && fill ? <FillScoreRow fill={fill} /> : null
               })()}
               {tranche.blockReason && tranche.status !== 'signed' ? <Text className="text-sm text-[#F87171]">{tranche.blockReason}</Text> : null}
+              {offer?.index === tranche.index && tranche.status !== 'signed' ? (
+                <FitButton busy={busyIndex !== null || !desk.account} fit={offer.fit} onPress={() => void sign(tranche.index, false, offer.fit)} symbol={data.row.symbol} />
+              ) : null}
               {tranche.status !== 'signed' ? (
                 <DeskButton
                   disabled={busyIndex !== null || !desk.account || Date.parse(tranche.at) > now}
@@ -233,6 +250,7 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
                           : 'Sign and send swap'
                   }
                   onPress={() => sign(tranche.index)}
+                  tone={offer?.index === tranche.index ? 'ghost' : 'primary'}
                 />
               ) : null}
             </View>
