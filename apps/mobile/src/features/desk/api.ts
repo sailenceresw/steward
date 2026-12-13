@@ -1,4 +1,4 @@
-import type { Candle, ChartRange } from '@steward-pocket/desk'
+import type { Candle, ChartInterval } from '@steward-pocket/desk'
 import { useSyncExternalStore } from 'react'
 import type { AdviceView, BookResponse, FillSummaryView, FitView, GuardOutcome, ReplayView, RestView, RunView, SignRequest, TokenResponse, TrendingRow } from '@/features/desk/types'
 
@@ -83,8 +83,8 @@ export function fetchToken(apiUrl: string, mint: string, wallet: string, mode: '
 }
 
 /** Price candles for the chart. An older server has no chart route and answers with an error. */
-export function fetchChart(apiUrl: string, mint: string, wallet: string, range: ChartRange) {
-  const q = new URLSearchParams({ wallet, range })
+export function fetchChart(apiUrl: string, mint: string, wallet: string, interval: ChartInterval) {
+  const q = new URLSearchParams({ wallet, interval })
   return request<{ source: 'coingecko' | 'fixture'; candles: Candle[]; fetchedAt: string }>(`${apiUrl}/v1/tokens/${mint}/chart?${q}`)
 }
 

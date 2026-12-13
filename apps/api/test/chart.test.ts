@@ -26,28 +26,35 @@ function live() {
 describe("price chart candles", () => {
   it("reads the main pool and returns candles oldest first", async () => {
     const { get, urls } = live();
-    const res = await get("?range=1H");
+    const res = await get("?interval=1m");
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body).toMatchObject({ source: "coingecko", range: "1H", pool: POOL });
+    expect(body).toMatchObject({ source: "coingecko", interval: "1m", pool: POOL });
     expect(body.candles.map((c: number[]) => c[0])).toEqual([100, 200]);
-    expect(urls[1]).toContain(`/pools/${POOL}/ohlcv/minute?aggregate=1&limit=60`);
+    expect(urls[1]).toContain(`/pools/${POOL}/ohlcv/minute?aggregate=1&limit=61`);
   });
 
   it("reads candles again after a minute but keeps the pool", async () => {
     const { get, urls, later } = live();
-    await get("?range=24H");
-    await get("?range=24H");
+    await get("?interval=15m");
+    await get("?interval=15m");
     expect(urls).toHaveLength(2);
     later(61_000);
-    await get("?range=24H");
+    await get("?interval=15m");
     expect(urls).toHaveLength(3);
     expect(urls[2]).toContain("/ohlcv/minute?aggregate=15");
   });
 
-  it("refuses an unknown range or a bad mint", async () => {
+  it("builds sizes CoinGecko does not have from smaller ones", async () => {
     const { get, urls } = live();
-    expect((await get("?range=2Y")).status).toBe(400);
+    const body = await (await get("?interval=10m")).json();
+    expect(urls[1]).toContain("/ohlcv/minute?aggregate=5&limit=122");
+    expect(body.candles).toEqual([[0, 1, 3, 1, 2.5, 15]]);
+  });
+
+  it("refuses an unknown interval or a bad mint", async () => {
+    const { get, urls } = live();
+    expect((await get("?interval=3m")).status).toBe(400);
     expect((await get("", "nope")).status).toBe(400);
     expect(urls).toHaveLength(0);
   });

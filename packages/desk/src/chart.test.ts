@@ -1,17 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { bucketCandles, changePct, priceDomain, slotAt } from "./chart";
+import { groupCandles, changePct, priceDomain, slotAt } from "./chart";
 import type { Candle } from "./types";
 
 const c = (t: number, o: number, h: number, l: number, close: number, v = 1): Candle => [t, o, h, l, close, v];
 const series = [c(1, 1, 2, 0.5, 1.5), c(2, 1.5, 3, 1, 2), c(3, 2, 2.5, 1.5, 1.8), c(4, 1.8, 4, 1.7, 3), c(5, 3, 3.5, 2, 2)];
 
-describe("bucketCandles", () => {
-  it("leaves a short series alone", () => {
-    expect(bucketCandles(series, 5)).toBe(series);
-  });
-
-  it("keeps open, high, low, close and volume, grouping from the newest", () => {
-    expect(bucketCandles(series, 3)).toEqual([c(1, 1, 2, 0.5, 1.5, 1), c(2, 1.5, 3, 1, 1.8, 2), c(4, 1.8, 4, 1.7, 2, 2)]);
+describe("groupCandles", () => {
+  it("cuts buckets on the clock and keeps open, high, low, close and volume", () => {
+    const minutes = [c(60, 1, 2, 0.5, 1.5), c(120, 1.5, 3, 1, 2), c(180, 2, 2.5, 1.5, 1.8), c(300, 1.8, 4, 1.7, 3)];
+    expect(groupCandles(minutes, 120)).toEqual([c(0, 1, 2, 0.5, 1.5, 1), c(120, 1.5, 3, 1, 1.8, 2), c(240, 1.8, 4, 1.7, 3, 1)]);
   });
 });
 

@@ -1,37 +1,44 @@
 import type { Candle } from "./types";
 
-export const CHART_RANGES = ["1H", "24H", "7D", "30D"] as const;
-export type ChartRange = (typeof CHART_RANGES)[number];
+export const CHART_INTERVALS = ["1m", "2m", "5m", "10m", "15m", "30m", "1h", "4h", "1d"] as const;
+export type ChartInterval = (typeof CHART_INTERVALS)[number];
 
-/** The CoinGecko pool OHLCV request behind each range. */
-export const CHART_WINDOWS: Record<ChartRange, { timeframe: "minute" | "hour"; aggregate: number; limit: number }> = {
-  "1H": { timeframe: "minute", aggregate: 1, limit: 60 },
-  "24H": { timeframe: "minute", aggregate: 15, limit: 96 },
-  "7D": { timeframe: "hour", aggregate: 1, limit: 168 },
-  "30D": { timeframe: "hour", aggregate: 4, limit: 180 },
+/** Candles drawn for one interval. More are too thin to see on a phone. */
+export const CHART_CANDLES = 60;
+
+/**
+ * The CoinGecko pool OHLCV request behind each interval. CoinGecko has no 2, 10 or 30 minute
+ * candles, so those are built from `group` of the next size down.
+ */
+export const CHART_FEEDS: Record<ChartInterval, { timeframe: "minute" | "hour" | "day"; aggregate: number; group: number }> = {
+  "1m": { timeframe: "minute", aggregate: 1, group: 1 },
+  "2m": { timeframe: "minute", aggregate: 1, group: 2 },
+  "5m": { timeframe: "minute", aggregate: 5, group: 1 },
+  "10m": { timeframe: "minute", aggregate: 5, group: 2 },
+  "15m": { timeframe: "minute", aggregate: 15, group: 1 },
+  "30m": { timeframe: "minute", aggregate: 15, group: 2 },
+  "1h": { timeframe: "hour", aggregate: 1, group: 1 },
+  "4h": { timeframe: "hour", aggregate: 4, group: 1 },
+  "1d": { timeframe: "day", aggregate: 1, group: 1 },
 };
 
 /**
- * Merges neighbouring candles so at most `max` are drawn. Each merged candle keeps the first
- * time and open, the last close, the highest high, the lowest low and the summed volume.
- * Grouping runs from the newest candle back, so the latest one is never a thin leftover.
+ * Merges candles into buckets of `seconds`, cut on the clock as an exchange does, so a 10 minute
+ * candle starts at :00, :10, :20. Input must be oldest first. Each bucket keeps the first open,
+ * the last close, the highest high, the lowest low and the summed volume.
  */
-export function bucketCandles(candles: Candle[], max: number): Candle[] {
-  if (max < 1 || candles.length <= max) return candles;
-  const size = Math.ceil(candles.length / max);
+export function groupCandles(candles: Candle[], seconds: number): Candle[] {
   const out: Candle[] = [];
-  for (let end = candles.length; end > 0; end -= size) {
-    const group = candles.slice(Math.max(0, end - size), end);
-    out.push([
-      group[0]![0],
-      group[0]![1],
-      Math.max(...group.map((c) => c[2])),
-      Math.min(...group.map((c) => c[3])),
-      group[group.length - 1]![4],
-      group.reduce((sum, c) => sum + c[5], 0),
-    ]);
+  for (const [ts, open, high, low, close, volume] of candles) {
+    const start = Math.floor(ts / seconds) * seconds;
+    const last = out[out.length - 1];
+    if (last && last[0] === start) {
+      out[out.length - 1] = [start, last[1], Math.max(last[2], high), Math.min(last[3], low), close, last[5] + volume];
+    } else {
+      out.push([start, open, high, low, close, volume]);
+    }
   }
-  return out.reverse();
+  return out;
 }
 
 /** Price range to draw, padded so the line never touches an edge. A flat series still gets height. */

@@ -1,4 +1,4 @@
-import { CHART_RANGES, bucketCandles, changePct, priceDomain, slotAt, type ChartRange } from '@steward-pocket/desk'
+import { CHART_INTERVALS, changePct, priceDomain, slotAt, type ChartInterval } from '@steward-pocket/desk'
 import { useQuery } from '@tanstack/react-query'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
@@ -19,8 +19,6 @@ const COLOR = {
 const HEIGHT = 220
 /** Room on the right for price labels, as on an exchange chart. */
 const AXIS = 66
-/** More candles than this are too thin to see on a phone. */
-const MAX_CANDLES = 60
 const REFRESH_MS = 60_000
 
 /** True while this screen is the one in front, so a chart left behind stops asking for prices. */
@@ -58,7 +56,7 @@ function Tabs<T extends string>({
   onChange: (next: T) => void
 }) {
   return (
-    <View className="flex-row gap-1">
+    <View className="flex-row flex-wrap gap-1">
       {options.map((option) => (
         <Pressable
           accessibilityRole="button"
@@ -82,21 +80,20 @@ function Tabs<T extends string>({
  * crosshair on one point and read its time, open, high, low, close and volume.
  */
 export function PriceChart({ apiUrl, mint, wallet }: { apiUrl: string; mint: string; wallet: string }) {
-  const [range, setRange] = useState<ChartRange>('24H')
-  const [style, setStyle] = useState<'Line' | 'Candles'>('Line')
+  const [interval, setCandleSize] = useState<ChartInterval>('15m')
+  const [style, setStyle] = useState<'Line' | 'Candles'>('Candles')
   const [width, setWidth] = useState(0)
   // The touched candle's time, so the crosshair stays on it when a refresh shifts the series.
   const [pickedAt, setPickedAt] = useState<number | null>(null)
   const visible = useVisible()
   const chart = useQuery({
-    queryFn: () => fetchChart(apiUrl, mint, wallet, range),
-    queryKey: ['chart', apiUrl, mint, range],
+    queryFn: () => fetchChart(apiUrl, mint, wallet, interval),
+    queryKey: ['chart', apiUrl, mint, interval],
     refetchInterval: visible ? REFRESH_MS : false,
     staleTime: REFRESH_MS,
   })
 
-  const all = chart.data?.candles ?? []
-  const candles = style === 'Candles' ? bucketCandles(all, MAX_CANDLES) : all
+  const candles = chart.data?.candles ?? []
   const plot = Math.max(0, width - AXIS)
   const [low, high] = priceDomain(candles)
   const step = candles.length ? plot / candles.length : 0
@@ -107,7 +104,7 @@ export function PriceChart({ apiUrl, mint, wallet }: { apiUrl: string; mint: str
   const picked = pickedAt === null ? -1 : candles.findIndex((c) => c[0] === pickedAt)
   const hit = picked >= 0 ? candles[picked] : null
   const shown = hit ?? last
-  const change = changePct(all)
+  const change = changePct(candles)
   const trend = change !== null && change < 0 ? COLOR.down : COLOR.up
 
   const pick = (touchX: number) => {
@@ -143,7 +140,7 @@ export function PriceChart({ apiUrl, mint, wallet }: { apiUrl: string; mint: str
         ) : change !== null ? (
           <Text className="text-sm font-semibold" style={{ color: trend }}>
             {change >= 0 ? '+' : ''}
-            {change.toFixed(2)}% in {range}
+            {change.toFixed(2)}% shown
           </Text>
         ) : null}
       </View>
@@ -157,12 +154,12 @@ export function PriceChart({ apiUrl, mint, wallet }: { apiUrl: string; mint: str
         {chart.isLoading ? <ActivityIndicator color="#5B9BFF" /> : null}
         {!chart.isLoading && candles.length < 2 ? (
           <Text className="text-sm leading-5 text-[#8D9BB5]">
-            {chart.error ? chart.error.message : `No price history for ${range} on this token's pool.`}
+            {chart.error ? chart.error.message : `No ${interval} price history on this token's pool.`}
           </Text>
         ) : null}
         {width > 0 && candles.length >= 2 ? (
           <GestureDetector gesture={touch}>
-            <View accessibilityLabel={`Price chart for ${range}. Touch to read a point.`} collapsable={false}>
+            <View accessibilityLabel={`Price chart, ${interval} candles. Touch to read a point.`} collapsable={false}>
               <Svg height={HEIGHT} width={width}>
                 {[0.1, 0.37, 0.63, 0.9].map((at) => {
                   const value = low + (high - low) * at
@@ -271,24 +268,22 @@ export function PriceChart({ apiUrl, mint, wallet }: { apiUrl: string; mint: str
           <Text className="text-[10px] text-[#8D9BB5]">{stamp(last[0])}</Text>
         </View>
       ) : null}
-      <View className="flex-row justify-between">
-        <Tabs
-          onChange={(next) => {
-            setRange(next)
-            reset()
-          }}
-          options={CHART_RANGES}
-          value={range}
-        />
-        <Tabs
-          onChange={(next) => {
-            setStyle(next)
-            reset()
-          }}
-          options={['Line', 'Candles'] as const}
-          value={style}
-        />
-      </View>
+      <Tabs
+        onChange={(next) => {
+          setCandleSize(next)
+          reset()
+        }}
+        options={CHART_INTERVALS}
+        value={interval}
+      />
+      <Tabs
+        onChange={(next) => {
+          setStyle(next)
+          reset()
+        }}
+        options={['Candles', 'Line'] as const}
+        value={style}
+      />
       <Text className="text-[10px] text-[#8D9BB5]">
         {chart.data?.source === 'fixture'
           ? 'Sample candles, not live CoinGecko data.'
