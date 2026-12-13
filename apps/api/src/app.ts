@@ -1,4 +1,4 @@
-import { ImpactCurve, parseRule, TAKE_PROFIT_QUESTION, type ExitRow, type FigureSource, type RowSources, type GuardOutcome, type HoldingRef, type Mandate } from "@steward-pocket/desk";
+import { CHART_RANGES, CHART_WINDOWS, ImpactCurve, parseRule, TAKE_PROFIT_QUESTION, type ChartRange, type ExitRow, type FigureSource, type RowSources, type GuardOutcome, type HoldingRef, type Mandate } from "@steward-pocket/desk";
 import { describeTrigger, launchCooldown, quoteNetFactor, STOP_LOSS_KINDS, watchesPrice, type DevSale, type EventType, type GuardContext } from "@steward/core";
 import { adviceFor } from "./advice";
 import { MIN_USD, partThatFits, slotForRest, soldLastHourUsd, type Fit } from "./fit";
@@ -572,6 +572,27 @@ export function createApp(deps: AppDeps) {
     };
   }
 
+  /**
+   * Candles for the token page's price chart, from the token's main pool. The pool is looked up at
+   * most every ten minutes, so a chart left open costs one CoinGecko call a minute, shared by everyone.
+   */
+  async function priceChart(mint: string, range: ChartRange) {
+    const window = CHART_WINDOWS[range];
+    if (!cg.configured) {
+      const parts = fixtureCatalog().find((p) => p.mint === mint);
+      // The samples hold hourly candles only.
+      const candles = window.timeframe === "hour" ? (parts?.candles.slice(-window.limit * window.aggregate) ?? []) : [];
+      return { source: "fixture" as const, pool: null, candles, fetchedAt: new Date(now()).toISOString() };
+    }
+    const poolsBody = await softGet(`/onchain/networks/solana/tokens/${mint}/pools`, { page: 1 }, 10 * 60_000);
+    const address = poolsBody ? (mapPools(poolsBody, mint)[0]?.address ?? "") : "";
+    if (!BASE58.test(address)) return { source: "coingecko" as const, pool: null, candles: [], fetchedAt: new Date(now()).toISOString() };
+    const path = `/onchain/networks/solana/pools/${address}/ohlcv/${window.timeframe}`;
+    const params = { aggregate: window.aggregate, limit: window.limit, currency: "usd", token: mint, include_empty_intervals: "true" };
+    const body = await softGet(path, params, 60_000);
+    return { source: "coingecko" as const, pool: address, candles: body ? mapOhlcv(body) : [], fetchedAt: cg.fetchedAt(path, params) ?? new Date(now()).toISOString() };
+  }
+
   async function handle(req: Request): Promise<Response> {
     if (req.method === "OPTIONS") return json({ ok: true });
     const url = new URL(req.url);
@@ -612,6 +633,15 @@ export function createApp(deps: AppDeps) {
         const address = addressFromText(url.searchParams.get("address") ?? "");
         if (!address) throw Object.assign(new Error("That is not a Solana wallet or token address."), { status: 400 });
         return json({ address, kind: await resolveAddress(deps.fetch, deps.env.mainnetRpc, address) });
+      }
+      const chartPath = req.method === "GET" ? url.pathname.match(/^\/v1\/tokens\/([^/]+)\/chart$/) : null;
+      if (chartPath) {
+        const mint = decodeURIComponent(chartPath[1]!);
+        if (!BASE58.test(mint) && !fixtureCatalog().some((p) => p.mint === mint)) return fail(400, "That is not a mint address");
+        const asked = url.searchParams.get("range") ?? "24H";
+        const range = CHART_RANGES.find((r) => r === asked);
+        if (!range) return fail(400, `Range must be one of ${CHART_RANGES.join(", ")}`);
+        return json({ attribution: ATTRIBUTION, range, ...(await priceChart(mint, range)) });
       }
       if (req.method === "GET" && url.pathname.startsWith("/v1/tokens/")) {
         const mint = decodeURIComponent(url.pathname.slice("/v1/tokens/".length));

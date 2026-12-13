@@ -6,6 +6,7 @@ import { fetchToken } from '@/features/desk/api'
 import { bps, days, taxPct, usd } from '@/features/desk/format'
 import { explainDump } from '@steward-pocket/desk'
 import { pinWatch, readWatch } from '@/features/desk/local-store'
+import { PriceChart } from '@/features/desk/price-chart'
 import { RiskBadges } from '@/features/desk/risk-badges'
 import { Sourced, walletSaysSource } from '@/features/desk/source-sheet'
 import { Attribution, DeskButton, ModeBanner, Stat, priceText } from '@/features/desk/ui'
@@ -65,6 +66,7 @@ export function TokenScreen({ mint }: { mint: string }) {
               <Text className="text-sm leading-5 text-[#EEF2FA]">{token.data.launch.note}</Text>
             </View>
           ) : null}
+          <PriceChart apiUrl={desk.apiUrl} key={row.mint} mint={row.mint} wallet={desk.account?.address ?? ''} />
           <View className="flex-row flex-wrap gap-2">
             <Stat label={held ? 'Wallet says' : 'Example sale'} source={walletSaysSource(row.sources?.price)} value={usd(row.quotedUsd)} />
             <Stat label="Cash out" source={row.sources?.cashOut} value={usd(row.realisableUsd)} />

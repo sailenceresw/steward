@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { bucketCandles, changePct, priceDomain, slotAt } from "./chart";
+import type { Candle } from "./types";
+
+const c = (t: number, o: number, h: number, l: number, close: number, v = 1): Candle => [t, o, h, l, close, v];
+const series = [c(1, 1, 2, 0.5, 1.5), c(2, 1.5, 3, 1, 2), c(3, 2, 2.5, 1.5, 1.8), c(4, 1.8, 4, 1.7, 3), c(5, 3, 3.5, 2, 2)];
+
+describe("bucketCandles", () => {
+  it("leaves a short series alone", () => {
+    expect(bucketCandles(series, 5)).toBe(series);
+  });
+
+  it("keeps open, high, low, close and volume, grouping from the newest", () => {
+    expect(bucketCandles(series, 3)).toEqual([c(1, 1, 2, 0.5, 1.5, 1), c(2, 1.5, 3, 1, 1.8, 2), c(4, 1.8, 4, 1.7, 2, 2)]);
+  });
+});
+
+describe("chart geometry", () => {
+  it("pads the price range and gives a flat series height", () => {
+    const [lo, hi] = priceDomain(series);
+    expect(lo).toBeLessThan(0.5);
+    expect(hi).toBeGreaterThan(4);
+    const [flatLo, flatHi] = priceDomain([c(1, 2, 2, 2, 2)]);
+    expect(flatHi).toBeGreaterThan(flatLo);
+  });
+
+  it("finds the touched candle and stays inside the series", () => {
+    expect(slotAt(0, 100, 5)).toBe(0);
+    expect(slotAt(50, 100, 5)).toBe(2);
+    expect(slotAt(500, 100, 5)).toBe(4);
+    expect(slotAt(-5, 100, 5)).toBe(0);
+    expect(slotAt(10, 100, 0)).toBe(-1);
+  });
+
+  it("reports the change over the range", () => {
+    expect(changePct(series)).toBe(100);
+    expect(changePct([])).toBeNull();
+  });
+});
