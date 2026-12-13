@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupCandles, changePct, priceDomain, slotAt } from "./chart";
+import { bucketStart, groupCandles, changePct, priceDomain, slotAt } from "./chart";
 import type { Candle } from "./types";
 
 const c = (t: number, o: number, h: number, l: number, close: number, v = 1): Candle => [t, o, h, l, close, v];
@@ -9,6 +9,18 @@ describe("groupCandles", () => {
   it("cuts buckets on the clock and keeps open, high, low, close and volume", () => {
     const minutes = [c(60, 1, 2, 0.5, 1.5), c(120, 1.5, 3, 1, 2), c(180, 2, 2.5, 1.5, 1.8), c(300, 1.8, 4, 1.7, 3)];
     expect(groupCandles(minutes, 120)).toEqual([c(0, 1, 2, 0.5, 1.5, 1), c(120, 1.5, 3, 1, 1.8, 2), c(240, 1.8, 4, 1.7, 3, 1)]);
+  });
+});
+
+describe("calendar buckets", () => {
+  const at = (iso: string) => Date.parse(iso) / 1000;
+
+  it("starts weeks on Monday and months and years on the first, in UTC", () => {
+    const sunday = at("2026-12-13T17:00:00Z");
+    expect(bucketStart(sunday, "week")).toBe(at("2026-12-07T00:00:00Z"));
+    expect(bucketStart(at("2026-12-14T00:00:00Z"), "week")).toBe(at("2026-12-14T00:00:00Z"));
+    expect(bucketStart(sunday, "month")).toBe(at("2026-12-01T00:00:00Z"));
+    expect(bucketStart(sunday, "year")).toBe(at("2026-01-01T00:00:00Z"));
   });
 });
 

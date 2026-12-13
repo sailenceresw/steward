@@ -1,4 +1,4 @@
-import { CHART_INTERVALS, changePct, priceDomain, slotAt, type ChartInterval } from '@steward-pocket/desk'
+import { CHART_FEEDS, CHART_INTERVALS, changePct, priceDomain, slotAt, type ChartInterval } from '@steward-pocket/desk'
 import { useQuery } from '@tanstack/react-query'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
@@ -37,13 +37,15 @@ function useVisible() {
   return visible
 }
 
-function stamp(seconds: number): string {
-  return new Date(seconds * 1000).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+/** A candle's start. Day and longer candles are cut in UTC, so they show the UTC date and year. */
+function stamp(seconds: number, interval: ChartInterval): string {
+  const daily = CHART_FEEDS[interval].timeframe === 'day'
+  return new Date(seconds * 1000).toLocaleString(
+    undefined,
+    daily
+      ? { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }
+      : { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' },
+  )
 }
 
 function Tabs<T extends string>({
@@ -146,18 +148,18 @@ export function PriceChart({ apiUrl, mint, wallet }: { apiUrl: string; mint: str
       </View>
       {shown ? (
         <Text className="text-xs leading-5 text-[#8D9BB5]" style={{ fontVariant: ['tabular-nums'] }}>
-          {hit ? stamp(shown[0]) : `Latest, ${stamp(shown[0])}`}
+          {hit ? stamp(shown[0], interval) : `Latest, ${stamp(shown[0], interval)}`}
           {'\n'}O {price(shown[1])} H {price(shown[2])} L {price(shown[3])} C {price(shown[4])} Vol {usd(shown[5])}
         </Text>
       ) : null}
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: HEIGHT }}>
         {chart.isLoading ? <ActivityIndicator color="#5B9BFF" /> : null}
-        {!chart.isLoading && candles.length < 2 ? (
+        {!chart.isLoading && candles.length === 0 ? (
           <Text className="text-sm leading-5 text-[#8D9BB5]">
             {chart.error ? chart.error.message : `No ${interval} price history on this token's pool.`}
           </Text>
         ) : null}
-        {width > 0 && candles.length >= 2 ? (
+        {width > 0 && candles.length > 0 ? (
           <GestureDetector gesture={touch}>
             <View accessibilityLabel={`Price chart, ${interval} candles. Touch to read a point.`} collapsable={false}>
               <Svg height={HEIGHT} width={width}>
@@ -262,10 +264,10 @@ export function PriceChart({ apiUrl, mint, wallet }: { apiUrl: string; mint: str
           </GestureDetector>
         ) : null}
       </View>
-      {candles.length >= 2 ? (
+      {candles.length > 0 ? (
         <View className="flex-row justify-between" style={{ marginRight: AXIS }}>
-          <Text className="text-[10px] text-[#8D9BB5]">{stamp(candles[0][0])}</Text>
-          <Text className="text-[10px] text-[#8D9BB5]">{stamp(last[0])}</Text>
+          <Text className="text-[10px] text-[#8D9BB5]">{stamp(candles[0][0], interval)}</Text>
+          <Text className="text-[10px] text-[#8D9BB5]">{stamp(last[0], interval)}</Text>
         </View>
       ) : null}
       <Tabs

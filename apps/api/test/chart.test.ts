@@ -52,6 +52,28 @@ describe("price chart candles", () => {
     expect(body.candles).toEqual([[0, 1, 3, 1, 2.5, 15]]);
   });
 
+  it("reads older pages of daily candles to build months", async () => {
+    const day = 86_400;
+    const newest = Date.parse("2026-12-13T00:00:00Z") / 1000;
+    const urls: string[] = [];
+    const fetch: FetchLike = async (url) => {
+      urls.push(url);
+      if (!url.includes("/ohlcv/")) {
+        return { status: 200, body: { data: [{ attributes: { address: POOL, base_token_price_usd: "2", reserve_in_usd: "1000" }, relationships: { base_token: { data: { id: `solana_${MINT}` } } } }] } };
+      }
+      // A full first page, then a short one where the pool's history begins.
+      const before = Number(new URL(url).searchParams.get("before_timestamp") ?? newest);
+      const count = url.includes("before_timestamp") ? 20 : 180;
+      const last = Math.floor(before / day) * day;
+      return { status: 200, body: { data: { attributes: { ohlcv_list: Array.from({ length: count }, (_, i) => [last - i * day, 1, 2, 1, 1, 10]) } } } };
+    };
+    const app = createApp({ env: { ...readEnv({}), apiKey: "key", pollMs: 0 }, store: memoryStore(), fetch, now: () => NOW });
+    const body = await (await app.handle(new Request(`http://pocket.test/v1/tokens/${MINT}/chart?interval=1M`))).json();
+    expect(urls.filter((u) => u.includes("/ohlcv/day"))).toHaveLength(2);
+    expect(body.candles.reduce((sum: number, c: number[]) => sum + c[5]!, 0)).toBe(2000);
+    expect(body.candles.map((c: number[]) => new Date(c[0]! * 1000).getUTCDate()).every((d: number) => d === 1)).toBe(true);
+  });
+
   it("refuses an unknown interval or a bad mint", async () => {
     const { get, urls } = live();
     expect((await get("?interval=3m")).status).toBe(400);

@@ -1,4 +1,4 @@
-import { CHART_CANDLES, CHART_FEEDS, CHART_INTERVALS, groupCandles, ImpactCurve, parseRule, TAKE_PROFIT_QUESTION, type Candle, type ChartInterval, type ExitRow, type FigureSource, type RowSources, type GuardOutcome, type HoldingRef, type Mandate } from "@steward-pocket/desk";
+import { CHART_CANDLES, CHART_FEEDS, CHART_INTERVALS, DAYS_PER_PAGE, groupCandles, ImpactCurve, parseRule, TAKE_PROFIT_QUESTION, type Candle, type ChartInterval, type ExitRow, type FigureSource, type RowSources, type GuardOutcome, type HoldingRef, type Mandate } from "@steward-pocket/desk";
 import { describeTrigger, launchCooldown, quoteNetFactor, STOP_LOSS_KINDS, watchesPrice, type DevSale, type EventType, type GuardContext } from "@steward/core";
 import { adviceFor } from "./advice";
 import { MIN_USD, partThatFits, slotForRest, soldLastHourUsd, type Fit } from "./fit";
@@ -581,12 +581,13 @@ export function createApp(deps: AppDeps) {
     const unit = { minute: 60, hour: 3600, day: 86_400 }[feed.timeframe];
     const seconds = unit * feed.aggregate * feed.group;
     // One extra group, so the oldest candle drawn is never built from half its parts.
-    const limit = (CHART_CANDLES + 1) * feed.group;
-    const shape = (list: Candle[]) => (feed.group > 1 ? groupCandles(list, seconds) : list).slice(-CHART_CANDLES);
+    const limit = feed.period ? DAYS_PER_PAGE : (CHART_CANDLES + 1) * feed.group;
+    const size = feed.period ?? seconds;
+    const shape = (list: Candle[]) => (feed.group > 1 || feed.period ? groupCandles(list, size) : list).slice(-CHART_CANDLES);
     if (!cg.configured) {
       const parts = fixtureCatalog().find((p) => p.mint === mint);
       // The samples hold hourly candles only.
-      const candles = seconds >= 3600 ? groupCandles(parts?.candles ?? [], seconds).slice(-CHART_CANDLES) : [];
+      const candles = seconds >= 3600 ? groupCandles(parts?.candles ?? [], size).slice(-CHART_CANDLES) : [];
       return { source: "fixture" as const, pool: null, candles, fetchedAt: new Date(now()).toISOString() };
     }
     const poolsBody = await softGet(`/onchain/networks/solana/tokens/${mint}/pools`, { page: 1 }, 10 * 60_000);
@@ -595,7 +596,26 @@ export function createApp(deps: AppDeps) {
     const path = `/onchain/networks/solana/pools/${address}/ohlcv/${feed.timeframe}`;
     const params = { aggregate: feed.aggregate, limit, currency: "usd", token: mint, include_empty_intervals: "true" };
     const body = await softGet(path, params, 60_000);
-    return { source: "coingecko" as const, pool: address, candles: body ? shape(mapOhlcv(body)) : [], fetchedAt: cg.fetchedAt(path, params) ?? new Date(now()).toISOString() };
+    return { source: "coingecko" as const, pool: address, candles: body ? shape([...(await olderCandles(path, params, mapOhlcv(body), feed.pages ?? 1)), ...mapOhlcv(body)]) : [], fetchedAt: cg.fetchedAt(path, params) ?? new Date(now()).toISOString() };
+  }
+
+  /**
+   * The pages before the newest one, oldest first, for candle sizes that need more than six months.
+   * Past days do not change, so they are kept for a day. A page that fails ends the history there.
+   */
+  async function olderCandles(path: string, params: Record<string, string | number>, newest: Candle[], pages: number): Promise<Candle[]> {
+    const older: Candle[] = [];
+    let page = newest;
+    for (let n = 1; n < pages && page.length >= DAYS_PER_PAGE; n++) {
+      try {
+        page = mapOhlcv(await cg.get(path, { ...params, before_timestamp: page[0]![0] - 1 }, 24 * 60 * 60_000));
+      } catch (err) {
+        if (err instanceof CoinGeckoError || (err instanceof Error && err.name === "BudgetError")) break;
+        throw err;
+      }
+      older.unshift(...page);
+    }
+    return older;
   }
 
   async function handle(req: Request): Promise<Response> {
