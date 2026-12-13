@@ -85,7 +85,8 @@ export function PriceChart({ apiUrl, mint, wallet }: { apiUrl: string; mint: str
   const [range, setRange] = useState<ChartRange>('24H')
   const [style, setStyle] = useState<'Line' | 'Candles'>('Line')
   const [width, setWidth] = useState(0)
-  const [picked, setPicked] = useState<number | null>(null)
+  // The touched candle's time, so the crosshair stays on it when a refresh shifts the series.
+  const [pickedAt, setPickedAt] = useState<number | null>(null)
   const visible = useVisible()
   const chart = useQuery({
     queryFn: () => fetchChart(apiUrl, mint, wallet, range),
@@ -103,14 +104,15 @@ export function PriceChart({ apiUrl, mint, wallet }: { apiUrl: string; mint: str
   const y = (value: number) => HEIGHT - ((value - low) / (high - low)) * HEIGHT
 
   const last = candles[candles.length - 1]
-  const hit = picked !== null && picked < candles.length ? candles[picked] : null
+  const picked = pickedAt === null ? -1 : candles.findIndex((c) => c[0] === pickedAt)
+  const hit = picked >= 0 ? candles[picked] : null
   const shown = hit ?? last
   const change = changePct(all)
   const trend = change !== null && change < 0 ? COLOR.down : COLOR.up
 
   const pick = (touchX: number) => {
     const i = slotAt(touchX, plot, candles.length)
-    setPicked(i < 0 ? null : i)
+    setPickedAt(i < 0 ? null : candles[i][0])
   }
   // A sideways drag reads the chart. An up or down drag is left to the page, so it still scrolls.
   const touch = Gesture.Race(
@@ -125,7 +127,7 @@ export function PriceChart({ apiUrl, mint, wallet }: { apiUrl: string; mint: str
       .runOnJS(true),
   )
 
-  const reset = () => setPicked(null)
+  const reset = () => setPickedAt(null)
   const line = candles.map((c, i) => `${i ? 'L' : 'M'}${x(i)},${y(c[4])}`).join('')
 
   return (
@@ -211,7 +213,7 @@ export function PriceChart({ apiUrl, mint, wallet }: { apiUrl: string; mint: str
                     ]
                   })
                 )}
-                {hit && picked !== null ? (
+                {hit ? (
                   <>
                     <Line
                       stroke={COLOR.ink}
