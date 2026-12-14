@@ -150,10 +150,15 @@ export function PriceChart({ apiUrl, mint, wallet }: { apiUrl: string; mint: str
         ) : null}
       </View>
       {shown ? (
-        <Text className="text-xs leading-5 text-[#8D9BB5]" style={{ fontVariant: ['tabular-nums'] }}>
-          {hit ? stamp(shown[0], interval) : `Latest, ${stamp(shown[0], interval)}`}
-          {'\n'}O {price(shown[1])} H {price(shown[2])} L {price(shown[3])} C {price(shown[4])} Vol {usd(shown[5])}
-        </Text>
+        <View>
+          {/* One line each, whatever the numbers, so the chart never moves under the finger. */}
+          <Text className="text-xs leading-5 text-[#8D9BB5]" numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>
+            {hit ? stamp(shown[0], interval) : `Latest, ${stamp(shown[0], interval)}`} · Vol {usd(shown[5])}
+          </Text>
+          <Text adjustsFontSizeToFit className="text-xs text-[#8D9BB5]" numberOfLines={1} style={{ fontVariant: ['tabular-nums'], height: 20, lineHeight: 20 }}>
+            O {price(shown[1])} H {price(shown[2])} L {price(shown[3])} C {price(shown[4])}
+          </Text>
+        </View>
       ) : null}
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: HEIGHT }}>
         {chart.isLoading ? <ActivityIndicator color="#5B9BFF" /> : null}
