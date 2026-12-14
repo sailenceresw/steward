@@ -18,7 +18,7 @@ import { verifyWalletMessage } from "./verify";
 import type { GenesisResult } from "./genesis";
 import { DRIP_LAMPORTS, ENOUGH_LAMPORTS, type Dripper } from "./drip";
 import { indexSolanaPlatforms, nativeSol, parseTokenAccounts, SolanaCoinIndex, TOKEN_2022, TOKEN_PROGRAM, unpriced, type ChainHolding, type UnpricedHolding } from "./tokens";
-import { coinIds, mapTop, mapTrending, TOP_PARAMS, TOP_PATH, TOP_SKIP_CATEGORIES, TOP_SKIP_TTL, TOP_TTL, topSkipParams, TRENDING_PATH, TRENDING_TTL } from "./trending";
+import { ALL_MAX_PAGE, ALL_PER_PAGE, coinIds, mapSearch, mapTop, mapTrending, SEARCH_PATH, SEARCH_TTL, TOP_PARAMS, TOP_PATH, TOP_SKIP_CATEGORIES, TOP_SKIP_TTL, TOP_TTL, topSkipParams, TRENDING_PATH, TRENDING_TTL } from "./trending";
 import { watchRows } from "./watch";
 
 export const ATTRIBUTION = "Data by Coingecko API";
@@ -572,6 +572,16 @@ export function createApp(deps: AppDeps) {
     };
   }
 
+  /** One page of CoinGecko's ranked Solana tokens, without coins that stand for something else. */
+  async function rankedTokens(page: number) {
+    const body = await cg.get(TOP_PATH, { ...TOP_PARAMS, per_page: ALL_PER_PAGE, page }, TOP_TTL);
+    const mints = await coins.mintsById(async () => indexSolanaPlatforms(await cg.get("/coins/list", { include_platform: "true" }, 24 * 60 * 60_000)));
+    // A category that fails to load only lets its coins through; the list still serves.
+    const skipLists = await Promise.allSettled(TOP_SKIP_CATEGORIES.map((c) => cg.get(TOP_PATH, topSkipParams(c), TOP_SKIP_TTL)));
+    const skip = coinIds(skipLists.map((r) => (r.status === "fulfilled" ? r.value : null)));
+    return { rows: mapTop(body, mints, skip), more: Array.isArray(body) && body.length >= ALL_PER_PAGE && page < ALL_MAX_PAGE };
+  }
+
   /**
    * Candles for the token page's price chart, from the token's main pool. The pool is looked up at
    * most every ten minutes, so a chart left open costs one CoinGecko call a minute, shared by everyone.
@@ -637,12 +647,26 @@ export function createApp(deps: AppDeps) {
         if (!cg.configured) {
           return json({ attribution: ATTRIBUTION, source: "fixture", ttlMs: TOP_TTL, rows: [], note: "Top tokens need COINGECKO_API_KEY on the proxy." });
         }
-        const body = await cg.get(TOP_PATH, { ...TOP_PARAMS }, TOP_TTL);
-        const mints = await coins.mintsById(async () => indexSolanaPlatforms(await cg.get("/coins/list", { include_platform: "true" }, 24 * 60 * 60_000)));
-        // A category that fails to load only lets its coins through; the list still serves.
-        const skipLists = await Promise.allSettled(TOP_SKIP_CATEGORIES.map((c) => cg.get(TOP_PATH, topSkipParams(c), TOP_SKIP_TTL)));
-        const skip = coinIds(skipLists.map((r) => (r.status === "fulfilled" ? r.value : null)));
-        return json({ attribution: ATTRIBUTION, source: "coingecko", ttlMs: TOP_TTL, rows: mapTop(body, mints, skip) });
+        return json({ attribution: ATTRIBUTION, source: "coingecko", ttlMs: TOP_TTL, rows: (await rankedTokens(1)).rows });
+      }
+      if (req.method === "GET" && url.pathname === "/v1/all") {
+        const page = Number(url.searchParams.get("page") ?? 1);
+        if (!Number.isInteger(page) || page < 1 || page > ALL_MAX_PAGE) return fail(400, `Page must be a whole number from 1 to ${ALL_MAX_PAGE}`);
+        if (!cg.configured) {
+          return json({ attribution: ATTRIBUTION, source: "fixture", ttlMs: TOP_TTL, page, more: false, rows: [], note: "The token list needs COINGECKO_API_KEY on the proxy." });
+        }
+        return json({ attribution: ATTRIBUTION, source: "coingecko", ttlMs: TOP_TTL, page, ...(await rankedTokens(page)) });
+      }
+      if (req.method === "GET" && url.pathname === "/v1/search") {
+        const q = (url.searchParams.get("q") ?? "").trim().slice(0, 64);
+        if (q.length < 2) return fail(400, "Type at least two letters of a name or symbol, or paste an address");
+        if (!cg.configured) {
+          return json({ attribution: ATTRIBUTION, source: "fixture", ttlMs: SEARCH_TTL, rows: [], note: "Search needs COINGECKO_API_KEY on the proxy." });
+        }
+        // An address keeps its case, which is part of it. A name does not, so two phones share one answer.
+        const query = BASE58.test(q) ? q : q.toLowerCase();
+        const body = await cg.get(SEARCH_PATH, { query, network: "solana", include: "base_token", page: 1 }, SEARCH_TTL);
+        return json({ attribution: ATTRIBUTION, source: "coingecko", ttlMs: SEARCH_TTL, rows: mapSearch(body) });
       }
       if (req.method === "GET" && url.pathname === "/v1/budget") {
         return json({ ...budgetView(deps.store, billed.wallet, deps.env.dailyBudget, now()), attribution: ATTRIBUTION });

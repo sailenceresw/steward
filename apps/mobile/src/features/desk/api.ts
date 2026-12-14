@@ -196,9 +196,14 @@ export function fetchTrending(apiUrl: string) {
   return request<{ rows: TrendingRow[]; ttlMs: number; source: 'coingecko' | 'fixture'; note?: string }>(`${apiUrl}/v1/trending`)
 }
 
-/** Top Solana tokens by CoinGecko market cap, stablecoins left out. One list for every phone. */
-export function fetchTop(apiUrl: string) {
-  return request<{ rows: TrendingRow[]; ttlMs: number; source: 'coingecko' | 'fixture'; note?: string }>(`${apiUrl}/v1/top`)
+/** One page of every ranked Solana token, largest CoinGecko market cap first, stablecoins left out. */
+export function fetchAll(apiUrl: string, page: number) {
+  return request<{ rows: TrendingRow[]; more: boolean; page: number; note?: string }>(`${apiUrl}/v1/all?page=${page}`)
+}
+
+/** Solana tokens by name, symbol or address, the most traded first. Covers tokens with no CoinGecko rank. */
+export function searchTokens(apiUrl: string, q: string) {
+  return request<{ rows: TrendingRow[]; note?: string }>(`${apiUrl}/v1/search?${new URLSearchParams({ q })}`)
 }
 
 export function fetchPriceOn(apiUrl: string, mint: string, date: string) {
