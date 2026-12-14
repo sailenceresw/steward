@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { useCallback, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import { fetchTop, fetchTrending } from '@/features/desk/api'
+import { AllTokens } from '@/features/desk/all-tokens'
+import { fetchTrending } from '@/features/desk/api'
 import { BacktestView } from '@/features/desk/backtest-view'
 import { pinWatch, readWatch, unpinWatch } from '@/features/desk/local-store'
 import { TrendingList } from '@/features/desk/trending-list'
@@ -11,27 +12,13 @@ import { Attribution } from '@/features/desk/ui'
 import { useDesk } from '@/features/desk/use-desk'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 
-type ListKind = 'trending' | 'top'
-type MarketsTab = ListKind | 'backtest'
+type MarketsTab = 'trending' | 'all' | 'backtest'
 
 const TABS: [MarketsTab, string][] = [
   ['trending', 'Trending'],
-  ['top', 'Top'],
+  ['all', 'All tokens'],
   ['backtest', 'Backtest'],
 ]
-
-const COPY: Record<ListKind, { title: string; note: string; loading: string }> = {
-  trending: {
-    title: 'Trending on Solana',
-    note: 'Trending on CoinGecko now. Tap a token to see what it really sells for, or the star to follow it.',
-    loading: 'Reading trending pools',
-  },
-  top: {
-    title: 'Top Solana tokens',
-    note: 'Largest by CoinGecko market cap. SOL, stablecoins, wrapped and staked coins, and tokenized funds are left out.',
-    loading: 'Reading top tokens',
-  },
-}
 
 /** Markets: what is moving on Solana. Pins live on the Watchlist tab. */
 export function MarketsScreen() {
@@ -47,18 +34,11 @@ export function MarketsScreen() {
     queryKey: ['trending', desk.apiUrl],
     staleTime: 10 * 60_000,
   })
-  // Top by market cap is read only when its tab is open.
-  const top = useQuery({
-    enabled: view === 'top',
-    queryFn: () => fetchTop(desk.apiUrl),
-    queryKey: ['top', desk.apiUrl],
-    staleTime: 10 * 60_000,
-  })
-  const list = view === 'top' ? top : trending
-  const copy = COPY[view === 'top' ? 'top' : 'trending']
 
   // A pin removed on the Watchlist tab clears its star here.
   useFocusEffect(useCallback(() => setPins(new Set(readWatch().map((item) => item.mint))), []))
+
+  const open = (row: TrendingRow) => router.push({ pathname: '/markets/token/[mint]', params: { mint: row.mint } })
 
   function star(row: TrendingRow) {
     if (pins.has(row.mint)) unpinWatch(row.mint)
@@ -69,8 +49,8 @@ export function MarketsScreen() {
   return (
     <ShellUiPage
       contentContainerClassName="pb-8"
-      onRefresh={view === 'backtest' ? undefined : () => void list.refetch()}
-      refreshing={view === 'backtest' ? false : list.isRefetching}
+      onRefresh={view === 'trending' ? () => void trending.refetch() : undefined}
+      refreshing={view === 'trending' && trending.isRefetching}
     >
       <View accessibilityRole="tablist" className="flex-row rounded-2xl bg-[#131C2E] p-1">
         {TABS.map(([key, tab]) => (
@@ -92,24 +72,24 @@ export function MarketsScreen() {
           <BacktestView onOpen={(mint) => router.push({ pathname: '/markets/token/[mint]', params: { mint } })} />
           <Attribution />
         </>
+      ) : view === 'all' ? (
+        <>
+          <AllTokens apiUrl={desk.apiUrl} onOpen={open} onStar={star} pinned={pins} />
+          <Attribution />
+        </>
       ) : (
         <>
           <View className="gap-2">
-            <Text className="text-2xl font-bold text-[#EEF2FA]">{copy.title}</Text>
-            <Text className="text-sm leading-5 text-[#8D9BB5]">{copy.note}</Text>
+            <Text className="text-2xl font-bold text-[#EEF2FA]">Trending on Solana</Text>
+            <Text className="text-sm leading-5 text-[#8D9BB5]">
+              Trending on CoinGecko now. Tap a token to see what it really sells for, or the star to follow it.
+            </Text>
           </View>
-          {list.isLoading ? <Text className="text-sm text-[#8D9BB5]">{copy.loading}</Text> : null}
-          {list.error ? <Text className="text-sm text-[#F87171]">{list.error.message}</Text> : null}
-          {list.data?.note ? <Text className="text-sm text-[#5B9BFF]">{list.data.note}</Text> : null}
-          {list.data ? (
-            <TrendingList
-              onOpen={(row) => router.push({ pathname: '/markets/token/[mint]', params: { mint: row.mint } })}
-              onStar={star}
-              pinned={pins}
-              rows={list.data.rows.slice(0, view === 'top' ? 25 : 10)}
-            />
-          ) : null}
-          {list.data?.rows.length ? <Attribution /> : null}
+          {trending.isLoading ? <Text className="text-sm text-[#8D9BB5]">Reading trending pools</Text> : null}
+          {trending.error ? <Text className="text-sm text-[#F87171]">{trending.error.message}</Text> : null}
+          {trending.data?.note ? <Text className="text-sm text-[#5B9BFF]">{trending.data.note}</Text> : null}
+          {trending.data ? <TrendingList onOpen={open} onStar={star} pinned={pins} rows={trending.data.rows.slice(0, 10)} /> : null}
+          {trending.data?.rows.length ? <Attribution /> : null}
         </>
       )}
     </ShellUiPage>

@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from 'react-native'
-import { price } from '@/features/desk/format'
+import { price, shortMint } from '@/features/desk/format'
 import type { TrendingRow } from '@/features/desk/types'
 
 function pct(value: number | null): string {
@@ -21,11 +21,14 @@ export function TrendingList({
   pinned,
   onOpen,
   onStar,
+  showMint = false,
 }: {
   rows: TrendingRow[]
   pinned: Set<string>
   onOpen: (row: TrendingRow) => void
   onStar: (row: TrendingRow) => void
+  /** Adds the address, for lists where two tokens can share a name. */
+  showMint?: boolean
 }) {
   return (
     <View className="gap-2">
@@ -61,6 +64,7 @@ export function TrendingList({
                   ? `Market cap ${compactUsd(row.marketCapUsd ?? null)}${row.rank ? ` · CoinGecko #${row.rank}` : ''} · 24h volume ${compactUsd(row.volumeH24Usd)}`
                   : `Liquidity ${compactUsd(row.reserveUsd)} · 24h volume ${compactUsd(row.volumeH24Usd)} · ${row.dex}`}
               </Text>
+              {showMint ? <Text className="text-xs text-[#8D9BB5]">Address {shortMint(row.mint)}</Text> : null}
             </Pressable>
             <Pressable
               accessibilityLabel={on ? `Remove ${row.symbol} from the watchlist` : `Pin ${row.symbol} to the watchlist`}

@@ -165,6 +165,46 @@ describe("top Solana tokens", () => {
     expect(mapTop({ error: "rate limited" }, MINTS)).toEqual([]);
   });
 
+  it("serves the ranked list page by page until CoinGecko runs out", async () => {
+    const full = Array.from({ length: 100 }, (_, i) => ({ id: `c${i}`, symbol: `c${i}`, name: `Coin ${i}`, current_price: 5, market_cap: 1000 - i, market_cap_rank: i + 1 }));
+    const fetch: FetchLike = async (url) => {
+      if (url.includes("/coins/list")) return { status: 200, body: [...full, { id: "last" }].map(({ id }) => ({ id, platforms: { solana: `mint-${id}` } })) };
+      if (url.includes("category=solana-ecosystem")) return { status: 200, body: new URL(url).searchParams.get("page") === "1" ? full : [{ ...full[0], id: "last" }] };
+      return { status: 200, body: [] };
+    };
+    const app = createApp({ env: { ...readEnv({}), apiKey: "test-key", pollMs: 0 }, store: memoryStore(), fetch });
+    const get = async (path: string) => {
+      const res = await app.handle(new Request(`http://pocket.test${path}`));
+      return { status: res.status, body: await res.json() };
+    };
+    const one = (await get("/v1/all?page=1")).body;
+    expect([one.rows.length, one.more, one.rows[0].mint]).toEqual([100, true, "mint-c0"]);
+    const two = (await get("/v1/all?page=2")).body;
+    expect([two.rows.length, two.more]).toEqual([1, false]);
+    for (const bad of ["0", "1.5", "x", "101"]) expect((await get(`/v1/all?page=${bad}`)).status).toBe(400);
+  });
+
+  it("searches every Solana pool and puts a copied name with no trades last", async () => {
+    const asked: string[] = [];
+    const pool = (mint: string, reserve: string, volume: string) => ({
+      attributes: { address: `pool-${mint}`, name: "POPCAT / SOL", base_token_price_usd: "0.02", reserve_in_usd: reserve, volume_usd: { h24: volume } },
+      relationships: { base_token: { data: { id: `solana_${mint}` } }, dex: { data: { id: "raydium" } } },
+    });
+    const fetch: FetchLike = async (url) => {
+      asked.push(new URL(url).searchParams.get("query") ?? "");
+      return { status: 200, body: { data: [pool("Fake", "209725452", "31"), pool("Real", "1848616", "82220"), pool("Real", "7747", "190")], included: [] } };
+    };
+    const app = createApp({ env: { ...readEnv({}), apiKey: "test-key", pollMs: 0 }, store: memoryStore(), fetch });
+    const search = async (q: string) => app.handle(new Request(`http://pocket.test/v1/search?q=${encodeURIComponent(q)}`));
+    expect((await (await search("PopCat ")).json()).rows.map((r: { mint: string }) => r.mint)).toEqual(["Real", "Fake"]);
+    await search("popcat");
+    // The same name in other letters is one request. An address keeps its case.
+    expect(asked).toEqual(["popcat"]);
+    await search("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263");
+    expect(asked[1]).toBe("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263");
+    expect((await search("p")).status).toBe(400);
+  });
+
   it("serves one cached list, mapping coins to mints and dropping the skip categories", async () => {
     const calls: string[] = [];
     const fetch: FetchLike = async (url) => {
