@@ -6,7 +6,7 @@ import { DeskLog } from '@/features/desk/desk-log'
 import { FillAverage, FillScoreRow } from '@/features/desk/fill-score'
 import { bps, tokenAmount, usd, when } from '@/features/desk/format'
 import { readSignedSales, saveSignedSale, type SignedSale } from '@/features/desk/local-store'
-import { LostExit } from '@/features/desk/lost-exit'
+import { EndedExit, LostExit } from '@/features/desk/lost-exit'
 import { rescheduleRun, scheduleTrancheNotification } from '@/features/desk/notify'
 import { ReplayPanel } from '@/features/desk/replay-view'
 import { settleSale } from '@/features/desk/settle-sale'
@@ -225,6 +225,8 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
   }, [autosign, desk.account, run.data, unsettled.length, wanted])
 
   const data = run.data?.run
+  // Past the deadline, or stopped: the server refuses every sale that is left, so there is nothing to sign.
+  const ended = !!data && (data.killed || Date.parse(data.deadline) <= now) && data.tranches.some((tranche) => tranche.status !== 'signed')
   const lost = run.error instanceof ApiError && run.error.status === 404
   // Changes when the run does, so the replay and the log are read again.
   const version = data ? `${data.tranches.map((t) => t.status).join(',')}|${data.killed}|${data.watch?.firedAt ?? ''}|${data.watch?.checkedAt ?? ''}` : ''
@@ -262,7 +264,8 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
             </Text>
           </View>
           {view === 'run' && fills.data ? <FillAverage averageBps={fills.data.averageBps} scored={fills.data.scored} total={fills.data.fills.length} /> : null}
-          {view === 'run' ? <NextSaleCard advice={advice.data?.advice} busy={busyIndex !== null || !desk.account} now={now} onSignPart={(index, fit) => void sign(index, false, fit)} run={settledView(data, unsettled)} /> : null}
+          {view === 'run' && ended ? <EndedExit run={settledView(data, unsettled)} /> : null}
+          {view === 'run' && !ended ? <NextSaleCard advice={advice.data?.advice} busy={busyIndex !== null || !desk.account} now={now} onSignPart={(index, fit) => void sign(index, false, fit)} run={settledView(data, unsettled)} /> : null}
           {view === 'run' ? <ShareReceipt armed run={data} /> : null}
           <View accessibilityRole="tablist" className="flex-row gap-2">
             {(['run', 'replay', 'log'] as const).map((tab) => (
@@ -307,10 +310,10 @@ export function RunScreen({ id, autosign = false, tranche: wanted }: { id: strin
                 </View>
               ))}
               {tranche.blockReason && tranche.status !== 'signed' && !unsettled.some((sale) => sale.index === tranche.index) ? <Text className="text-sm text-[#F87171]">{tranche.blockReason}</Text> : null}
-              {offer?.index === tranche.index && tranche.status !== 'signed' && !unsettled.some((sale) => sale.index === tranche.index) ? (
+              {!ended && offer?.index === tranche.index && tranche.status !== 'signed' && !unsettled.some((sale) => sale.index === tranche.index) ? (
                 <FitButton busy={busyIndex !== null || !desk.account} fit={offer.fit} onPress={() => void sign(tranche.index, false, offer.fit)} symbol={data.row.symbol} />
               ) : null}
-              {tranche.status !== 'signed' && !unsettled.some((sale) => sale.index === tranche.index) ? (
+              {!ended && tranche.status !== 'signed' && !unsettled.some((sale) => sale.index === tranche.index) ? (
                 <DeskButton
                   disabled={busyIndex !== null || !desk.account || Date.parse(tranche.at) > now}
                   label={

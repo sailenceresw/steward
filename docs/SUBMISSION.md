@@ -19,7 +19,7 @@ Five tabs: Portfolio, Markets, Watchlist, Alerts and History, with Settings behi
 1. **Portfolio**: Wallet says, Cash out and Exit cost for the whole wallet, the Exit cost split by cause (price impact, transfer tax, no route, held by guards), risk chips on every row, and **Plan exit** on any row whose Exit cost is over 0.5%. Long-press a figure for the request it came from.
 2. **Plan exit**: a sentence becomes tranches sized to the pool. **Share** sends the receipt as an image.
 3. **The buzz**: a notification when each tranche is due, with a **Sign exit** action.
-4. **Sign**: the eight checks run first, then Mobile Wallet Adapter asks the wallet to sign. On devnet the wallet signs a memo and the fill is paper; on mainnet it signs a Jupiter swap.
+4. **Sign**: the eight checks run first, then Mobile Wallet Adapter asks the wallet to sign. If the hour is too quiet for the whole sale, the phone offers the part that fits, and the rest gets a later time. On devnet the wallet signs a memo and the fill is paper; on mainnet it signs a Jupiter swap.
 5. **The run screen**: the next sale, each fill against the market, a Replay of the run and a Desk log of every check.
 
 Seeker features: Mobile Wallet Adapter for every connect and signature (on a Seeker the wallet keeps its keys in Seed Vault), the Seeker Genesis Token perk, the wallet's `.skr` name, local notifications on the minute when Android allows exact alarms, and a camera QR scan. Markets has a Backtest tab with every token we replayed, and Settings has a plain-words How it works screen.

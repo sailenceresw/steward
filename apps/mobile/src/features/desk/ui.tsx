@@ -2,7 +2,7 @@ import { Image, Linking, Pressable, Text, TextInput, View } from 'react-native'
 import { bps, days, price, shortMint, taxPct, usd } from '@/features/desk/format'
 import { RiskBadges } from '@/features/desk/risk-badges'
 import { Sourced, walletSaysSource } from '@/features/desk/source-sheet'
-import type { FigureSource } from '@steward-pocket/desk'
+import { GUARD_LABELS, type FigureSource } from '@steward-pocket/desk'
 import { ATTRIBUTION, type ExitRow, type GuardTrailEntry } from '@/features/desk/types'
 
 const GECKOTERMINAL = 'https://www.geckoterminal.com?utm_source=steward&utm_medium=referral'
@@ -126,20 +126,21 @@ export function GuardList({ trail }: { trail: GuardTrailEntry[] }) {
   return (
     <View className="gap-2">
       {trail.map((entry) => {
+        const name = (GUARD_LABELS as Record<string, string>)[entry.guard] ?? entry.guard
         const lamp = LAMP[entry.unavailable ? 'unavailable' : entry.pass ? 'pass' : 'stop']
         return (
           <View
             accessible
-            accessibilityLabel={`${lamp.label}, ${entry.guard}. ${entry.detail}`}
+            accessibilityLabel={entry.detail === 'ok' ? `${lamp.label}, ${name}` : `${lamp.label}, ${name}. ${entry.detail}`}
             className="flex-row gap-3 rounded-xl bg-[#131C2E] px-3 py-2"
             key={entry.guard}
           >
             <View className={`mt-1.5 h-2.5 w-2.5 rounded-full ${lamp.dot}`} />
             <View className="flex-1">
               <Text className={`text-sm font-semibold ${lamp.text}`}>
-                {lamp.label} · {entry.guard}
+                {lamp.label} · {name}
               </Text>
-              <Text className="text-sm leading-5 text-[#EEF2FA]">{entry.detail}</Text>
+              {entry.detail === 'ok' ? null : <Text className="text-sm leading-5 text-[#EEF2FA]">{entry.detail}</Text>}
             </View>
           </View>
         )

@@ -53,6 +53,8 @@ Before recording:
 
 **Say:** "Before anything is signed, eight checks run: the kill switch, the deadline, Jupiter against CoinGecko, your price floor, a fresh impact quote, volume share, LP pulls and holders selling. Then your own wallet signs. Steward never holds a key. The Desk log keeps every check."
 
+**If the hour is too quiet:** the screen offers **Sign the part that fits**. Tap that instead and carry on the same way. It is worth showing, so add: "This hour is too quiet for the whole sale, so Steward offers the part that fits. The rest gets a later time."
+
 ## 8. Share (2:30 to 2:45)
 
 **Screen:** Share on the run screen, the receipt, Share image, the Android share sheet.
