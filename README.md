@@ -17,6 +17,8 @@ Steward is the exit desk for Solana long-tail tokens. It shows your Exit cost, p
 3. The phone **buzzes** when a tranche is due. **Sign exit** on the notification opens that tranche, runs the eight checks, and asks the wallet to sign. If the hour is too quiet for the whole sale, it offers the part that fits. Nothing sells without your signature.
 4. The **run screen** shows the next sale with a line of advice (on track, wait or hold, and why), each fill against the market, a **Replay** of the run and a **Desk log** of every check. **Share** sends the plan as an image: the Exit cost of one swap next to the Exit cost of the plan.
 
+Tap a token for its **price chart**: candles or a line, from 1 minute to 1 year, with a crosshair you drag. The chart is the last trade, so Cash out sits right below it.
+
 **Seeker features.** Mobile Wallet Adapter for every connect and signature, so on a Seeker the wallet keeps its keys in Seed Vault and Steward never sees one. The Seeker Genesis Token perk: holders skip the shared daily CoinGecko budget after a signed check. The wallet's `.skr` name on Portfolio. Local notifications with a **Sign exit** action, on the minute when Android allows exact alarms. A camera QR scan for a wallet or a mint.
 
 Tested on a Redmi Note 10 Pro, a standard Android phone. Seeker testing comes as soon as we have the device.
@@ -73,6 +75,7 @@ The logo files are the brand-kit originals. They are not redrawn.
 | `/onchain/simple/networks/solana/token_price/{mint}` | Price when there is no pool. Exit value stays blank. |
 | `/onchain/networks/solana/tokens/{mint}/pools` | Pool price, liquidity, 1h and 24h volume. |
 | `/onchain/networks/solana/tokens/{mint}/info` | Symbol, decimals, mint authority, freeze authority, honeypot flag. The creator wallet for the dev trigger. |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | The price chart on the token screen, from minute, hour and day candles. |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/hour` | Hourly volume, days to exit, which hours can take a tranche. Hourly closes since arming set a trailing stop's high. |
 | `/onchain/networks/solana/wallets/{address}/trades` | The creator wallet's sells of the token since a dev trigger was armed. It fires past $100. |
 | `/onchain/networks/solana/tokens/{mint}/top_holders` | Holder race. |

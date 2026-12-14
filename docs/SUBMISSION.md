@@ -22,7 +22,7 @@ Five tabs: Portfolio, Markets, Watchlist, Alerts and History, with Settings behi
 4. **Sign**: the eight checks run first, then Mobile Wallet Adapter asks the wallet to sign. If the hour is too quiet for the whole sale, the phone offers the part that fits, and the rest gets a later time. On devnet the wallet signs a memo and the fill is paper; on mainnet it signs a Jupiter swap.
 5. **The run screen**: the next sale, each fill against the market, a Replay of the run and a Desk log of every check.
 
-Seeker features: Mobile Wallet Adapter for every connect and signature (on a Seeker the wallet keeps its keys in Seed Vault), the Seeker Genesis Token perk, the wallet's `.skr` name, local notifications on the minute when Android allows exact alarms, and a camera QR scan. Markets has a Backtest tab with every token we replayed, and Settings has a plain-words How it works screen.
+Seeker features: Mobile Wallet Adapter for every connect and signature (on a Seeker the wallet keeps its keys in Seed Vault), the Seeker Genesis Token perk, the wallet's `.skr` name, local notifications on the minute when Android allows exact alarms, and a camera QR scan. Every token has a price chart in 12 candle sizes with a crosshair, next to what a sale would really bring. Markets has a Backtest tab with every token we replayed, and Settings has a plain-words How it works screen.
 
 ## The problem
 
@@ -57,6 +57,7 @@ Coingecko owns timing and the market; Jupiter is used only as the ground truth f
 - **Holdings and value:** onchain wallet balances and PnL.
 - **Where a token trades:** token pools (pool price, 1 hour and 24 hour volume, liquidity) and token info (mint and freeze authority, honeypot flag, creator wallet and its share of supply).
 - **Days to exit and scheduling:** hourly pool OHLCV gives each hour's usual volume; the plan sells in the busiest hours and never above a share of them.
+- **Price chart:** minute, hour and day pool OHLCV on the phone's token screen, read again every minute.
 - **Holder race:** top holders, then each holder's transfers over seven days.
 - **Fill scoring and past swaps:** pool trades by time range give the volume-weighted price of other traders in the same minute, and unique traders per hour for the volume concentration check; wallet trades feed the execution-quality report and the creator-wallet trigger.
 - **LP pull alarm:** liquidity events for the last hour where Coingecko tracks the DEX, otherwise two pool reserve snapshots about an hour apart, adjusted for the price move. Which source works on which pool is recorded in `docs/DATA_SOURCES.md`.

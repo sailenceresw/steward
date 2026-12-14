@@ -20,6 +20,7 @@ Submission target: 14 Dec 2026. The track deadline is 15 Dec 2026, 23:59 UTC.
 - Connect and sign with Mobile Wallet Adapter. Devnet and the Fake Wallet are enough for a judge.
 - Portfolio: at the top, Wallet says, Cash out and Exit cost for the whole wallet, and a Plan exit button for the token with the highest Exit cost. Each row shows Wallet says and Cash out for one token, and days to a clean exit. A row whose Cash out is red, an Exit cost over 0.5%, has its own Plan exit button. A token with no exit value is left out of the totals, and the card says so. Under it, the Exit cost is split by cause in dollars: Price impact and Transfer tax, which add up to the Exit cost, then No route (no pool or quote) and Held by guards (LP pull, holder race or launch cooldown would hold a sale now). Tap a cause to show only the tokens behind it.
 - Exit rank. The hardest token to sell is #1. The rank counts price impact, days to exit and holders who are selling, and a line above each token says when it is harder to sell than its quote.
+- Price chart. The token screen has candles or a line from the token's main pool, in 12 sizes from 1 minute to 1 year, read again every minute while the screen is open. Touch or drag to read the time, open, high, low, close and volume of one candle. A line under it says the chart is the last trade, and Cash out below is what a sale could really bring.
 - Token: holder race, pool liquidity, and risk chips for mint authority, freeze authority and honeypot: red when live or flagged, grey when CoinGecko has no record, green only when it says cleared. Portfolio and Watchlist rows show the same chips.
 - Where a number comes from. Long-press a figure on Portfolio rows, the token screen, a plan or a run to see its source: CoinGecko, Jupiter or Solana RPC, the request path, the pool, and when the provider answered. A cached answer keeps the time of the call that filled the cache. The path never carries the API key, which travels in a header.
 - Transfer tax. A Token-2022 mint with a transfer fee shows "Transfer tax x%" on Portfolio and the token screen. The proxy reads the fee from Solana RPC and takes it out of what a sale clears and out of each tranche, once.
@@ -153,6 +154,7 @@ The logo files are the brand-kit originals. They are not redrawn.
 | `/onchain/simple/networks/solana/token_price/{mint}` | Price when there is no pool. Exit value stays blank. |
 | `/onchain/networks/solana/tokens/{mint}/pools` | Pool price, liquidity, 1h and 24h volume. |
 | `/onchain/networks/solana/tokens/{mint}/info` | Symbol, decimals, mint authority, freeze authority, honeypot flag. The creator wallet for the dev trigger. |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | The price chart on the token screen, from minute, hour and day candles. |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/hour` | Hourly volume, days to exit, which hours can take a tranche. Hourly closes since arming set a trailing stop's high. |
 | `/onchain/networks/solana/wallets/{address}/trades` | The creator wallet's sells of the token since a dev trigger was armed. It fires past $100. |
 | `/onchain/networks/solana/tokens/{mint}/top_holders` | Holder race. |
@@ -164,6 +166,7 @@ The logo files are the brand-kit originals. They are not redrawn.
 | `/coins/{id}/history?date=` | Optional cost basis: the USD price on a date the user picks. Cached for a day. |
 | Solana RPC `getAccountInfo` (jsonParsed) | A mint's Token-2022 transfer fee, for the tax on each sale. Cached for an hour. Not a CoinGecko call. |
 | StonkFun `/api/public/v1/tokens/{mint}` | Whether StonkFun launched the coin and when it graduated, for the launch cooldown. Read for the token screen, plans and runs, not the whole Portfolio. Not a CoinGecko call. |
+| `GET /v1/tokens/{mint}/chart?interval=` | Up to 60 candles from the token's main pool, from CoinGecko's `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}`. The 2m, 10m and 30m sizes are built from smaller candles, and week, month and year from daily ones. Candles are cached for one minute and the pool for ten. |
 | `GET /v1/book`, `GET /v1/tokens/{mint}` | Each row carries `transferTaxBps`: the mint's rate, 0 for none, null when the RPC read failed. |
 | `GET /v1/resolve?address=` | Wallet or mint, from one mainnet `getAccountInfo`. A token mint account is a mint. Anything else is a wallet. Not a CoinGecko call. |
 | `GET /v1/runs/{id}/replay` | The run's recorded events, read into replay steps by `@steward/core`. Each step names its stage. A checks step carries the eight lamps. `execution` says the slippage a sale asks for and that the schedule is not moved. |

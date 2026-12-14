@@ -1,4 +1,4 @@
-import { CHART_FEEDS, CHART_INTERVALS, changePct, priceDomain, slotAt, type ChartInterval } from '@steward-pocket/desk'
+import { CHART_CANDLES, CHART_FEEDS, CHART_INTERVALS, changePct, priceDomain, slotAt, type ChartInterval } from '@steward-pocket/desk'
 import { useQuery } from '@tanstack/react-query'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
@@ -19,6 +19,8 @@ const COLOR = {
 const HEIGHT = 220
 /** Room on the right for price labels, as on an exchange chart. */
 const AXIS = 66
+/** A young pool has few long candles. Past this width one stops looking like a candle. */
+const MAX_BODY = 14
 const REFRESH_MS = 60_000
 
 /** True while this screen is the one in front, so a chart left behind stops asking for prices. */
@@ -102,6 +104,7 @@ export function PriceChart({ apiUrl, mint, wallet }: { apiUrl: string; mint: str
   const x = (i: number) => (i + 0.5) * step
   const y = (value: number) => HEIGHT - ((value - low) / (high - low)) * HEIGHT
 
+  const daily = CHART_FEEDS[interval].timeframe === 'day'
   const last = candles[candles.length - 1]
   const picked = pickedAt === null ? -1 : candles.findIndex((c) => c[0] === pickedAt)
   const hit = picked >= 0 ? candles[picked] : null
@@ -142,7 +145,7 @@ export function PriceChart({ apiUrl, mint, wallet }: { apiUrl: string; mint: str
         ) : change !== null ? (
           <Text className="text-sm font-semibold" style={{ color: trend }}>
             {change >= 0 ? '+' : ''}
-            {change.toFixed(2)}% shown
+            {change.toFixed(2)}% on this chart
           </Text>
         ) : null}
       </View>
@@ -190,7 +193,7 @@ export function PriceChart({ apiUrl, mint, wallet }: { apiUrl: string; mint: str
                 ) : (
                   candles.map((c, i) => {
                     const color = c[4] >= c[1] ? COLOR.up : COLOR.down
-                    const body = Math.max(1, step * 0.65)
+                    const body = Math.min(MAX_BODY, Math.max(1, step * 0.65))
                     return [
                       <Line
                         key={`w${c[0]}`}
@@ -286,6 +289,12 @@ export function PriceChart({ apiUrl, mint, wallet }: { apiUrl: string; mint: str
         options={['Candles', 'Line'] as const}
         value={style}
       />
+      {daily && candles.length > 0 && candles.length < CHART_CANDLES ? (
+        <Text className="text-xs leading-5 text-[#8D9BB5]">
+          Only {candles.length} {candles.length === 1 ? 'candle' : 'candles'} at {interval}. This pool is not old enough for more.
+        </Text>
+      ) : null}
+      <Text className="text-xs leading-5 text-[#EEF2FA]">The chart is the last trade. What you could really get is Cash out, below.</Text>
       <Text className="text-[10px] text-[#8D9BB5]">
         {chart.data?.source === 'fixture'
           ? 'Sample candles, not live CoinGecko data.'
