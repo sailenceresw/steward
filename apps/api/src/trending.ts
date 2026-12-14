@@ -75,6 +75,22 @@ export const TOP_PARAMS = {
   price_change_percentage: "1h,24h",
 } as const;
 
+/** The same ranked list, a page at a time, for the All tokens tab. */
+export const ALL_PER_PAGE = 100;
+export const ALL_MAX_PAGE = 100;
+
+/** CoinGecko's on-chain search: a name, a symbol or a mint address, across every Solana pool it tracks. */
+export const SEARCH_PATH = "/onchain/search/pools";
+export const SEARCH_TTL = 2 * 60_000;
+
+/**
+ * Search results as tokens, the most traded first. Anyone can copy a name and claim a huge pool, and a copy
+ * usually has no trades, so volume is the order and not liquidity.
+ */
+export function mapSearch(json: any): TrendingRow[] {
+  return mapTrending(json).sort((a, b) => (b.volumeH24Usd ?? 0) - (a.volumeH24Usd ?? 0));
+}
+
 export type TopRow = TrendingRow & { rank: number | null; marketCapUsd: number | null };
 
 /**
@@ -136,7 +152,8 @@ export function mapTop(json: unknown, mintsById: Map<string, string>, skip: Set<
       reserveUsd: null,
       volumeH24Usd: orNull(c.total_volume),
       rank: orNull(c.market_cap_rank),
-      marketCapUsd: orNull(c.market_cap),
+      // CoinGecko sends 0 when it does not know the market cap.
+      marketCapUsd: orNull(c.market_cap) || null,
     });
   }
   return rows;

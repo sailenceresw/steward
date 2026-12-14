@@ -1,3 +1,5 @@
+<img src="docs/steward-icon.svg" width="96" alt="Steward's icon: an S in three parts whose last stroke is an arrow out" />
+
 # Steward
 
 **Know when to get out.**
@@ -16,6 +18,8 @@ Steward is the exit desk for Solana long-tail tokens. It shows your Exit cost, p
 2. **Plan exit** turns a sentence such as "sell all within 2 hours, never lose more than 2% to impact" into tranches sized to the pool.
 3. The phone **buzzes** when a tranche is due. **Sign exit** on the notification opens that tranche, runs the eight checks, and asks the wallet to sign. If the hour is too quiet for the whole sale, it offers the part that fits. Nothing sells without your signature.
 4. The **run screen** shows the next sale with a line of advice (on track, wait or hold, and why), each fill against the market, a **Replay** of the run and a **Desk log** of every check. **Share** sends the plan as an image: the Exit cost of one swap next to the Exit cost of the plan.
+
+Tap a token for its **price chart**: candles or a line, from 1 minute to 1 year, with a crosshair you drag. The chart is the last trade, so Cash out sits right below it. **Markets** lists trending tokens and every Solana token CoinGecko ranks, and its search finds any other by name, symbol or address.
 
 **Seeker features.** Mobile Wallet Adapter for every connect and signature, so on a Seeker the wallet keeps its keys in Seed Vault and Steward never sees one. The Seeker Genesis Token perk: holders skip the shared daily CoinGecko budget after a signed check. The wallet's `.skr` name on Portfolio. Local notifications with a **Sign exit** action, on the minute when Android allows exact alarms. A camera QR scan for a wallet or a mint.
 
@@ -73,6 +77,8 @@ The logo files are the brand-kit originals. They are not redrawn.
 | `/onchain/simple/networks/solana/token_price/{mint}` | Price when there is no pool. Exit value stays blank. |
 | `/onchain/networks/solana/tokens/{mint}/pools` | Pool price, liquidity, 1h and 24h volume. |
 | `/onchain/networks/solana/tokens/{mint}/info` | Symbol, decimals, mint authority, freeze authority, honeypot flag. The creator wallet for the dev trigger. |
+| `/onchain/search/pools` | Search on the Markets tab: any Solana token with a pool, by name, symbol or address. |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | The price chart on the token screen, from minute, hour and day candles. |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/hour` | Hourly volume, days to exit, which hours can take a tranche. Hourly closes since arming set a trailing stop's high. |
 | `/onchain/networks/solana/wallets/{address}/trades` | The creator wallet's sells of the token since a dev trigger was armed. It fires past $100. |
 | `/onchain/networks/solana/tokens/{mint}/top_holders` | Holder race. |
@@ -80,7 +86,7 @@ The logo files are the brand-kit originals. They are not redrawn.
 | `/onchain/networks/solana/pools/{pool}/liquidity_events` | LP-pull guard. Net removal over 15% of depth blocks the tranche. |
 | `/onchain/wallets/{address}/balances?networks=solana` | Mainnet Portfolio, when judge mode is off. |
 | `/onchain/networks/solana/trending_pools?include=base_token` | Trending list on the Markets tab. One shared list, cached for 10 minutes. |
-| `/coins/markets?category=solana-ecosystem&order=market_cap_desc` | Top by market cap on the Markets tab. One shared list, cached for 10 minutes. Coins map to mints through `/coins/list`. The same endpoint with nine other categories (wrapped tokens, tokenized BTC, crypto-backed tokens, liquid staking tokens, LP tokens, stablecoins, yield-bearing stablecoins and tokens, tokenized assets) lists coins to leave out, read once a day. |
+| `/coins/markets?category=solana-ecosystem&order=market_cap_desc` | All tokens on the Markets tab, by market cap. Each page is shared and cached for 10 minutes. Coins map to mints through `/coins/list`. The same endpoint with nine other categories (wrapped tokens, tokenized BTC, crypto-backed tokens, liquid staking tokens, LP tokens, stablecoins, yield-bearing stablecoins and tokens, tokenized assets) lists coins to leave out, read once a day. |
 | `/coins/{id}/history?date=` | Optional cost basis: the USD price on a date the user picks. Cached for a day. |
 | Solana RPC `getAccountInfo` (jsonParsed) | A mint's Token-2022 transfer fee, for the tax on each sale. Cached for an hour. Not a CoinGecko call. |
 | StonkFun `/api/public/v1/tokens/{mint}` | Whether StonkFun launched the coin and when it graduated, for the launch cooldown. Read for the token screen, plans and runs, not the whole Portfolio. Not a CoinGecko call. |
@@ -88,6 +94,8 @@ The logo files are the brand-kit originals. They are not redrawn.
 | `GET /v1/resolve?address=` | Wallet or mint, from one mainnet `getAccountInfo`. A token mint account is a mint. Anything else is a wallet. Not a CoinGecko call. |
 | `GET /v1/runs/{id}/replay` | The run's recorded events, read into replay steps by `@steward/core`. Each step names its stage. A checks step carries the eight lamps. `execution` says the slippage a sale asks for and that the schedule is not moved. |
 | `GET /v1/runs/{id}/fills` | Each signed tranche's fill against the pool's volume-weighted price in the minutes before it, scored by `fillBenchmarkBps` in `@steward/core`, or the reason it has no score. Also the run's average, weighted by dollars. |
+| `GET /v1/all?page=` | Every Solana token CoinGecko ranks, 100 to a page before the same filters as `/v1/top`, from `/coins/markets`. `more` says whether another page follows. Cached for ten minutes. |
+| `GET /v1/search?q=` | Solana tokens by name, symbol or address, from CoinGecko's `/onchain/search/pools`, one row per token, the most traded first. Covers tokens with no rank. Cached for two minutes. |
 | `GET /v1/top` | Top Solana tokens by market cap from one cached CoinGecko list: mint, symbol, price, 1h and 24h change, market cap, CoinGecko rank, 24h volume. SOL, coins with no Solana mint, coins within 3% of $1 or with "usd" in the symbol, and coins in the nine skip categories are left out. |
 | `GET /v1/trending` | Trending Solana tokens from one cached CoinGecko call: mint, symbol, price, 1h and 24h change, liquidity, 24h volume. Pools with SOL, USDC or USDT as the base are left out. |
 | `GET /v1/watch` | Up to 12 pins. Pool, price, and liquidity-event responses are cached for 15 minutes so a background check inside that window does not call CoinGecko again. The row includes the net percent of depth removed, which is what a liquidity alert explains. |
