@@ -1,4 +1,4 @@
-import { ImpactCurve, parseRule, TAKE_PROFIT_QUESTION, type ExitRow, type FigureSource, type RowSources, type GuardOutcome, type HoldingRef, type Mandate } from "@steward-pocket/desk";
+import { CHART_CANDLES, CHART_FEEDS, CHART_INTERVALS, DAYS_PER_PAGE, groupCandles, ImpactCurve, parseRule, TAKE_PROFIT_QUESTION, type Candle, type ChartInterval, type ExitRow, type FigureSource, type RowSources, type GuardOutcome, type HoldingRef, type Mandate } from "@steward-pocket/desk";
 import { describeTrigger, launchCooldown, quoteNetFactor, STOP_LOSS_KINDS, watchesPrice, type DevSale, type EventType, type GuardContext } from "@steward/core";
 import { adviceFor } from "./advice";
 import { MIN_USD, partThatFits, slotForRest, soldLastHourUsd, type Fit } from "./fit";
@@ -572,6 +572,52 @@ export function createApp(deps: AppDeps) {
     };
   }
 
+  /**
+   * Candles for the token page's price chart, from the token's main pool. The pool is looked up at
+   * most every ten minutes, so a chart left open costs one CoinGecko call a minute, shared by everyone.
+   */
+  async function priceChart(mint: string, interval: ChartInterval) {
+    const feed = CHART_FEEDS[interval];
+    const unit = { minute: 60, hour: 3600, day: 86_400 }[feed.timeframe];
+    const seconds = unit * feed.aggregate * feed.group;
+    // One extra group, so the oldest candle drawn is never built from half its parts.
+    const limit = feed.period ? DAYS_PER_PAGE : (CHART_CANDLES + 1) * feed.group;
+    const size = feed.period ?? seconds;
+    const shape = (list: Candle[]) => (feed.group > 1 || feed.period ? groupCandles(list, size) : list).slice(-CHART_CANDLES);
+    if (!cg.configured) {
+      const parts = fixtureCatalog().find((p) => p.mint === mint);
+      // The samples hold hourly candles only.
+      const candles = seconds >= 3600 ? groupCandles(parts?.candles ?? [], size).slice(-CHART_CANDLES) : [];
+      return { source: "fixture" as const, pool: null, candles, fetchedAt: new Date(now()).toISOString() };
+    }
+    const poolsBody = await softGet(`/onchain/networks/solana/tokens/${mint}/pools`, { page: 1 }, 10 * 60_000);
+    const address = poolsBody ? (mapPools(poolsBody, mint)[0]?.address ?? "") : "";
+    if (!BASE58.test(address)) return { source: "coingecko" as const, pool: null, candles: [], fetchedAt: new Date(now()).toISOString() };
+    const path = `/onchain/networks/solana/pools/${address}/ohlcv/${feed.timeframe}`;
+    const params = { aggregate: feed.aggregate, limit, currency: "usd", token: mint, include_empty_intervals: "true" };
+    const body = await softGet(path, params, 60_000);
+    return { source: "coingecko" as const, pool: address, candles: body ? shape([...(await olderCandles(path, params, mapOhlcv(body), feed.pages ?? 1)), ...mapOhlcv(body)]) : [], fetchedAt: cg.fetchedAt(path, params) ?? new Date(now()).toISOString() };
+  }
+
+  /**
+   * The pages before the newest one, oldest first, for candle sizes that need more than six months.
+   * Past days do not change, so they are kept for a day. A page that fails ends the history there.
+   */
+  async function olderCandles(path: string, params: Record<string, string | number>, newest: Candle[], pages: number): Promise<Candle[]> {
+    const older: Candle[] = [];
+    let page = newest;
+    for (let n = 1; n < pages && page.length >= DAYS_PER_PAGE; n++) {
+      try {
+        page = mapOhlcv(await cg.get(path, { ...params, before_timestamp: page[0]![0] - 1 }, 24 * 60 * 60_000));
+      } catch (err) {
+        if (err instanceof CoinGeckoError || (err instanceof Error && err.name === "BudgetError")) break;
+        throw err;
+      }
+      older.unshift(...page);
+    }
+    return older;
+  }
+
   async function handle(req: Request): Promise<Response> {
     if (req.method === "OPTIONS") return json({ ok: true });
     const url = new URL(req.url);
@@ -612,6 +658,15 @@ export function createApp(deps: AppDeps) {
         const address = addressFromText(url.searchParams.get("address") ?? "");
         if (!address) throw Object.assign(new Error("That is not a Solana wallet or token address."), { status: 400 });
         return json({ address, kind: await resolveAddress(deps.fetch, deps.env.mainnetRpc, address) });
+      }
+      const chartPath = req.method === "GET" ? url.pathname.match(/^\/v1\/tokens\/([^/]+)\/chart$/) : null;
+      if (chartPath) {
+        const mint = decodeURIComponent(chartPath[1]!);
+        if (!BASE58.test(mint) && !fixtureCatalog().some((p) => p.mint === mint)) return fail(400, "That is not a mint address");
+        const asked = url.searchParams.get("interval") ?? "15m";
+        const interval = CHART_INTERVALS.find((i) => i === asked);
+        if (!interval) return fail(400, `Interval must be one of ${CHART_INTERVALS.join(", ")}`);
+        return json({ attribution: ATTRIBUTION, interval, ...(await priceChart(mint, interval)) });
       }
       if (req.method === "GET" && url.pathname.startsWith("/v1/tokens/")) {
         const mint = decodeURIComponent(url.pathname.slice("/v1/tokens/".length));
