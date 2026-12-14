@@ -27,7 +27,10 @@ export function WelcomeScreen({ onDone }: { onDone: () => void }) {
             <Text accessibilityRole="header" style={styles.headline}>
               KNOW WHEN TO GET OUT.
             </Text>
-            <Text style={styles.brand}>STEWARD</Text>
+            <View className="flex-row items-center gap-3">
+              <Image accessibilityIgnoresInvertColors accessible={false} resizeMode="contain" source={require('@/assets/images/splash-icon.png')} style={styles.mark} />
+              <Text style={styles.brand}>STEWARD</Text>
+            </View>
           </View>
           <View className="gap-4">
             <Text className="text-lg leading-7 text-[#EEF2FA]">The exit desk for Solana long-tail tokens</Text>
@@ -52,5 +55,7 @@ const styles = StyleSheet.create({
   headline: { color: '#FFFFFF', fontFamily: 'Anton_400Regular', fontSize: 76, lineHeight: 84 },
   // The lockup PNG is 2000 x 363.
   lockup: { height: 30, width: 165 },
+  // Steward's mark: an S in three tranches whose last stroke is the way out.
+  mark: { height: 48, marginLeft: -4, width: 48 },
   page: { backgroundColor: '#0B1120', paddingHorizontal: 24, zIndex: 10 },
 })

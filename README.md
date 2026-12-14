@@ -1,3 +1,5 @@
+<img src="docs/steward-icon.svg" width="96" alt="Steward's icon: an S in three parts whose last stroke is an arrow out" />
+
 # Steward
 
 **Know when to get out.**
