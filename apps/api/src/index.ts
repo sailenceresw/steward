@@ -106,6 +106,15 @@ createServer(async (req, res) => {
   console.log(`Steward proxy on 0.0.0.0:${env.port} (CoinGecko ${env.apiKey ? "configured" : "missing key, sample book"}; devnet drip ${drip ? drip.faucet : "off"})`);
 });
 
+if (env.keepAwakeUrl) {
+  // A request to the public URL counts as a visit, so the free instance stays up and keeps its store.
+  setInterval(() => {
+    void fetch(env.keepAwakeUrl, { signal: AbortSignal.timeout(20_000) }).catch((err) => {
+      console.error(`Keep-awake ping failed: ${err instanceof Error ? err.message : err}`);
+    });
+  }, env.keepAwakeMs);
+}
+
 if (env.pollMs > 0) {
   setInterval(() => {
     void app.tick();

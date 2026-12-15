@@ -1,6 +1,7 @@
 # Render Blueprint for the Steward phone proxy.
 # Dashboard: New → Blueprint, connect this repo, then set COINGECKO_API_KEY when Render asks.
 # Free-tier disk is wiped when the instance sleeps or restarts. The JSON store lives in /tmp.
+# The server pings its own /health every 8 minutes (RENDER_EXTERNAL_URL) so it does not sleep. KEEP_AWAKE=false turns that off.
 services:
   - type: web
     name: steward-api
