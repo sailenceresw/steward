@@ -19,6 +19,12 @@ export type Env = {
   dripDailyCap: number;
   /** StonkFun public API, for launch records and the launch cooldown. Null turns it off (STONKFUN_ENABLED=false). */
   stonkfunBase: string | null;
+  /**
+   * The server asks for this URL every keepAwakeMs so a free Render instance does not sleep. A sleeping
+   * instance restarts with an empty store and armed exits are lost. Empty turns it off: local runs, or KEEP_AWAKE=false.
+   */
+  keepAwakeUrl: string;
+  keepAwakeMs: number;
 };
 
 export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
@@ -39,6 +45,17 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     pollMs: Number(source.POCKET_POLL_MS ?? 30_000),
     devnetFaucetSecret: source.DEVNET_FAUCET_SECRET?.trim() ?? "",
     dripDailyCap: Number(source.DRIP_DAILY_CAP ?? 100) || 100,
+    keepAwakeUrl: keepAwakeUrl(source),
+    keepAwakeMs: Number(source.KEEP_AWAKE_MS ?? 480_000) || 480_000,
     stonkfunBase: source.STONKFUN_ENABLED?.trim() === "false" ? null : (source.STONKFUN_API_URL?.trim() || "https://stonkfun.xyz/api/public/v1").replace(/\/$/, ""),
   };
+}
+
+/** Render sets RENDER_EXTERNAL_URL on a web service. Free instances sleep after 15 minutes with no visits. */
+function keepAwakeUrl(source: NodeJS.ProcessEnv): string {
+  if (source.KEEP_AWAKE?.trim() === "false") return "";
+  const own = source.KEEP_AWAKE_URL?.trim();
+  if (own) return own;
+  const external = source.RENDER_EXTERNAL_URL?.trim();
+  return external ? `${external.replace(/\/$/, "")}/health` : "";
 }
